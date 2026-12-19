@@ -406,9 +406,9 @@ int Port_KaiokenCap(int chara, int costume) {
     case 20:  return Port_IsBeta25() ? 0 : 10;                       /* Goku (Medio Peliculas) */
     case 408: return Port_IsBeta25() ? 0 : costume == 3 ? 50 : costume == 2 ? 20 : 10; /* Goku (Medio Peliculas Z): Trajes 1-2 x10 (form x20), Traje 3 x20 (form x30..x50), Traje 4 x50 (form x60..x100) */
     case 3:   return (!Port_IsBeta25() && costume == 5) ? 10 : 0;     /* Goku (Fin) Traje 6 */
-    case 451: return 100;                                            /* Goku (U.18): round 49 x100 */
+    case 451: return 50;                                             /* Round 76: Goku (U.18) state capped at x50 (form 455 covers x50..x100) */
     case 465: return 10;                                             /* Pan (U.18), base only: round 49 */
-    case 821: case 822: case 823: case 824: return 20; /* Round 75: Krilin / Tenshinhan / Yamcha / Chaoz (What If) up to x20 (like Piccolo Fin) */
+    case 821: case 822: case 823: case 824: return 5; /* Round 76: back to x5 so the Kaioken forms 581..584 (x10..x20) keep their purpose */
     case 809: return 30;                                             /* Videl (U.9): x30 */
     case 811: return Port_IsBeta25() ? 0 : 20;                       /* Trunks (U.9): learned Kaioken, x20 */
     case 463: return 100;                                            /* Uub (U.18): round 49 x100 (his form is the Trascendental) */
@@ -458,8 +458,8 @@ static long long kk_rival_power(int actor) {
    Tenshinhan, Yamcha, Chaoz): x2 / x3 / x4 / x5 / x10. Goku Blue Kaioken: x10 / x20. */
 static int sKfStep[EXH_N], sKfNext[EXH_N], sKfChara[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int kk_form_range(int chara, int costume, const int **steps, int *n) {
-    static const int s4[] = {4}, s2030[] = {20, 30}, s1020[] = {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sBlue[] = {2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sMax[] = {100, 150, 200}; /* Round 75 */
-    static const int s20[] = {20}, s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100}, s50100[] = {50, 60, 70, 80, 90, 100};
+    static const int s4[] = {4}, s1120[] = {11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, s1130[] = {11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30}, s1020[] = {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sBlue[] = {2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sMax[] = {100, 150, 200}; /* Round 75/76 */
+    static const int s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100}, s50100[] = {50, 60, 70, 80, 90, 100};
     extern const char *Port_CharaName(int);
     const char *nm;
     int i, nom = 0;
@@ -469,14 +469,15 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
        Goku Kaioken x3 -> x4, the Kaioken x20 forms x20 / x30 (x30 only under 35% health, and it burns health),
        the What If Kaioken x10 forms x10. */
     case 231: case 396: *steps = s4; *n = 1; nom = 3; break;
-    case 560: *steps = s2030; *n = 2; nom = 20; break;
+    case 560: *steps = s1130; *n = 11; nom = 20; break; /* Round 76: x11..x20, x30 (<35% HP) */
     /* Round 49: Maximo Kaioken (Goku Medio Traje 5 / Peliculas / U.18) and Kaioken Trascendental (Uub, Krillin and
        Tenshinhan U.9): x100 (the form's own power), x150 under 50% health, x200 under 25%. */
     /* Goku (Medio) Traje 5: Kaioken x50 (x30..x50). Goku (Medio Peliculas Z): Trajes 1-2 the film's x20, Traje 3
        Kaioken x50, Traje 4 Maximo Kaioken x60..x100. */
-    case 232: if (costume == 4) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s2030; *n = 2; nom = 20; } break;
-    case 397: if (costume == 3) { *steps = s60100; *n = 5; nom = 60; } else if (costume == 2) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s20; *n = 1; nom = 20; } break;
-    case 455: case 464: *steps = sMax; *n = 3; nom = 100; break;
+    case 232: if (costume == 4) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s1130; *n = 11; nom = 20; } break; /* Round 76 */
+    case 397: if (costume == 3) { *steps = s60100; *n = 5; nom = 60; } else if (costume == 2) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s1120; *n = 10; nom = 20; } break; /* Round 76 */
+    case 455: *steps = s50100; *n = 6; nom = 100; break; /* Round 76: Goku (U.18) Maximo Kaioken x50..x100, capped at x100 */
+    case 464: *steps = sMax; *n = 3; nom = 100; break; /* Uub (U.18) unchanged */
     case 557: case 559: *steps = s50100; *n = 6; nom = 50; break; /* Krillin / Tenshinhan (U.9) Traje 6: Trascendental x50..x100 */
     /* Round 49: Goku Blue Kaioken is Blue x2 (its power) and climbs the Kaioken over the Blue up to x20. */
     case 198: case 363: *steps = sBlue; *n = 15; nom = 2; break; /* Round 75: include x11..x19 */
