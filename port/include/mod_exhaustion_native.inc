@@ -310,9 +310,9 @@ static int sKkOff[EXH_N], sKkLook[EXH_N], sKkStage[EXH_N];
 static int sKkClock[EXH_N], sKkNext[EXH_N], sKkSore[EXH_N], sKkLock[EXH_N], sKkPrev[EXH_N];
 int Port_KaiokenFormPct(int actor);
 static int kk_form_range(int chara, int costume, const int **steps, int *n);
-/* Round 75: add intermediate steps x11..x19 so every fighter reaching x20+ climbs x10..x20 one by one. */
-#define KK_TOP 23
-static const int kKkSteps[KK_TOP + 1] = {1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60, 70, 80, 90, 100};
+/* Round 77: remove intermediate steps x11..x19 (back to x2..x5, x10, then ten by ten up to x100). */
+#define KK_TOP 14
+static const int kKkSteps[KK_TOP + 1] = {1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
 static int sKkCpuCap[EXH_N], sKkCpuCapUntil[EXH_N], sKfLastMult[EXH_N], sKkBreaks[EXH_N];
 static int sSmallRegenAcc[EXH_N], sSmallRegenPrev[EXH_N], sSmallRegenPause[EXH_N];
 static int sKkTensHold[EXH_N]; /* round 49: seconds of breath after the body gives way */
@@ -458,7 +458,7 @@ static long long kk_rival_power(int actor) {
    Tenshinhan, Yamcha, Chaoz): x2 / x3 / x4 / x5 / x10. Goku Blue Kaioken: x10 / x20. */
 static int sKfStep[EXH_N], sKfNext[EXH_N], sKfChara[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int kk_form_range(int chara, int costume, const int **steps, int *n) {
-    static const int s4[] = {4}, s1120[] = {11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, s1130[] = {11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30}, s1020[] = {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sBlue[] = {2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sMax[] = {100, 150, 200}; /* Round 75/76 */
+    static const int s4[] = {4}, s20[] = {20}, s2030[] = {20, 30}, s1020[] = {10, 20}, sBlue[] = {2, 3, 4, 5, 10, 20}, sMax[] = {100, 150, 200}; /* Round 77: remove x11..x19 */
     static const int s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100}, s50100[] = {50, 60, 70, 80, 90, 100};
     extern const char *Port_CharaName(int);
     const char *nm;
@@ -469,20 +469,20 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
        Goku Kaioken x3 -> x4, the Kaioken x20 forms x20 / x30 (x30 only under 35% health, and it burns health),
        the What If Kaioken x10 forms x10. */
     case 231: case 396: *steps = s4; *n = 1; nom = 3; break;
-    case 560: *steps = s1130; *n = 11; nom = 20; break; /* Round 76: x11..x20, x30 (<35% HP) */
+    case 560: *steps = s2030; *n = 2; nom = 20; break; /* Round 77: x20, x30 (<35% HP) */
     /* Round 49: Maximo Kaioken (Goku Medio Traje 5 / Peliculas / U.18) and Kaioken Trascendental (Uub, Krillin and
        Tenshinhan U.9): x100 (the form's own power), x150 under 50% health, x200 under 25%. */
     /* Goku (Medio) Traje 5: Kaioken x50 (x30..x50). Goku (Medio Peliculas Z): Trajes 1-2 the film's x20, Traje 3
        Kaioken x50, Traje 4 Maximo Kaioken x60..x100. */
-    case 232: if (costume == 4) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s1130; *n = 11; nom = 20; } break; /* Round 76 */
-    case 397: if (costume == 3) { *steps = s60100; *n = 5; nom = 60; } else if (costume == 2) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s1120; *n = 10; nom = 20; } break; /* Round 76 */
+    case 232: if (costume == 4) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s2030; *n = 2; nom = 20; } break; /* Round 77 */
+    case 397: if (costume == 3) { *steps = s60100; *n = 5; nom = 60; } else if (costume == 2) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s20; *n = 1; nom = 20; } break; /* Round 77 */
     case 455: *steps = s50100; *n = 6; nom = 100; break; /* Round 76: Goku (U.18) Maximo Kaioken x50..x100, capped at x100 */
     case 464: *steps = sMax; *n = 3; nom = 100; break; /* Uub (U.18) unchanged */
     case 557: case 559: *steps = s50100; *n = 6; nom = 50; break; /* Krillin / Tenshinhan (U.9) Traje 6: Trascendental x50..x100 */
     /* Round 49: Goku Blue Kaioken is Blue x2 (its power) and climbs the Kaioken over the Blue up to x20. */
-    case 198: case 363: *steps = sBlue; *n = 15; nom = 2; break; /* Round 75: include x11..x19 */
-    /* Round 75: What If Kaioken al Limite: x10..x19 open, x20 under 35% health. */
-    case 581: case 582: case 583: case 584: *steps = s1020; *n = 11; nom = 10; break;
+    case 198: case 363: *steps = sBlue; *n = 6; nom = 2; break; /* Round 77: remove x11..x19 */
+    /* Round 77: What If Kaioken al Limite: x10, and x20 under 35% health. */
+    case 581: case 582: case 583: case 584: *steps = s1020; *n = 2; nom = 10; break;
     default: return 0;
     }
     nm = Port_CharaName(chara); /* only where that id really is a Kaioken form in this edition */
@@ -720,8 +720,8 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     if (on) {
         /* round 45: by step and by body: x5 starts to hurt, and the strain meter fills; full, the body gives a step */
         /* round 49: x10 and up, 450 ki and 0.25% health a second per x10 (x100: 4500 ki, 2.5%) */
-        static const int strain[KK_TOP + 1] = {0, 0, 0, 0, 10, 25, 28, 30, 33, 35, 38, 40, 43, 45, 48, 50, 75, 100, 125, 150, 175, 200, 225, 250},
-                         tens[KK_TOP + 1] = {0, 0, 5, 10, 20, 40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 100, 120, 140, 160, 180, 200, 225, 250}; /* Round 75: smooth x11..x19 */
+        static const int strain[KK_TOP + 1] = {0, 0, 0, 0, 10, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250},
+                         tens[KK_TOP + 1] = {0, 0, 5, 10, 20, 40, 70, 100, 120, 140, 160, 180, 200, 225, 250}; /* Round 77 */
         int lv = sKkStage[actor], mp = kk_mastery(cid), kc = kk_cost_sec(lv) * mp / 100;
         *ki = *ki > kc ? *ki - kc : 0;
         if (strain[lv] > 0 && hpMax > 0 && !kk_android(cid)) {
