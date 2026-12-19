@@ -310,9 +310,9 @@ static int sKkOff[EXH_N], sKkLook[EXH_N], sKkStage[EXH_N];
 static int sKkClock[EXH_N], sKkNext[EXH_N], sKkSore[EXH_N], sKkLock[EXH_N], sKkPrev[EXH_N];
 int Port_KaiokenFormPct(int actor);
 static int kk_form_range(int chara, int costume, const int **steps, int *n);
-/* Round 49: the Estado Kaioken climbs x2..x5, x10, then ten by ten up to x100 (the cap of each fighter decides). */
-#define KK_TOP 14
-static const int kKkSteps[KK_TOP + 1] = {1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
+/* Round 75: add intermediate steps x11..x19 so every fighter reaching x20+ climbs x10..x20 one by one. */
+#define KK_TOP 23
+static const int kKkSteps[KK_TOP + 1] = {1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60, 70, 80, 90, 100};
 static int sKkCpuCap[EXH_N], sKkCpuCapUntil[EXH_N], sKfLastMult[EXH_N], sKkBreaks[EXH_N];
 static int sSmallRegenAcc[EXH_N], sSmallRegenPrev[EXH_N], sSmallRegenPause[EXH_N];
 static int sKkTensHold[EXH_N]; /* round 49: seconds of breath after the body gives way */
@@ -408,7 +408,7 @@ int Port_KaiokenCap(int chara, int costume) {
     case 3:   return (!Port_IsBeta25() && costume == 5) ? 10 : 0;     /* Goku (Fin) Traje 6 */
     case 451: return 100;                                            /* Goku (U.18): round 49 x100 */
     case 465: return 10;                                             /* Pan (U.18), base only: round 49 */
-    case 821: case 822: case 823: case 824: return 5; /* round 49c: Krilin / Tenshinhan / Yamcha / Chaoz (What If), every Traje (the vanilla four have none) */
+    case 821: case 822: case 823: case 824: return 20; /* Round 75: Krilin / Tenshinhan / Yamcha / Chaoz (What If) up to x20 (like Piccolo Fin) */
     case 809: return 30;                                             /* Videl (U.9): x30 */
     case 811: return Port_IsBeta25() ? 0 : 20;                       /* Trunks (U.9): learned Kaioken, x20 */
     case 463: return 100;                                            /* Uub (U.18): round 49 x100 (his form is the Trascendental) */
@@ -458,7 +458,7 @@ static long long kk_rival_power(int actor) {
    Tenshinhan, Yamcha, Chaoz): x2 / x3 / x4 / x5 / x10. Goku Blue Kaioken: x10 / x20. */
 static int sKfStep[EXH_N], sKfNext[EXH_N], sKfChara[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int kk_form_range(int chara, int costume, const int **steps, int *n) {
-    static const int s4[] = {4}, s2030[] = {20, 30}, s1020[] = {10, 20}, sBlue[] = {2, 3, 4, 5, 10, 20}, sMax[] = {100, 150, 200};
+    static const int s4[] = {4}, s2030[] = {20, 30}, s1020[] = {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sBlue[] = {2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, sMax[] = {100, 150, 200}; /* Round 75 */
     static const int s20[] = {20}, s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100}, s50100[] = {50, 60, 70, 80, 90, 100};
     extern const char *Port_CharaName(int);
     const char *nm;
@@ -479,9 +479,9 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
     case 455: case 464: *steps = sMax; *n = 3; nom = 100; break;
     case 557: case 559: *steps = s50100; *n = 6; nom = 50; break; /* Krillin / Tenshinhan (U.9) Traje 6: Trascendental x50..x100 */
     /* Round 49: Goku Blue Kaioken is Blue x2 (its power) and climbs the Kaioken over the Blue up to x20. */
-    case 198: case 363: *steps = sBlue; *n = 6; nom = 2; break; /* 363: the Beta 8 id (198 is Amond there; the name check keeps it out) */
-    /* Round 49: the What If Kaioken al Limite: x10, and x20 under 35% health. */
-    case 581: case 582: case 583: case 584: *steps = s1020; *n = 2; nom = 10; break;
+    case 198: case 363: *steps = sBlue; *n = 15; nom = 2; break; /* Round 75: include x11..x19 */
+    /* Round 75: What If Kaioken al Limite: x10..x19 open, x20 under 35% health. */
+    case 581: case 582: case 583: case 584: *steps = s1020; *n = 11; nom = 10; break;
     default: return 0;
     }
     nm = Port_CharaName(chara); /* only where that id really is a Kaioken form in this edition */
@@ -719,8 +719,8 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     if (on) {
         /* round 45: by step and by body: x5 starts to hurt, and the strain meter fills; full, the body gives a step */
         /* round 49: x10 and up, 450 ki and 0.25% health a second per x10 (x100: 4500 ki, 2.5%) */
-        static const int strain[KK_TOP + 1] = {0, 0, 0, 0, 10, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250},
-                         tens[KK_TOP + 1] = {0, 0, 5, 10, 20, 40, 70, 100, 120, 140, 160, 180, 200, 225, 250};
+        static const int strain[KK_TOP + 1] = {0, 0, 0, 0, 10, 25, 28, 30, 33, 35, 38, 40, 43, 45, 48, 50, 75, 100, 125, 150, 175, 200, 225, 250},
+                         tens[KK_TOP + 1] = {0, 0, 5, 10, 20, 40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 100, 120, 140, 160, 180, 200, 225, 250}; /* Round 75: smooth x11..x19 */
         int lv = sKkStage[actor], mp = kk_mastery(cid), kc = kk_cost_sec(lv) * mp / 100;
         *ki = *ki > kc ? *ki - kc : 0;
         if (strain[lv] > 0 && hpMax > 0 && !kk_android(cid)) {
@@ -1518,10 +1518,11 @@ void Port_OnSkillApply(void *chrPtr, int slot) {
 static int regen_slot_is_evasion(BtlActJChr *c, int actor, int chara, int costume) {
     extern s32 BtlSkill_GetId(BtlActJChr *, s32);
     static int said[EXH_N];
-    int id = c ? BtlSkill_GetId(c, 1) : 0;
-    /* Round 72 (log: chara 106 logged "skill action 254" repeatedly): 254 means no Habilidad 2 exists on this slot. */
-    if (!(id == 0xC || id == 0x32 || id == 0x33 || id == 0x37 || id == 254)) return 0;
-    if (actor >= 0 && actor < EXH_N && !said[actor]) { said[actor] = 1; fprintf(stderr, "bt3: REGEN-SKIP chara %d costume %d: its Habilidad 2 is %s (id %d), no regeneration\n", chara, costume, id == 254 ? "absent" : "an evasion", id); }
+    extern s32 BtlAct_GetSkillAction(BtlActJChr *, s32);
+    int id = c ? BtlSkill_GetId(c, 1) : 0, act = c ? BtlAct_GetSkillAction(c, 1) : 0;
+    /* Round 72/75 (log: chara 498 logged "skill action 254"): skip both id 254 and action 254 (no Habilidad 2). */
+    if (!(id == 0xC || id == 0x32 || id == 0x33 || id == 0x37 || id == 254 || act == 254)) return 0;
+    if (actor >= 0 && actor < EXH_N && !said[actor]) { said[actor] = 1; fprintf(stderr, "bt3: REGEN-SKIP chara %d costume %d: its Habilidad 2 is %s (id %d, act %d), no regeneration\n", chara, costume, (id == 254 || act == 254) ? "absent" : "an evasion", id, act); }
     return 1;
 }
 int Port_CpuSkillRegenWant(int actor) {
