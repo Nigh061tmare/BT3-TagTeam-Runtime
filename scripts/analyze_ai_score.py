@@ -63,9 +63,9 @@ def analyze(path):
         m = re.search(r"actor(\d+)'s MAX POWER faded unused", ln)
         if m: a[int(m.group(1))]['mp_waste'] += 1; G['mp_waste'] += 1
         if 'fires its ultimate early in MAX POWER' in ln: G['ult_early'] += 1
-        m = re.search(r'cpu idle: actor(\d+) stood still (\d+) s', ln)
+        m = re.search(r'cpu idle: actor(\d+) stood still (\d+(?:\.\d+)?) s', ln)
         if m:
-            s = int(m.group(2)); a[int(m.group(1))]['idle'] += s; G['idle_ev'] += 1; G['idle_s'] += s
+            s = float(m.group(2)); a[int(m.group(1))]['idle'] += s; G['idle_ev'] += 1; G['idle_s'] += s
             idle_list.append(s); idle_max = max(idle_max, s)
         m = re.search(r"cpu brain: actor(\d+) reads actor\d+'s attack: (\S+)", ln)
         if m: a[int(m.group(1))]['def'] += 1; G['read_' + m.group(2)] += 1

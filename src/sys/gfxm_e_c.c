@@ -1,5 +1,8 @@
 #include "common.h"
 #include "sys/gfxm_e.h"
+#ifdef PORT
+#include <stdio.h> /* round 83b: the real stderr (a hand-written "extern void *stderr" linked to a generated stub) */
+#endif
 
 /*
  * Texture block pointers inside a model's VIF streams, 0x114860..0x114B18. See include/sys/gfxm_e.h.
@@ -25,8 +28,6 @@
 void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32 cbp2, u32 minTbp, u32 minCbp) {
 #ifdef PORT
     extern int Port_MemReadable(const void *, unsigned long long);
-    extern int fprintf(void *, const char *, ...);
-    extern void *stderr;
 #endif
     u32 *p;
     ObjMdlMesh *mesh;
