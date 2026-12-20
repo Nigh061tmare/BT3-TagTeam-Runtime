@@ -126,6 +126,10 @@ int main(void) {
         ai_habit_record(&hu, AC_KIBLAST); ai_habit_record(&hu, AC_RUSH);
         CHECK(ai_habit_predict(&hu, AC_SUPER, 102, &pm, &pc) == 1 && pm == 0u && pc >= 40, "T_R80_HABIT unigram fallback");
     }
+    /* Round 81: conditional trailing B2, archetype Q8 weights/clamps, MAX POWER range gate */
+    CHECK(ai_r81_cond_b2_ok(1, 0, 0, 15) && ai_r81_cond_b2_ok(0, 0, 1, 20) && !ai_r81_cond_b2_ok(0, 0, 0, 10) && !ai_r81_cond_b2_ok(1, 0, 0, 45), "T_R81_COND_B2");
+    CHECK(ai_r81_arch_route_q8(0, 0) == 320 && ai_r81_arch_route_q8(3, 4) == 340 && ai_r81_clamp_arch_q8(50, 0) == 220 && ai_r81_clamp_arch_q8(500, 2) == 280, "T_R81_ARCH");
+    CHECK(ai_r81_mp_entry_ok(35, 0, 0) && ai_r81_mp_entry_ok(70, 1, 0) && !ai_r81_mp_entry_ok(60, 0, 0), "T_R81_MP_GATE");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

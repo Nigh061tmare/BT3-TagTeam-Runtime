@@ -456,7 +456,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
    ct_stance_set(s,ST_COVER,35,now); /* round 67: a whiff covers */
    fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm, d=%d, rival action 0x%X)\n",who,kCbName[s->cbRoute&7],k,s->sensed?(int)s->d:-1,s->eAct);s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;
    /* Round 73 (competitive play): adapt when step 1 hits a frontal guard (grab 0xB5, low Ground Slash, or side-step). */
-   if(s->sensed&&s->eAct==0x38){int mx=ai_blocked_step1_mix(ct_band(who),(int)s->d,s->backSeen,(unsigned)ct_rand(who,0x73A1u,100));
+   if(s->sensed&&ct_is_guard_act((uint16_t)s->eAct)){int mx=ai_blocked_step1_mix(ct_band(who),(int)s->d,s->backSeen,(unsigned)ct_rand(who,0x73A1u,100));
     if(mx==1){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
      if(s->r44GrabSaid<10){s->r44GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d throws the guard that stopped its combo (d=%d)\n",who,(int)s->d);}}
     else if(mx==2){s->sideStep^=1;ct_queue(c,who,s->sideStep?0x1D:0x1C);}
@@ -469,7 +469,9 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
   case CB_PRESS:s->press=s->cbBtn[k];s->pressStart=now;s->pressEnd=now+s->cbCnt[k]*2;break;
   case CB_HOLD:s->holdButtons=s->cbBtn[k];s->holdStart=now;s->holdUntil=now+s->cbCnt[k];s->holdFlags=CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT;
    s->holdHp=g?g->health:0;s->holdTgt=s->tgt;break;
-  default:if(!ct_super(c,who,BtlChar_TestFlag(c,6)?1:0)){s->cbN=s->cbStep=0;return;}break; /* 27at: in MAX POWER the ultimate */
+  default:/* Round 81: trailing B2 conditional on rival reeling/down/back-turned within range. */
+   if(!ai_r81_cond_b2_ok(ct_in_hitstun(s->eAct),ct_is_down(s->eAct),s->backSeen,(int)s->d))break;
+   if(!ct_super(c,who,BtlChar_TestFlag(c,6)?1:0)){s->cbN=s->cbStep=0;return;}break; /* 27at: in MAX POWER the ultimate */
  }
  if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;ct_stance_set(s,ST_PRESS,50,now); /* round 67 */
   if(s->lrBucket>0){sLrOk[s->lrBucket-1]++;s->lrBucket=0;}
@@ -592,13 +594,13 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(!s->cbForce&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
- w[0]=40;
- if(band>=3){w[5]=12;w[4]=15;if(!selfGiant){w[2]=20;w[3]=15;}} /* Round 53: second rush 25 -> 12 (0 of 19 landed) */
- if(md&&ki>=30000)w[1]=25;
+ w[0]=58; /* Round 81: rush > rushing technique (57.8% in r80c) */
+ if(band>=3){w[5]=14;w[4]=30;if(!selfGiant){w[2]=12;w[3]=10;}} /* Round 81: boost full power smash (50%), lower weak launchers */
+ if(md&&ki>=30000)w[1]=14; /* Round 81: conditional B2 ender */
  /* Round 27an: the longer pro strings: two launchers / a smash chased into a technique, and on Very Hard a full
     string ending in a Blast 2. */
- if(band>=3)w[7]=12;
- if(md&&ki>=30000&&!selfGiant)w[6]=20;
+ if(band>=3)w[7]=16;
+ if(md&&ki>=30000&&!selfGiant)w[6]=10;
  if(tgtGiant||(s->sensed&&s->tgt>=0&&ct_r29_armor(who,s->tgt)>=2)){w[4]+=60;w[7]+=20;w[2]=w[3]=w[6]=0;} /* Round 63: heavy smash routes vs giant or super armour */
  /* Round 42 (competitive play): a rival guarding face on blocks plain rushes and launchers; a fully charged smash
     or Heavy Finish crushes the guard. Turned away it cannot guard: every route is open (and hits ~20% harder). */
@@ -618,10 +620,12 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
     finish is a gift; the safe routes (rush > rushing technique, the second rush, the smashes) take its place. */
  if(band>=3&&s->sensed&&!s->backSeen&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *fe=BtlChar_Get(s->tgt);BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;
   if(fg&&ai_pick_ender(ct_read(fg,12)/20000,0,0,1,band,(unsigned)ct_rand(who,0xA79u,100))==0){w[1]/=3;w[6]/=3;w[0]+=8;w[5]+=6;}} /* Round 78: only penalize B2 routes when rival has >= 2 bars to vanish */
+ {int arch=selfGiant?3:(s->trait&CT_TR_ZONER)?2:(s->trait&CT_TR_RELENTLESS)?0:1;
  for(k=0;k<8;k++){
   if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
-  {int tot=0,q;for(q=0;q<8;q++)tot+=s->cbTry[q];w[k]=w[k]*(20+ct_ucb((int)s->cbOk[k],(int)s->cbTry[k],tot))/100;} /* Round 44b: UCB1 (was the plain success rate after 4 tries) */
-  sum+=w[k];}
+  w[k]=(w[k]*ai_r81_arch_route_q8(arch,k))>>8; /* Round 81: Q8 archetype band weights */
+  {int tot=0,q;for(q=0;q<8;q++)tot+=s->cbTry[q];w[k]=w[k]*(20+ct_ucb((int)s->cbOk[k],(int)s->cbTry[k],tot))/100;} /* Round 44b: UCB1 */
+  sum+=w[k];}}
  if(sum<=0)return 0;
  r=ct_rand(who,0xA77u,sum);for(k=0;k<8;k++){if(r<w[k])break;r-=w[k];}if(k>=8)k=0;
  rushN=3+ct_rand(who,0xA76u,2);
@@ -2499,13 +2503,13 @@ static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
  kiFull=BtlMember_IsKiFull(c);
  /* Round 27al: a stock is kept for an evasion / healing Blast 1 (pros keep 1..5): MAX POWER then needs two,
     unless finishing. */
- if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&s->d>50.0f&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
+ if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&ai_r81_mp_entry_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct))&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
   s->maxPowerCd=now+ct_jit(i,0xEC1u,450);
   if(ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER\n",i);
   return;}
  /* Round 27at: with 3 stocks or more and the target under 40% at mid / long range, MAX POWER is gone for to finish
     with the ultimate (ki need not be full: the charge is held longer). */
- if(ct_band(i)>=2&&!s->r41NoReach&&ct_read(g,20)>=300000&&s->sensed&&s->eHpPct<40&&s->d>35.0f&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
+ if(ct_band(i)>=2&&!s->r41NoReach&&ct_read(g,20)>=300000&&s->sensed&&s->eHpPct<40&&ai_r81_mp_entry_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct))&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
   s->maxPowerCd=now+ct_jit(i,0xEC3u,300);
   if(ct_charge(c,i,kiFull?60:90,kiFull?120:180,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER for the ultimate finish (target %d%%)\n",i,s->eHpPct);
   return;

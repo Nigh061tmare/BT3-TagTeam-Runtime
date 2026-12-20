@@ -394,4 +394,36 @@ static inline int ai_habit_predict(const AiHabitQ8 *h, uint8_t cur_act16, int32_
     }
     return 0;
 }
+
+/* Round 81: trailing Blast 2 inside combo routes (1: rush>HF>B2, 6: GS>tornado>B2, 0/10 in r80c)
+   fires only when the rival is reeling, down, or turned away within reach. */
+static inline int ai_r81_cond_b2_ok(int rivalHitstun, int rivalDown, int rivalBack, int32_t dist) {
+    return ((rivalHitstun || rivalDown || rivalBack) && dist <= 32) ? 1 : 0;
+}
+
+/* Round 81: archetype Q8 route multipliers (0 Rusher, 1 Hybrid, 2 Zoner, 3 Giant) clamped per band. */
+static inline int32_t ai_r81_clamp_arch_q8(int32_t w, int arch) {
+    static const int32_t lo[4] = {220, 180, 140, 160};
+    static const int32_t hi[4] = {380, 330, 280, 340};
+    int a = (arch >= 0 && arch < 4) ? arch : 1;
+    if (w < lo[a]) return lo[a];
+    if (w > hi[a]) return hi[a];
+    return w;
+}
+
+static inline int32_t ai_r81_arch_route_q8(int arch, int route) {
+    int32_t w = 256;
+    int r = route & 7;
+    if (arch == 0) { if (r == 0 || r == 4 || r == 5) w = 320; else if (r == 1 || r == 6) w = 220; }
+    else if (arch == 2) { if (r == 1 || r == 6) w = 280; else if (r == 4) w = 180; }
+    else if (arch == 3) { if (r == 4 || r == 7) w = 340; else if (r == 2 || r == 3 || r == 6) w = 160; }
+    else { if (r == 0 || r == 4) w = 290; }
+    return ai_r81_clamp_arch_q8(w, arch);
+}
+
+/* Round 81 (log: MAX POWER faded 29.4% because entries required d>50): allow entry only at d<=40
+   or when the rival is reeling/knocked down. */
+static inline int ai_r81_mp_entry_ok(int32_t dist, int rivalHitstun, int rivalDown) {
+    return (dist <= 40 || rivalHitstun || rivalDown) ? 1 : 0;
+}
 #endif
