@@ -102,6 +102,9 @@ int main(void) {
     CHECK(ai_aura_spark_count(1.84467e19f, 0.5f) == 1 && ai_aura_spark_count(500.0f, 1.0f) == 32, "T_SPARK_1 huge/cap");
     CHECK(ai_aura_spark_count(0.0f / 0.0f, 0.5f) == 1 && ai_aura_spark_count(10.0f, 0.0f) == 1 && ai_aura_spark_count(10.0f, 5.0f) == 3, "T_SPARK_2 nan/zero/normal");
     CHECK(!ai_emit_idx_valid(-1, 0, 20, 4) && !ai_emit_idx_valid(9999, -5, 20, 4) && ai_emit_idx_valid(5, 2, 20, 4), "T_EMIT_1 unsigned bounds");
+    CHECK(!ai_emit_idx_valid(19, 0, 19, 4) && !ai_emit_idx_valid(191, 0, 19, 4) && ai_emit_idx_valid(18, 3, 19, 4), "T_EMIT_2 EFT_SET_KIND_COUNT edges");
+    CHECK(ct_is_guard_act(0x38u) && ct_is_guard_act(0xF0u) && ct_is_guard_act(0xF2u) && ct_is_guard_act(0xF4u) && !ct_is_guard_act(0x44u), "T_R80B_GUARD helper");
+    CHECK(ai_act_class(0x38, 0, 0, 0, 0, 0, 0) == AC_GUARD && ai_act_class(0xF4, 0, 0, 0, 0, 0, 0) == AC_GUARD, "T_R80B_GUARD ai_act_class");
     /* Round 80: Q8 step-1 range/closing velocity & 8x8 habit model with unigram fallback */
     CHECK(ai_combo_step1_range_ok(9 * 256, 11 * 256, 11 * 256, 0) == 1, "T_R80_RANGE closing ok");
     CHECK(ai_combo_step1_range_ok(10 * 256, 9 * 256, 11 * 256, 0) == 0, "T_R80_RANGE fleeing blocked");

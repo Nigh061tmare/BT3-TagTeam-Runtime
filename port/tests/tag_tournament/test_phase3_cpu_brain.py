@@ -287,9 +287,9 @@ int main(void) {
       setup(2); members[0].chara = 5000; pos[1][0] = 15; gauges[0].ki = 60000; gauges[0].kiMax = 100000; saw34 = 0;
       for (t = 0; t < 600 && !sCtB[0].stEngage; t++) { frame = 24000 + t; sNQueued = 0; ct_brain_tick(); }
       assert(sCtB[0].stEngage > 0);
-      /* D: combos start from 10 units, no longer from 15 */
+      /* D: combos start from 14 units (r80b; ai_combo_step1_range_ok filters 10..14), no longer from 15 */
       setup(2); frame = 25000; ct_brain_tick(); sCtB[0].cbForce = 1; sCtB[0].cbN = sCtB[0].cbStep = 0;
-      ct_attack(&actors[0], 0, 12.0f * 12.0f); assert(sCtB[0].cbN == 0);
+      ct_attack(&actors[0], 0, 15.0f * 15.0f); assert(sCtB[0].cbN == 0);
       sCtB[0].cbForce = 1; ct_attack(&actors[0], 0, 8.0f * 8.0f); assert(sCtB[0].cbN > 0);
       /* E: a rival at 20% and 30 units beats one at 90% and 20; picking the same again writes nothing */
       setup(4); pos[0][0] = 0; pos[1][0] = 20; pos[3][0] = 30; gauges[1].health = 90000; gauges[3].health = 20000; frame = 26000;

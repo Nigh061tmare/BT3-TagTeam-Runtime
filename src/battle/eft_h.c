@@ -1027,8 +1027,11 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
         s32 n;
 
 #ifdef PORT
-        /* Round 79 (log: 0xC0000005 at EftEmit_LoadSet+0x65): unsigned bounds check prevents OOB read on corrupt effect sets. */
-        if ((u32)def->kind >= (u32)EFT_SET_COUNT || nPart < 0 || nPair < 0 || nRes < 0) {
+        /* Round 79/80b (log: 0xC0000005 at EftEmit_LoadSet+0x69): set->group[] has EFT_SET_KIND_COUNT (19) slots,
+           NOT EFT_SET_COUNT (192). Also bound nPart/nPair/nRes against pair[40] and res[32]. */
+        if ((u32)def->kind >= (u32)EFT_SET_KIND_COUNT || nPart < 0 || nPair < 0 || nRes < 0
+            || (u32)nPart + (u32)def->nParts > 40u
+            || (def->kind != 0 && ((u32)nPair + (u32)def->nParts > 40u || (u32)nRes + (u32)def->nRes > 32u))) {
             static int saidEmit;
             if (saidEmit++ < 8) fprintf(stderr, "bt3: EftEmit_LoadSet: skipped bad group kind=%d (nPart=%d nPair=%d nRes=%d)\n", def->kind, nPart, nPair, nRes);
             continue;
@@ -1088,7 +1091,7 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
             continue;
         }
 #ifdef PORT
-        if ((u32)def->kind >= (u32)EFT_SET_COUNT) continue;
+        if ((u32)def->kind >= (u32)EFT_SET_KIND_COUNT) continue;
 #endif
         two = 1;
         g = &set->group[def->kind];

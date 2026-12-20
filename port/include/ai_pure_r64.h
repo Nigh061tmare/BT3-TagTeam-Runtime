@@ -93,12 +93,17 @@ enum { AC_FREE, AC_GUARD, AC_RUSH, AC_SMASH, AC_DASH, AC_KIBLAST, AC_SUPER, AC_C
 /* The caller passes what the game's own helpers say about the action (attack, hitstun, down, flying, evasive,
    technique) and the few ids the brain knows: 0x44 rush step, 0x34 dragon dash, 0x37 charging, 0xB5 grab,
    0xF0..0xF3 guard. */
+/* Round 80b (verified in src/battle/btl_act_c.c:795): guard stance is 0x38; guarded hit recoils are 0xF0/0xF2/0xF4. */
+static inline int ct_is_guard_act(uint16_t act) {
+    return (act == 0x38u || act == 0xF0u || act == 0xF2u || act == 0xF4u);
+}
+
 static inline int ai_act_class(int a, int attack, int hitstun, int down, int flying, int evasive, int technique) {
     if (a < 0) return AC_OTHER;
     if (down) return AC_DOWN;
     if (hitstun) return AC_HIT;
     if (a == 0x44) return AC_RUSH;
-    if (a >= 0xF0 && a <= 0xF3) return AC_GUARD;
+    if (ct_is_guard_act((uint16_t)a)) return AC_GUARD;
     if (a == 0x37) return AC_CHARGE;
     if (a == 0xB5) return AC_GRAB;
     if (a == 0x34) return AC_DASH;
