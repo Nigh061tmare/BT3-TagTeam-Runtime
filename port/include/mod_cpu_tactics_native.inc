@@ -420,6 +420,8 @@ static int ct_ucb(int ok,int tries,int total){int lg=1;unsigned tt=(unsigned)(to
    a full cell halves its row). Very Hard reads it: a rival that tends to attack next is not walked into with a
    route, a rival that tends to guard next meets a smash. Reset at every fight start; offline only (the brain is). */
 static uint8_t sCtBig[CT_N][16][16];
+static AiHabitQ8 sCtHabit[CT_N]; /* Round 80: 8x8 compressed bigram + unigram fallback */
+static int sR80RangeSkip[CT_N], sR80GuardSeen[CT_N], sR80GrabTry[CT_N];
 static int ct_r69_cls(int a){return ai_act_class(a,BtlAct_IsAttackId(a),ct_in_hitstun(a),ct_is_down(a),ct_flying(a),ct_is_evasive(a),BtlAct_IsTechniqueId(a));}
 /* Round 67 (after Sparking! Zero's strategy switch): an event stance for 35-50 ticks. Landing a route or a hit
    presses (routes more likely), a whiff covers (ki blasts), a hit taken defends. A Q8 factor on the chance of an
@@ -575,11 +577,14 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   if(s->r53TradeSaid<6){s->r53TradeSaid++;fprintf(stderr,"bt3: cpu combo: actor%d holds its route: rival is attacking (action 0x%X)\n",who,s->eAct);}
   return 0;}
  if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,ct_stance_pct(s,md?use[4]:use[band],0))))return 0; /* round 67: event stance */
- /* Round 69: the rival model. A rival that attacks next (60% of at least 4 times from what it does now) is let come. */
- if(!s->cbForce&&s->sensed&&ai_tool_ok(md?4:band,TOOL_BIGRAM)&&Port_Setting("cpu_rival_model",1)){int conf=0,nx=ai_bigram_predict(sCtBig[who],ct_r69_cls(s->eAct),&conf);
-  /* Round 78 (log: "reads the rival's habit" never fired at 60%): lower threshold to 45% on Very Hard so habits register in normal duels. */
-  if(conf>=45&&(nx==AC_RUSH||nx==AC_SMASH)){static int saidB[CT_N];if(saidB[who]<6){saidB[who]++;fprintf(stderr,"bt3: cpu brain: actor%d reads the rival's habit (attacks next, %d%%): lets it come\n",who,conf);}ct_stance_set(s,ST_DEFEND,20,ct_now());return 0;}
-  s->r69Guard=(conf>=45&&nx==AC_GUARD);}
+ /* Round 80 (log: drops step1 35/41 = 85.4%): skip non-forced route if rival is evading or moving out of reach in 3 ticks. */
+ if(!s->cbForce&&s->sensed&&band>=2&&s->d>0.0f){int32_t dq=(int32_t)(s->d*256.0f),pq=(int32_t)(s->lastD*256.0f);
+  if(s->lastD>0.0f&&!ai_combo_step1_range_ok(dq,pq,11*256,ct_is_evasive(s->eAct))){sR80RangeSkip[who]++;return 0;}}
+ /* Round 69/80: 8x8 compressed rival habit model with unigram fallback (threshold Q8 102 ~= 40%). */
+ if(!s->cbForce&&s->sensed&&ai_tool_ok(md?4:band,TOOL_BIGRAM)&&Port_Setting("cpu_rival_model",1)){uint8_t pm=7u;int conf=0;
+  if(ai_habit_predict(&sCtHabit[who],(uint8_t)ct_r69_cls(s->eAct),102,&pm,&conf)){
+   if(pm==0u){static int saidB[CT_N];if(saidB[who]<6){saidB[who]++;fprintf(stderr,"bt3: cpu brain: actor%d reads the rival's habit (attacks next, %d%%): lets it come\n",who,conf);}ct_stance_set(s,ST_DEFEND,20,ct_now());return 0;}
+   s->r69Guard=(pm==1u);}}
  if(!s->cbForce&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
@@ -597,8 +602,9 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   /* Round 70 (SuperCombo BT3: charged attacks crush a guard, a low Ground Slash needs a low guard, grabs go through):
      a guard held half a second or more is mixed up: the grab up close, or the low ground slash, besides the smash. */
   if(band>=3&&Port_Setting("cpu_guard_mix",1)){int gt=ct_now()-s->r70GuardAt,e=ai_pick_ender(0,0,gt,1,band,(unsigned)ct_rand(who,0x7A04u,100));
-   /* Round 71: 0xB5 verified in src/battle/btl_act_h.c (BtlAct_GrabDash, yawMode=2, throw 0xB7/0xBB). */
-   if(e==3&&s->d<=8.0f&&ct_queue(c,who,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",who,gt,(int)s->d);}return 1;}
+   /* Round 71/80: 0xB5 verified in src/battle/btl_act_h.c; track guard-seen & grab-try counts for diagnostics. */
+   sR80GuardSeen[who]++;
+   if(e==3&&s->d<=8.0f){sR80GrabTry[who]++;if(ct_queue(c,who,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",who,gt,(int)s->d);}return 1;}}
    if(e==2||e==3)w[3]+=20;}}
  if(s->r69Guard&&!s->backSeen){w[4]+=20;w[7]+=10;s->r69Guard=0;} /* round 69: it tends to guard next: a smash breaks it */
  /* Round 53: a rival turned away takes ~20% more and cannot guard: the long routes that end in a Blast 2 */
@@ -1896,7 +1902,7 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  la=s->eAct;s->eLastAct=la;s->eAct=ea;s->lastD=s->d;s->d=d;s->closing=s->lastD-d;
  ct_r44_note(i,la,ea); /* Round 44b */
  if(ea==0x38&&la!=0x38)s->r70GuardAt=now; /* round 70: how long the rival has been guarding */
- if(la!=ea&&i<CT_N){int pc=ct_r69_cls(la),cc=ct_r69_cls(ea);if(pc!=cc)ai_bigram_record(sCtBig[i],pc,cc);} /* round 69 */
+ if(la!=ea&&i<CT_N){int pc=ct_r69_cls(la),cc=ct_r69_cls(ea);if(pc!=cc){ai_bigram_record(sCtBig[i],pc,cc);ai_habit_record(&sCtHabit[i],(uint8_t)cc);}} /* round 69/80 */
  if(ct_is_down(ea)&&!ct_is_down(la))s->eDownAt=now;
  /* Round 11: fight memory. Each chunk of health we lose (>=1%) is booked to what the foe was doing; the counts
     halve when they grow large so recent habits weigh more. */
@@ -2389,7 +2395,7 @@ static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
  if(ally<0||best>15.0f*15.0f)return; /* no ally engaged with my target */
  if(ct_r29_armor(i,s->tgt)>=2)return; /* Round 29: no flank / relay into armour that will not flinch */
  {int near=0;for(a=0;a<n&&a<CT_N;a++){BtlActJChr *ac;if(a==i||Port_IsEnemy(i,a))continue;ac=BtlChar_Get(a);if(!ac||BtlChar_IsDead(ac))continue;if(ct_dist_ab(a,s->tgt)<=15.0f)near++;}
-  if(near>=Port_Setting("cpu_group_swarm_cap",3))return;} /* Round 29: three allies on one rival are enough */
+  if(near>=Port_Setting("cpu_group_swarm_cap",2))return;} /* Round 80: cap simultaneous melee allies at 2 */
  /* flank finished: the back is turned to me while the ally keeps it busy */
  if(s->flankUntil&&now<s->flankUntil+30&&s->d<=16.0f&&Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)){
   s->flankUntil=0;s->cbForce=1;
@@ -2866,7 +2872,7 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    if(ct_queue(c,i,0x34)){s->stEngage++;return;}}}
  /* ki volleys from 20 (8 while waiting a turn), keeping 30000 ki for the defence; zoners like them more */
  {static int sR72VolStreak[CT_N];
- if(ki>=30000&&s->d>=(deny?8.0f:20.0f)&&s->d<=60.0f&&!ct_threat(i)){int pct=deny?60:(s->trait&CT_TR_ZONER)?55:30;
+ if(ki>=30000&&s->d>=(deny?8.0f:20.0f)&&s->d<=60.0f&&!ct_threat(i)){int pct=deny?60:(s->trait&CT_TR_ZONER)?55:(band>=4?20:30); /* Round 80: VH non-zoner 30%->20% to favor approach+melee */
   /* Round 72 (log: ki 26.6-30.2% vs melee 4.8-5.2%): cap consecutive volleys and force a dash-in instead of ki spam. */
   /* Round 78 (fix r72 blind dash): only dash in after volley cap when rival is not attacking/firing; combo directly if d<=10. */
   if(!deny&&!ai_volley_cap_ok(sR72VolStreak[i],band,(s->trait&CT_TR_ZONER)!=0)){sR72VolStreak[i]=0;
@@ -2912,11 +2918,11 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
   fprintf(stderr,"bt3: cpu report: actor%d %s [%s, band %d] dealt ~%d.%d%% taken %d.%d%% | combos %d/%d | Blast 2 slot1 %d/%d slot2 %d/%d | Ultimate %d/%d | Blast 1 slot1 %d slot2 %d | ki volleys %d | reads %d (low ki %d) | cornered %d | forms %d | retargets %d | waited %d | ki recharged %d cut %d | step-ins %d | siege %d awakens %d exits %d | tank-skips %d | gap-evades %d clean %d | learn-skips %d | armour-respect %d | step-downs %d\n",
    i,nm?nm:"?",ct_profile_name(s->trait),s->stBand,s->stDealt/10,s->stDealt%10,s->stTaken/10,s->stTaken%10,cbO,cbT,s->supOk[2],s->supTry[2],s->supOk[1],s->supTry[1],s->supOk[0],s->supTry[0],
    s->b1Use[0],s->b1Use[1],s->stVol,s->stReads,s->stLowKi,s->stCorner,s->stForms,s->stRetarget,s->stTok,s->stKiOk,s->stKiCut,s->stEngage,s->stSiege,s->stAwake,s->stExit,s->stTank,s->stGapEv,s->stEvClean,s->stLearnSkip,s->stRespect,sCpuTactics[i].stepDowns);
-  fprintf(stderr,"bt3: cpu report: actor%d damage by source: melee %d.%d%% ki %d.%d%% supers %d.%d%%\n",i,sCtDmgK[i][0]/10,sCtDmgK[i][0]%10,sCtDmgK[i][1]/10,sCtDmgK[i][1]%10,sCtDmgK[i][2]/10,sCtDmgK[i][2]%10);}}
+  fprintf(stderr,"bt3: cpu report: actor%d damage by source: melee %d.%d%% ki %d.%d%% supers %d.%d%% | r80 range-skip %d guard-seen %d grab-try %d\n",i,sCtDmgK[i][0]/10,sCtDmgK[i][0]%10,sCtDmgK[i][1]/10,sCtDmgK[i][1]%10,sCtDmgK[i][2]/10,sCtDmgK[i][2]%10,sR80RangeSkip[i],sR80GuardSeen[i],sR80GrabTry[i]);}}
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  /* Round 28c (G): a marker at the start, and the report once one team alone stands for 3 s */
- if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;qt_reset();memset(sCtBig,0,sizeof(sCtBig));fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
+ if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;qt_reset();memset(sCtBig,0,sizeof(sCtBig));memset(sCtHabit,0,sizeof(sCtHabit));memset(sR80RangeSkip,0,sizeof(sR80RangeSkip));memset(sR80GuardSeen,0,sizeof(sR80GuardSeen));memset(sR80GrabTry,0,sizeof(sR80GrabTry));fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
  if(n>1&&!sR28Reported){int t,teams=0,seen[CT_N],j;
   for(t=0;t<n&&t<CT_N;t++){BtlActJChr *x=BtlChar_Get(t);BtlActJGauge *xg=x?BtlMember_GetActiveGauge(x):0;int tm;
    if(!x||BtlChar_IsDead(x)||!xg||xg->health<=0)continue;tm=Port_Team(t);

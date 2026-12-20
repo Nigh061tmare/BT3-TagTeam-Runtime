@@ -102,6 +102,26 @@ int main(void) {
     CHECK(ai_aura_spark_count(1.84467e19f, 0.5f) == 1 && ai_aura_spark_count(500.0f, 1.0f) == 32, "T_SPARK_1 huge/cap");
     CHECK(ai_aura_spark_count(0.0f / 0.0f, 0.5f) == 1 && ai_aura_spark_count(10.0f, 0.0f) == 1 && ai_aura_spark_count(10.0f, 5.0f) == 3, "T_SPARK_2 nan/zero/normal");
     CHECK(!ai_emit_idx_valid(-1, 0, 20, 4) && !ai_emit_idx_valid(9999, -5, 20, 4) && ai_emit_idx_valid(5, 2, 20, 4), "T_EMIT_1 unsigned bounds");
+    /* Round 80: Q8 step-1 range/closing velocity & 8x8 habit model with unigram fallback */
+    CHECK(ai_combo_step1_range_ok(9 * 256, 11 * 256, 11 * 256, 0) == 1, "T_R80_RANGE closing ok");
+    CHECK(ai_combo_step1_range_ok(10 * 256, 9 * 256, 11 * 256, 0) == 0, "T_R80_RANGE fleeing blocked");
+    CHECK(ai_combo_step1_range_ok(8 * 256, 8 * 256, 11 * 256, 1) == 0, "T_R80_RANGE evading blocked");
+    {
+        AiHabitQ8 hb = {0};
+        uint8_t pm = 7u; int pc = 0;
+        CHECK(ai_act16_to_macro8(AC_GUARD) == 1u && ai_act16_to_macro8(AC_RUSH) == 0u && ai_act16_to_macro8(AC_SUPER) == 5u, "T_R80_MAP explicit 16->8");
+        ai_habit_record(&hb, AC_GUARD); ai_habit_record(&hb, AC_RUSH);
+        ai_habit_record(&hb, AC_GUARD); ai_habit_record(&hb, AC_RUSH);
+        ai_habit_record(&hb, AC_GUARD); ai_habit_record(&hb, AC_RUSH);
+        CHECK(ai_habit_predict(&hb, AC_GUARD, 102, &pm, &pc) == 1 && pm == 0u && pc >= 40, "T_R80_HABIT bigram >=3");
+    }
+    {
+        AiHabitQ8 hu = {0};
+        uint8_t pm = 7u; int pc = 0;
+        ai_habit_record(&hu, AC_RUSH); ai_habit_record(&hu, AC_RUSH); ai_habit_record(&hu, AC_RUSH);
+        ai_habit_record(&hu, AC_RUSH); ai_habit_record(&hu, AC_GUARD);
+        CHECK(ai_habit_predict(&hu, AC_SUPER, 102, &pm, &pc) == 1 && pm == 0u && pc >= 60, "T_R80_HABIT unigram fallback");
+    }
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

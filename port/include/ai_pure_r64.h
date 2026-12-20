@@ -295,4 +295,95 @@ static inline int ai_emit_idx_valid(int kind, int cat, int maxKind, int maxCat) 
     if (maxKind <= 0 || maxCat <= 0) return 0;
     return ((uint32_t)kind < (uint32_t)maxKind && (uint32_t)cat < (uint32_t)maxCat) ? 1 : 0;
 }
+
+/* Round 80 (log: drops step1 35/41 = 85.4%, melee 5.2%): Q8 range + closing velocity gate for combo step 1.
+   Returns 0 if rival is evading, already out of reach, or projected distance in 3 ticks (100 ms) exceeds reach. */
+static inline int ai_combo_step1_range_ok(int32_t dist_q8, int32_t prev_dist_q8, int32_t route_max_dist_q8, int opp_evading) {
+    int32_t v_close_q8, proj_dist_q8;
+    if (opp_evading || route_max_dist_q8 <= 0) return 0;
+    v_close_q8 = prev_dist_q8 - dist_q8;
+    proj_dist_q8 = dist_q8 - (v_close_q8 * 3);
+    return (dist_q8 <= route_max_dist_q8 && proj_dist_q8 <= route_max_dist_q8) ? 1 : 0;
+}
+
+/* Round 80 (log: reads rival habit = 0 with sparse 16x16 matrix): 8x8 compressed bigram + unigram fallback in Q8.
+   Macro states: 0:RUSH/ATK, 1:GUARD, 2:KI, 3:CHARGE, 4:MOVE/DASH, 5:SUPER, 6:EVADE/VANISH, 7:OTHER. */
+typedef struct {
+    uint8_t bi[8][8];
+    uint8_t uni[8];
+    uint8_t last_macro;
+    uint8_t has_last;
+} AiHabitQ8;
+
+static inline uint8_t ai_act16_to_macro8(uint8_t act16) {
+    static const uint8_t map[16] = {
+        /* AC_FREE */    7u,
+        /* AC_GUARD */   1u,
+        /* AC_RUSH */    0u,
+        /* AC_SMASH */   0u,
+        /* AC_DASH */    4u,
+        /* AC_KIBLAST */ 2u,
+        /* AC_SUPER */   5u,
+        /* AC_CHARGE */  3u,
+        /* AC_VANISH */  6u,
+        /* AC_SWAY */    6u,
+        /* AC_GRAB */    0u,
+        /* AC_STEP */    4u,
+        /* AC_FLY */     4u,
+        /* AC_DOWN */    7u,
+        /* AC_HIT */     7u,
+        /* AC_OTHER */   7u
+    };
+    return map[act16 & 15u];
+}
+
+static inline void ai_habit_record(AiHabitQ8 *h, uint8_t cur_act16) {
+    uint8_t c = ai_act16_to_macro8(cur_act16);
+    int i;
+    if (h->has_last) {
+        uint8_t p = h->last_macro & 7u;
+        if (h->bi[p][c] >= 240u) {
+            for (i = 0; i < 8; i++) h->bi[p][i] >>= 1;
+        }
+        h->bi[p][c]++;
+    }
+    if (h->uni[c] >= 240u) {
+        for (i = 0; i < 8; i++) h->uni[i] >>= 1;
+    }
+    h->uni[c]++;
+    h->last_macro = c;
+    h->has_last = 1u;
+}
+
+static inline int ai_habit_predict(const AiHabitQ8 *h, uint8_t cur_act16, int32_t threshold_q8, uint8_t *out_macro, int *out_conf_pct) {
+    uint8_t p = ai_act16_to_macro8(cur_act16);
+    uint32_t sum = 0u, bv = 0u;
+    uint8_t best = 7u;
+    int i;
+    if (out_conf_pct) *out_conf_pct = 0;
+    for (i = 0; i < 8; i++) {
+        uint32_t v = h->bi[p][i];
+        sum += v;
+        if (v > bv) { bv = v; best = (uint8_t)i; }
+    }
+    if (sum < 3u) {
+        sum = 0u; bv = 0u; best = 7u;
+        for (i = 0; i < 8; i++) {
+            uint32_t v = h->uni[i];
+            sum += v;
+            if (v > bv) { bv = v; best = (uint8_t)i; }
+        }
+        if (sum < 5u) return 0;
+    }
+    if (best == 7u) return 0;
+    {
+        int32_t q8 = (int32_t)((bv * 256u) / sum);
+        if (q8 >= threshold_q8) {
+            if (out_macro) *out_macro = best;
+            if (out_conf_pct) *out_conf_pct = (int)((bv * 100u) / sum);
+            return 1;
+        }
+    }
+    return 0;
+}
 #endif
