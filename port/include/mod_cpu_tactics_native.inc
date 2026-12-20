@@ -602,15 +602,17 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(band>=3)w[7]=16;
  if(md&&ki>=30000&&!selfGiant)w[6]=10;
  if(tgtGiant||(s->sensed&&s->tgt>=0&&ct_r29_armor(who,s->tgt)>=2)){w[4]+=60;w[7]+=20;w[2]=w[3]=w[6]=0;} /* Round 63: heavy smash routes vs giant or super armour */
+ /* Round 81b: at d=9..13 only allow fast rush > rushing technique (3 step-1 drops in 32); slow routes wait for d<=9. */
+ if(!s->cbForce&&s->sensed&&s->d>9.0f&&s->d<=13.0f){w[1]=w[2]=w[3]=w[4]=w[5]=w[6]=w[7]=0;}
  /* Round 42 (competitive play): a rival guarding face on blocks plain rushes and launchers; a fully charged smash
     or Heavy Finish crushes the guard. Turned away it cannot guard: every route is open (and hits ~20% harder). */
  if(s->sensed&&ct_is_guard_act((uint16_t)s->eAct)&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;
   /* Round 70 (SuperCombo BT3: charged attacks crush a guard, a low Ground Slash needs a low guard, grabs go through):
      a guard held half a second or more is mixed up: the grab up close, or the low ground slash, besides the smash. */
   if(band>=3&&Port_Setting("cpu_guard_mix",1)){int gt=ct_now()-s->r70GuardAt,e=ai_pick_ender(0,0,gt,1,band,(unsigned)ct_rand(who,0x7A04u,100));
-   /* Round 71/80: 0xB5 verified in src/battle/btl_act_h.c; track guard-seen & grab-try counts for diagnostics. */
+   /* Round 71/80/81b: lower guard-grab threshold from 15->7 ticks at d<=11. */
    sR80GuardSeen[who]++;
-   if(e==3&&s->d<=8.0f){sR80GrabTry[who]++;if(ct_queue(c,who,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",who,gt,(int)s->d);}return 1;}}
+   if((e==3||gt>=7)&&s->d<=11.0f){sR80GrabTry[who]++;if(ct_queue(c,who,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",who,gt,(int)s->d);}return 1;}}
    if(e==2||e==3)w[3]+=20;}}
  if(s->r69Guard&&!s->backSeen){w[4]+=20;w[7]+=10;s->r69Guard=0;} /* round 69: it tends to guard next: a smash breaks it */
  /* Round 53: a rival turned away takes ~20% more and cannot guard: the long routes that end in a Blast 2 */
@@ -2503,13 +2505,13 @@ static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
  kiFull=BtlMember_IsKiFull(c);
  /* Round 27al: a stock is kept for an evasion / healing Blast 1 (pros keep 1..5): MAX POWER then needs two,
     unless finishing. */
- if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&ai_r81_mp_entry_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct))&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
+ if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&ai_r81b_mp_window_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct),s->eAct==0x37,ct_is_evasive(s->eAct),ct_read(g,12),BtlSuper_GetKiCost(c,4),sCtMpSpend)&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
   s->maxPowerCd=now+ct_jit(i,0xEC1u,450);
   if(ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER\n",i);
   return;}
  /* Round 27at: with 3 stocks or more and the target under 40% at mid / long range, MAX POWER is gone for to finish
     with the ultimate (ki need not be full: the charge is held longer). */
- if(ct_band(i)>=2&&!s->r41NoReach&&ct_read(g,20)>=300000&&s->sensed&&s->eHpPct<40&&ai_r81_mp_entry_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct))&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
+ if(ct_band(i)>=2&&!s->r41NoReach&&ct_read(g,20)>=300000&&s->sensed&&s->eHpPct<40&&ai_r81b_mp_window_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct),s->eAct==0x37,ct_is_evasive(s->eAct),ct_read(g,12),BtlSuper_GetKiCost(c,4),sCtMpSpend)&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
   s->maxPowerCd=now+ct_jit(i,0xEC3u,300);
   if(ct_charge(c,i,kiFull?60:90,kiFull?120:180,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER for the ultimate finish (target %d%%)\n",i,s->eHpPct);
   return;
@@ -2877,6 +2879,9 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
     if(ct_hold(i,b,10,14,CT_HOLD_CANCEL_ON_HIT)){s->r70DashAt=now+15;
      if(s->r70Said<8){s->r70Said++;fprintf(stderr,"bt3: cpu brain: actor%d %s out of the line of actor%d's attack (d=%d), then dashes in\n",i,b==0x800u?"rises":"sinks",s->tgt,(int)s->d);}
      return;}}}}
+ /* Round 81b: fast grab bypasses ct_combo_pick cooldown when rival holds guard >= 7 ticks at d<=11. */
+ if(band>=3&&s->sensed&&!s->backSeen&&s->d<=11.0f&&ct_is_guard_act((uint16_t)s->eAct)&&now-s->r70GuardAt>=7&&Port_Setting("cpu_guard_mix",1)){
+  sR80GrabTry[i]++;if(ct_queue(c,i,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",i,now-s->r70GuardAt,(int)s->d);}return;}}
  /* Round 80b: query the 8x8 rival habit model up to d<=40 (not trapped inside ct_combo_pick d<=10). */
  if(band>=3&&s->sensed&&s->d<=40.0f&&ai_tool_ok(ct_md(i)?4:band,TOOL_BIGRAM)&&Port_Setting("cpu_rival_model",1)&&ct_due(sR80HabitCd[i])){
   uint8_t pm=7u;int conf=0;

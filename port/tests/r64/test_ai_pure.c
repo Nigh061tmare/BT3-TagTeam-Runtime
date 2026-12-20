@@ -130,6 +130,12 @@ int main(void) {
     CHECK(ai_r81_cond_b2_ok(1, 0, 0, 15) && ai_r81_cond_b2_ok(0, 0, 1, 20) && !ai_r81_cond_b2_ok(0, 0, 0, 10) && !ai_r81_cond_b2_ok(1, 0, 0, 45), "T_R81_COND_B2");
     CHECK(ai_r81_arch_route_q8(0, 0) == 320 && ai_r81_arch_route_q8(3, 4) == 340 && ai_r81_clamp_arch_q8(50, 0) == 220 && ai_r81_clamp_arch_q8(500, 2) == 280, "T_R81_ARCH");
     CHECK(ai_r81_mp_entry_ok(35, 0, 0) && ai_r81_mp_entry_ok(70, 1, 0) && !ai_r81_mp_entry_ok(60, 0, 0), "T_R81_MP_GATE");
+    /* Round 81b: shot null guard & MAX POWER distance/state window */
+    { int dummy = 1; CHECK(!ai_r81b_shot_src_ok(&dummy, 0) && !ai_r81b_shot_src_ok(0, &dummy) && ai_r81b_shot_src_ok(&dummy, &dummy), "T_SHOT_NULL"); }
+    CHECK(!ai_r81b_mp_window_ok(25, 0, 0, 0, 0, 100000, 80000, 100), "T_R81B_MP_WIN close free blocked");
+    CHECK(ai_r81b_mp_window_ok(25, 1, 0, 0, 0, 90000, 80000, 100), "T_R81B_MP_WIN close stun ok");
+    CHECK(ai_r81b_mp_window_ok(55, 0, 0, 1, 0, 95000, 80000, 100), "T_R81B_MP_WIN mid charging ok");
+    CHECK(!ai_r81b_mp_window_ok(90, 0, 1, 1, 1, 100000, 80000, 100), "T_R81B_MP_WIN far blocked");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

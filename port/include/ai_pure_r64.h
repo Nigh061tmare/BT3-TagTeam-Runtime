@@ -426,4 +426,24 @@ static inline int32_t ai_r81_arch_route_q8(int arch, int route) {
 static inline int ai_r81_mp_entry_ok(int32_t dist, int rivalHitstun, int rivalDown) {
     return (dist <= 40 || rivalHitstun || rivalDown) ? 1 : 0;
 }
+
+/* Round 81b: refined MAX POWER entry window (r81 faded 46.7% by entering at d<=40 vs free standing rival). */
+static inline int ai_r81b_mp_window_ok(int32_t dist, int rivalStun, int rivalDown, int rivalCharging, int rivalRecovering,
+                                       int32_t ki, int32_t ultCost, int32_t decayPerTick) {
+    int32_t dec = decayPerTick > 0 ? decayPerTick : 0;
+    if (dec > 1000) dec = 1000;
+    if (ultCost <= 0) return 0;
+    if (dist <= 40) {
+        return ((rivalStun || rivalDown) && ki >= ultCost + dec * 45) ? 1 : 0;
+    }
+    if (dist <= 75) {
+        return ((rivalDown || rivalCharging || rivalRecovering) && ki >= ultCost + dec * 60) ? 1 : 0;
+    }
+    return 0;
+}
+
+/* Round 81b: NULL guard check matching EftShot_BuildParam after MODEL-FALLBACK. */
+static inline int ai_r81b_shot_src_ok(const void *param, const void *srcDef) {
+    return (param != 0 && srcDef != 0) ? 1 : 0;
+}
 #endif

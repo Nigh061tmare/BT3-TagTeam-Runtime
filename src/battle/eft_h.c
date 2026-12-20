@@ -137,6 +137,9 @@ static inline s32 EftShot_TypeRow(s32 type) {
 void EftShot_BuildParam(s32 chr, s32 slot, EftShotParam *p, s32 blank) {
     s32 i;
 
+#ifdef PORT
+    if (p == NULL) return;
+#endif
     memset(p, 0, sizeof(EftShotParam));
     if (blank) {
         p->id = 0;
@@ -191,6 +194,13 @@ void EftShot_BuildParam(s32 chr, s32 slot, EftShotParam *p, s32 blank) {
         EftSkillSrc *d = BtlCharApi_GetPlayerSkillData(chr);
         s32 n = slot;
 
+#ifdef PORT
+        if (d == NULL) {
+            static int sSkipSk;
+            if (sSkipSk++ < 8) fprintf(stderr, "bt3: EFT-SHOT-SKIP chr=%d slot=%d (null skill data)\n", chr, slot);
+            return;
+        }
+#endif
         p->id = d->id[n];
         p->unk2 = d->unk14[n];
         p->kind = 0;
@@ -243,6 +253,13 @@ void EftShot_BuildParam(s32 chr, s32 slot, EftShotParam *p, s32 blank) {
         EftSuperSrc *d = BtlCharApi_GetPlayerSuperData(chr);
         s32 n = slot - 2;
 
+#ifdef PORT
+        if (d == NULL) {
+            static int sSkipSp;
+            if (sSkipSp++ < 8) fprintf(stderr, "bt3: EFT-SHOT-SKIP chr=%d slot=%d (null super data)\n", chr, slot);
+            return;
+        }
+#endif
         p->id = d->id[n];
         p->unk2 = d->unk1E[n];
         p->kind = slot == 4 ? 2 : 1;
