@@ -98,6 +98,10 @@ int main(void) {
     CHECK(ai_reaction_pressure_add(25, 1) == 2 && ai_reaction_pressure_add(70, 1) == 1 && ai_reaction_pressure_add(25, 0) == 0, "r73 pressure jitter");
     /* Round 78: refined vanish chain check */
     CHECK(!ai_vanish_chain_ok_ex(35000, 70000, 80, 10) && ai_vanish_chain_ok_ex(35000, 70000, 25, 10) && ai_vanish_chain_ok_ex(55000, 80000, 80, 10), "r78 vanish survival/high-ki");
+    /* Round 79: spark count NaN/huge/step guard & unsigned emit bounds */
+    CHECK(ai_aura_spark_count(1.84467e19f, 0.5f) == 1 && ai_aura_spark_count(500.0f, 1.0f) == 32, "T_SPARK_1 huge/cap");
+    CHECK(ai_aura_spark_count(0.0f / 0.0f, 0.5f) == 1 && ai_aura_spark_count(10.0f, 0.0f) == 1 && ai_aura_spark_count(10.0f, 5.0f) == 3, "T_SPARK_2 nan/zero/normal");
+    CHECK(!ai_emit_idx_valid(-1, 0, 20, 4) && !ai_emit_idx_valid(9999, -5, 20, 4) && ai_emit_idx_valid(5, 2, 20, 4), "T_EMIT_1 unsigned bounds");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

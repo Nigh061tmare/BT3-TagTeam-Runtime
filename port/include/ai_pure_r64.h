@@ -277,4 +277,22 @@ static inline int ai_vanish_chain_ok_ex(int32_t ownKi, int32_t rivalKi, int hpPc
     if (ownKi >= 50000 && comboDmgPct >= 6) return 1;
     return 0;
 }
+
+/* Round 79 (log: 15 s hang in EftAura_SpawnSparks after bone 1.84467e+19):
+   guard NaN, non-positive/huge len, tiny step, and cap sparks at 32. */
+static inline int ai_aura_spark_count(float len, float step) {
+    int c;
+    if (!(len == len) || len <= 0.0f || len > 2000.0f || !(step == step) || step < 0.05f) return 1;
+    if (step >= len) return 1;
+    c = (int)(len / step + 1.0f);
+    if (c < 1) c = 1;
+    if (c > 32) c = 32;
+    return c;
+}
+
+/* Round 79 (log: 0xC0000005 in EftEmit_LoadSet): unsigned bounds check catches negative indices too. */
+static inline int ai_emit_idx_valid(int kind, int cat, int maxKind, int maxCat) {
+    if (maxKind <= 0 || maxCat <= 0) return 0;
+    return ((uint32_t)kind < (uint32_t)maxKind && (uint32_t)cat < (uint32_t)maxCat) ? 1 : 0;
+}
 #endif

@@ -1,6 +1,9 @@
 #include "common.h"
 
 #include "battle/eft_owner.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "battle/eft_h.h"
 
 /*
@@ -1023,6 +1026,25 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
         s32 cOff;
         s32 n;
 
+#ifdef PORT
+        /* Round 79 (log: 0xC0000005 at EftEmit_LoadSet+0x65): unsigned bounds check prevents OOB read on corrupt effect sets. */
+        if ((u32)def->kind >= (u32)EFT_SET_COUNT || nPart < 0 || nPair < 0 || nRes < 0) {
+            static int saidEmit;
+            if (saidEmit++ < 8) fprintf(stderr, "bt3: EftEmit_LoadSet: skipped bad group kind=%d (nPart=%d nPair=%d nRes=%d)\n", def->kind, nPart, nPair, nRes);
+            continue;
+        }
+        {
+            s32 catTmp = EftEmit_TypeToResKind(def->kind);
+            if ((u32)catTmp >= 4u) continue;
+            g = &set->group[def->kind];
+            g->parts = &parts[nPart];
+            g->entry = def;
+            g->firstPart = nPart;
+            g->firstPair = nPair;
+            g->firstRes = nRes;
+            g->cat = catTmp;
+        }
+#else
         g = &set->group[def->kind];
         g->parts = &parts[nPart];
         g->entry = def;
@@ -1030,6 +1052,7 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
         g->firstPair = nPair;
         g->firstRes = nRes;
         g->cat = EftEmit_TypeToResKind(def->kind);
+#endif
         cOff = g->cat * sizeof(s32) + EFT_SET_COUNT * sizeof(s32);
         count = (s32 *)((u8 *)tbl + cOff);
         g->catFirst = *count;
@@ -1064,6 +1087,9 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
         if (def->kind == 0) {
             continue;
         }
+#ifdef PORT
+        if ((u32)def->kind >= (u32)EFT_SET_COUNT) continue;
+#endif
         two = 1;
         g = &set->group[def->kind];
         if (def->kind == 2 || def->kind == 0xE) {

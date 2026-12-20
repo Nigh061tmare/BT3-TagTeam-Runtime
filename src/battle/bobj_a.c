@@ -579,6 +579,14 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
 #endif
     if (ap->layer[0].data == NULL) {
 #ifdef PORT
+        /* Round 79: log capped T-POSE-FALLBACK so missing animation clips (e.g. Liu Xing Long 213/245) are visible. */
+        {
+            static int sTposeSaid;
+            if (sTposeSaid < 12) {
+                sTposeSaid++;
+                fprintf(stderr, "bt3: T-POSE-FALLBACK type=%d motion=%u (anim layer[0] NULL)\n", obj->type, (unsigned)ap->layer[0].id);
+            }
+        }
         /* A mod model can omit embedded menu motions. Zeroed joints collapse it into its head. */
         bone=obj->mdl.nodes;
         while(bone){part=BtlObj_GetNode(obj,bone->id);if(part){Vec4_Copy(&part->pos,&bone->rest);part->rot.x=part->rot.y=part->rot.z=0;part->rot.w=1;}if(bone->last||bone->next<=0)break;bone=(BobjBone *)((u8*)bone+bone->next);}
