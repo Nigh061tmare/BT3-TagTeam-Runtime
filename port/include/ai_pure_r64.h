@@ -262,10 +262,19 @@ static inline int ai_blocked_step1_mix(int band, int32_t dist, int backSeen, uin
     return 0;
 }
 
-/* Round 73: subtle humanized reaction jitter under heavy pressure (keeps Very Hard floor 6..8 ticks intact). */
+/* Round 73: subtle humanized reaction jitter under heavy pressure (applied only on band <= 2 since r78). */
 static inline int ai_reaction_pressure_add(int hpPct, int swarmed) {
     if (hpPct < 30 && swarmed) return 2;
     if (swarmed) return 1;
+    return 0;
+}
+
+/* Round 78 (log: 15 vanishes blocked by "would lose the chain" in 13 fights, e.g. ki 47603 vs 65900):
+   allow defensive vanish when low HP (<35% with >=30000 ki) or high ki (>=50000) to avoid eating a full combo. */
+static inline int ai_vanish_chain_ok_ex(int32_t ownKi, int32_t rivalKi, int hpPct, int32_t comboDmgPct) {
+    if (ai_vanish_chain_ok(ownKi, rivalKi, comboDmgPct)) return 1;
+    if (hpPct < 35 && ownKi >= 30000) return 1;
+    if (ownKi >= 50000 && comboDmgPct >= 6) return 1;
     return 0;
 }
 #endif

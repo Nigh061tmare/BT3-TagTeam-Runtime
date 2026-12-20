@@ -96,6 +96,8 @@ int main(void) {
     CHECK(ai_blocked_step1_mix(4, 6, 0, 20) == 1 && ai_blocked_step1_mix(4, 6, 0, 60) == 3 && ai_blocked_step1_mix(4, 6, 0, 85) == 2, "r73 guard mix close");
     CHECK(ai_blocked_step1_mix(4, 12, 0, 30) == 2 && ai_blocked_step1_mix(4, 6, 1, 10) == 0 && ai_blocked_step1_mix(1, 6, 0, 10) == 0, "r73 guard mix mid/back/easy");
     CHECK(ai_reaction_pressure_add(25, 1) == 2 && ai_reaction_pressure_add(70, 1) == 1 && ai_reaction_pressure_add(25, 0) == 0, "r73 pressure jitter");
+    /* Round 78: refined vanish chain check */
+    CHECK(!ai_vanish_chain_ok_ex(35000, 70000, 80, 10) && ai_vanish_chain_ok_ex(35000, 70000, 25, 10) && ai_vanish_chain_ok_ex(55000, 80000, 80, 10), "r78 vanish survival/high-ki");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

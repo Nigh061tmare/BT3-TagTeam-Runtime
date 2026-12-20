@@ -340,7 +340,7 @@ static int ct_reaction_delay(int who,int *miss){
  if(s->adrenUntil&&!ct_due(s->adrenUntil)){l=3;h=6;}
  d=l+ct_rand(who,0x7E1u,h-l+1);
  if(s->hpPct<50)d+=(50-s->hpPct)/10;
- d+=ai_reaction_pressure_add(s->hpPct,s->cornerSince!=0); /* Round 73: subtle human slip when cornered/low HP */
+ if(b<=2)d+=ai_reaction_pressure_add(s->hpPct,s->cornerSince!=0); /* Round 78: keep Hard/VH sharp when cornered */
  if(s->plan==4&&b<4){d+=2;m+=10;} /* Round 10: under pressure (survive plan) people slip, except at max difficulty */
  if(miss)*miss=ct_chance(who,0x7E2u,m);
  return d;
@@ -454,7 +454,8 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
     if(mx==1){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
      if(s->r44GrabSaid<10){s->r44GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d throws the guard that stopped its combo (d=%d)\n",who,(int)s->d);}}
     else if(mx==2){s->sideStep^=1;ct_queue(c,who,s->sideStep?0x1D:0x1C);}
-    else if(mx==3){ct_cb_add(s,CT_BTN_DOWN|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,10);s->cbRoute=3;s->cbStep=0;s->cbAt=0;}}
+    else if(mx==3&&s->d<=8.0f){ct_cb_add(s,CT_BTN_DOWN|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,10);s->cbRoute=3;s->cbStep=0;s->cbAt=0;s->cbHp=fg->health;} /* Round 78: confirm dist + update cbHp */
+    else if(mx==3){s->sideStep^=1;ct_queue(c,who,s->sideStep?0x1D:0x1C);}}
    return;}
   s->cbHp=fg->health;}
  s->cbAt=0;s->cbStep++;
@@ -576,8 +577,9 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,ct_stance_pct(s,md?use[4]:use[band],0))))return 0; /* round 67: event stance */
  /* Round 69: the rival model. A rival that attacks next (60% of at least 4 times from what it does now) is let come. */
  if(!s->cbForce&&s->sensed&&ai_tool_ok(md?4:band,TOOL_BIGRAM)&&Port_Setting("cpu_rival_model",1)){int conf=0,nx=ai_bigram_predict(sCtBig[who],ct_r69_cls(s->eAct),&conf);
-  if(conf>=60&&(nx==AC_RUSH||nx==AC_SMASH)){static int saidB[CT_N];if(saidB[who]<6){saidB[who]++;fprintf(stderr,"bt3: cpu brain: actor%d reads the rival's habit (attacks next, %d%%): lets it come\n",who,conf);}ct_stance_set(s,ST_DEFEND,20,ct_now());return 0;}
-  s->r69Guard=(conf>=60&&nx==AC_GUARD);}
+  /* Round 78 (log: "reads the rival's habit" never fired at 60%): lower threshold to 45% on Very Hard so habits register in normal duels. */
+  if(conf>=45&&(nx==AC_RUSH||nx==AC_SMASH)){static int saidB[CT_N];if(saidB[who]<6){saidB[who]++;fprintf(stderr,"bt3: cpu brain: actor%d reads the rival's habit (attacks next, %d%%): lets it come\n",who,conf);}ct_stance_set(s,ST_DEFEND,20,ct_now());return 0;}
+  s->r69Guard=(conf>=45&&nx==AC_GUARD);}
  if(!s->cbForce&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
@@ -605,8 +607,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
     against a rival face on with the ki to vanish (2 bars, 40 000), a route that ends in a Blast 2 after a vanishable
     finish is a gift; the safe routes (rush > rushing technique, the second rush, the smashes) take its place. */
  if(band>=3&&s->sensed&&!s->backSeen&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *fe=BtlChar_Get(s->tgt);BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;
-  if(fg&&ai_pick_ender(ct_read(fg,12)/20000,0,0,1,band,(unsigned)ct_rand(who,0xA79u,100))==0){w[1]/=3;w[6]/=3;w[0]+=8;w[5]+=6;}
-  else if(fg&&ct_read(fg,12)>=20000){w[1]/=2;w[6]/=2;w[0]+=10;w[5]+=8;}} /* Round 72: deprioritize lowest-landing B2 routes (7/76, 3/59) */
+  if(fg&&ai_pick_ender(ct_read(fg,12)/20000,0,0,1,band,(unsigned)ct_rand(who,0xA79u,100))==0){w[1]/=3;w[6]/=3;w[0]+=8;w[5]+=6;}} /* Round 78: only penalize B2 routes when rival has >= 2 bars to vanish */
  for(k=0;k<8;k++){
   if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
   {int tot=0,q;for(q=0;q<8;q++)tot+=s->cbTry[q];w[k]=w[k]*(20+ct_ucb((int)s->cbOk[k],(int)s->cbTry[k],tot))/100;} /* Round 44b: UCB1 (was the plain success rate after 4 tries) */
@@ -2366,12 +2367,13 @@ static void ct_r41_idle(int i,BtlActJChr *c,BtlActJGauge *g){
  /* Round 52 (r51 logs: 44 "stood still 2 s"; Vegetto mirrors waited on each other): Very Hard 0.7 s, Hard 1 s, else
     2 s (far away: two thirds of it); from range not always the same dash: a ki volley first sometimes. */
  /* Round 63 (log: idle d=508 right after transform; 152 idle events in last 20 fights): dash in promptly when very far. */
- {int lim=ct_band(i)>=4?18:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)lim=10;else if(s->d>25.0f&&ct_band(i)>=3)lim=ct_band(i)>=4?18:30;else if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;} /* Round 72: less idle in mid-range */
+ /* Round 78: restore proven healthy idle timings (20 VH / 30 Hard / 60 rest, 12 if d>200) so neutral/flanks aren't cut by blind dashes. */
+ {int lim=ct_band(i)>=4?20:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)lim=12;else if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;}
  s->r41IdleAt=now?now:1;s->r41IdleN++;
  if(s->d>12.0f){if(ct_band(i)>=3&&s->d<=60.0f&&ct_chance(i,0x52A1u+(unsigned)s->r41IdleN,40))ct_press(i,CT_BTN_BLAST,3);else ct_queue(c,i,0x34);}
  else if(ct_r28_may_melee(i))ct_press(i,CT_BTN_RUSH,6);else ct_queue(c,i,0x34);
  /* Round 75: log the real wait time (not always "2 s") so analyze_ai_score.py does not over-penalize fast dashes. */
- {int limShown=ct_band(i)>=4?18:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)limShown=10;else if(s->d>25.0f&&ct_band(i)>=3)limShown=ct_band(i)>=4?18:30;else if(s->d>60.0f)limShown=limShown*2/3;
+ {int limShown=ct_band(i)>=4?20:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)limShown=12;else if(s->d>60.0f)limShown=limShown*2/3;
   if(s->r41IdleSaid<8&&(limShown>=60||(s->r41IdleN%2)==1)){s->r41IdleSaid++;fprintf(stderr,"bt3: cpu idle: actor%d stood still %d.%d s (d=%d): %s\n",i,limShown/30,((limShown%30)*10)/30,(int)s->d,s->d>12.0f?"dashes in":"attacks");}}
 }
 static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
@@ -2866,7 +2868,10 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  {static int sR72VolStreak[CT_N];
  if(ki>=30000&&s->d>=(deny?8.0f:20.0f)&&s->d<=60.0f&&!ct_threat(i)){int pct=deny?60:(s->trait&CT_TR_ZONER)?55:30;
   /* Round 72 (log: ki 26.6-30.2% vs melee 4.8-5.2%): cap consecutive volleys and force a dash-in instead of ki spam. */
-  if(!deny&&!ai_volley_cap_ok(sR72VolStreak[i],band,(s->trait&CT_TR_ZONER)!=0)){sR72VolStreak[i]=0;ct_queue(c,i,0x34);return;}
+  /* Round 78 (fix r72 blind dash): only dash in after volley cap when rival is not attacking/firing; combo directly if d<=10. */
+  if(!deny&&!ai_volley_cap_ok(sR72VolStreak[i],band,(s->trait&CT_TR_ZONER)!=0)){sR72VolStreak[i]=0;
+   if(s->d<=10.0f){ct_combo_pick(c,i,ki);return;}
+   if(!ct_threat(i)&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)){ct_queue(c,i,0x34);return;}}
   if(ct_chance(i,0x2A02u,ct_stance_pct(s,pct,1))){int shots=2+ct_rand(i,0x2A03u,band>=3?5:3);
    /* Round 67 (competitive BT3: short volleys, never long predictable ones): from Very Hard 2-3 blasts, and against a
       guard or a sway 1-2 that cut it, then the step-in comes at once. */
@@ -3067,7 +3072,7 @@ int Port_CpuHitDefense(int def,int atk,int kind){
  band=ct_band(def);pct=(kind&1)?zp[band]:vp[band];
  /* Round 68 (BT3: a vanish chain is won by the one with more ki): no vanish into a chain it would lose. */
  if(!(kind&1)&&band>=2&&Port_Setting("cpu_vanish_by_ki",1)){BtlActJChr *ac=BtlChar_Get(atk);BtlActJGauge *ag=ac?BtlMember_GetActiveGauge(ac):0;
-  if(ag&&!ai_vanish_chain_ok(ki,ct_read(ag,12),10)){static int saidV[CT_N];if(saidV[def]<6){saidV[def]++;fprintf(stderr,"bt3: cpu brain: actor%d does not vanish actor%d's attack: it would lose the chain (ki %d vs %d)\n",def,atk,ki,ct_read(ag,12));}return 0;}}
+  if(ag&&!ai_vanish_chain_ok_ex(ki,ct_read(ag,12),s->hpPct,10)){static int saidV[CT_N];if(saidV[def]<6){saidV[def]++;fprintf(stderr,"bt3: cpu brain: actor%d does not vanish actor%d's attack: it would lose the chain (ki %d vs %d)\n",def,atk,ki,ct_read(ag,12));}return 0;}} /* Round 78 */
  {static const int cap[5]={0,0,1,2,3}; /* Round 28: a run of reads within 3 s is capped per difficulty */
   if(now-s->readRunAt>90||now<s->readRunAt)s->readRun=0;if(s->readRun>=cap[band])return 0;}
  if((kind&1)&&m->chara==277)return 0; /* Raichi never trades blows */
