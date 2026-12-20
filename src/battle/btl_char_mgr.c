@@ -425,6 +425,10 @@ void BtlChar_Reset(BtlMgrChr *chr) {
     BtlChar_ResetLook(chr);
     BtlChar_SetHeldFlag(chr, 5);
     obj = BtlChar_GetObj(chr);
+#ifdef PORT
+    { extern void Port_ObjOwnerNote(void *, int, int); extern int Port_FightChara(int), Port_FightCostume(int); /* round 83 */
+      Port_ObjOwnerNote(obj, side < 2 ? BattleSide_GetMemberChara(side, 0) : Port_FightChara(side - 2), side < 2 ? BattleSide_GetMemberCostume(side, 0) : Port_FightCostume(side - 2)); }
+#endif
     BtlChar_PoseToObj(chr, 1);
     BtlAnim_Play(chr, 0, 0.0f);
     BtlObjAnim_SamplePose(obj);
@@ -545,6 +549,8 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     obj = BtlChar_GetObj(chr);
     BtlChar_SetFlag(chr, 0x12B);
 #ifdef PORT
+    { extern void Port_ObjOwnerNote(void *, int, int); s32 a83 = BtlAct_GetCurrent(chr); BtlMgrMember *am83 = BtlMember_GetActive(chr); int tr83 = a83 >= 0xEC && a83 <= 0xF0; /* round 83 */
+      Port_ObjOwnerNote(obj, tr83 ? chr->newChara : (am83 ? am83->chara : -1), tr83 ? chr->newCostume : (am83 ? am83->costume : 0)); }
     { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); /* round 64 */
       if (Port_ObjNoModel(obj)) { s32 a = BtlAct_GetCurrent(chr); BtlMgrMember *am = BtlMember_GetActive(chr); int tr = a >= 0xEC && a <= 0xF0;
         Port_ModelBrokenNote(tr ? chr->newChara : (am ? am->chara : -1), tr ? chr->newCostume : (am ? am->costume : 0), tr ? "transformation" : "load"); } }

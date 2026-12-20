@@ -463,6 +463,21 @@ int Port_ExtraLast(void) {
 int Port_FightExtras(void) {
     return sFightCount;
 }
+/* Round 83: who owns a battle object (recorded when a fighter's model is bound, at fight start and on every
+   load / transformation), so the T-pose fallback log can name the character and costume. */
+static struct { void *obj; int chara, costume; } sObjOwn[16];
+void Port_ObjOwnerNote(void *obj, int chara, int costume) {
+    int k, free_k = -1;
+    if (!obj) return;
+    for (k = 0; k < 16; k++) { if (sObjOwn[k].obj == obj) { free_k = k; break; } if (free_k < 0 && !sObjOwn[k].obj) free_k = k; }
+    if (free_k < 0) free_k = 0;
+    sObjOwn[free_k].obj = obj; sObjOwn[free_k].chara = chara; sObjOwn[free_k].costume = costume;
+}
+int Port_ObjOwner(void *obj, int *chara, int *costume) {
+    int k;
+    for (k = 0; k < 16; k++) if (obj && sObjOwn[k].obj == obj) { *chara = sObjOwn[k].chara; *costume = sObjOwn[k].costume; return 1; }
+    return 0;
+}
 int Port_FightChara(int k) {
     return k >= 0 && k < sFightCount ? sFight[k].chara : -1;
 }

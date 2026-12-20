@@ -582,21 +582,25 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
         /* Round 79/80c: dedup T-POSE-FALLBACK in a static 32-entry table keyed by (type, motion, nodes_lo)
            so one broken fighter cannot silence later ones (e.g. Zangya 134 costume 2). */
         {
-            static struct { int type; unsigned motion; uintptr_t tag; } sTp[32];
+            /* Round 83: keyed by the owner's character / costume (Port_ObjOwner) instead of a pointer, 64 entries,
+               and the log names them, so a broken animation set points at its fighter. */
+            extern int Port_ObjOwner(void *, int *, int *);
+            static struct { int type; unsigned motion; int chara, costume; } sTp[64];
             static int sTpN;
             unsigned mot = (unsigned)ap->layer[0].id;
-            uintptr_t tag = (uintptr_t)obj->mdl.nodes;
+            int ch = -1, co = -1;
             int k, seen = 0;
+            Port_ObjOwner(obj, &ch, &co);
             for (k = 0; k < sTpN; k++) {
-                if (sTp[k].type == obj->type && sTp[k].motion == mot && sTp[k].tag == tag) { seen = 1; break; }
+                if (sTp[k].type == obj->type && sTp[k].motion == mot && sTp[k].chara == ch && sTp[k].costume == co) { seen = 1; break; }
             }
-            if (!seen && sTpN < 32) {
+            if (!seen && sTpN < 64) {
                 sTp[sTpN].type = obj->type;
                 sTp[sTpN].motion = mot;
-                sTp[sTpN].tag = tag;
+                sTp[sTpN].chara = ch;
+                sTp[sTpN].costume = co;
                 sTpN++;
-                fprintf(stderr, "bt3: T-POSE-FALLBACK type=%d motion=%u tag=0x%X (anim layer[0] NULL)\n",
-                        obj->type, mot, (unsigned)(tag & 0xFFFFu));
+                fprintf(stderr, "bt3: T-POSE-FALLBACK chara=%d costume=%d motion=%u\n", ch, co, mot);
             }
         }
         /* A mod model can omit embedded menu motions. Zeroed joints collapse it into its head. */
