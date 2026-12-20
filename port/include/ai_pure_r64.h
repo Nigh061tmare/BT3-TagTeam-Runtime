@@ -446,4 +446,38 @@ static inline int ai_r81b_mp_window_ok(int32_t dist, int rivalStun, int rivalDow
 static inline int ai_r81b_shot_src_ok(const void *param, const void *srcDef) {
     return (param != 0 && srcDef != 0) ? 1 : 0;
 }
+
+/* Round 82: texture chain offset guard (rejects out-of-range, unaligned, zero/self-loop offsets). */
+static inline int ai_r82_tex_next_ok(uint32_t curOff, uint32_t nextOff, uint32_t maxSize) {
+    if (nextOff == 0u || (nextOff & 3u) != 0u || nextOff >= maxSize) return 0;
+    if (curOff >= maxSize || nextOff > maxSize - curOff) return 0;
+    return 1;
+}
+
+/* Round 82: Blast 2 in neutral requires real opening; beams stay outside step-in barrier (d > 8). */
+static inline int ai_r82_b2_neutral_ok(int rivalStun, int rivalDown, int rivalCharging, int rivalBack, int rush, int32_t dist) {
+    if (!rush && dist <= 8) return 0;
+    return (rivalStun || rivalDown || rivalCharging || rivalBack) ? 1 : 0;
+}
+
+/* Round 82: push aggressively inside MAX POWER when <= 60 ticks of ki remain above ultimate cost. */
+static inline int ai_r82_mp_push_window(int32_t ki, int32_t ultCost, int32_t decayPerTick) {
+    int32_t dec = decayPerTick > 0 ? decayPerTick : 150;
+    return (ultCost > 0 && ki >= ultCost && (ki - ultCost) <= dec * 60) ? 1 : 0;
+}
+
+/* Round 82: Beam Clash acceptance (my_ki >= 90% opp_ki, HP > 30%, d=25..150). */
+static inline int ai_r82_beam_clash_ok(int32_t myKi, int32_t oppKi, int myHpPct, int32_t dist) {
+    if (myHpPct <= 30 || dist < 25 || dist > 150) return 0;
+    if (oppKi > 0 && myKi * 10 < oppKi * 9) return 0;
+    return 1;
+}
+
+/* Round 82: vanish chain cap by difficulty band (Normal 2, Hard 4, Very Hard 6). */
+static inline int ai_r82_vanish_cap(int band) {
+    if (band >= 4) return 6;
+    if (band == 3) return 4;
+    if (band == 2) return 2;
+    return 1;
+}
 #endif

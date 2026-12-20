@@ -597,6 +597,9 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  w[0]=58; /* Round 81: rush > rushing technique (57.8% in r80c) */
  if(band>=3){w[5]=14;w[4]=30;if(!selfGiant){w[2]=12;w[3]=10;}} /* Round 81: boost full power smash (50%), lower weak launchers */
  if(md&&ki>=30000)w[1]=14; /* Round 81: conditional B2 ender */
+ /* Round 82: on Hard/VH when rival has >=2 ki bars (40000+), bias 80% toward safe un-vanishable rushing technique route. */
+ if(band>=3&&s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *fe=BtlChar_Get(s->tgt);BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;
+  if(fg&&ct_read(fg,12)>=40000){w[0]=(w[0]*180)/100;w[1]/=2;}}
  /* Round 27an: the longer pro strings: two launchers / a smash chased into a technique, and on Very Hard a full
     string ending in a Blast 2. */
  if(band>=3)w[7]=16;
@@ -691,7 +694,9 @@ static int ct_super(BtlActJChr *c,int who,int ult){
   if(s->sensed){if(rush)sc+=s->d<=12.0f?15:0;else if(s->d>25.0f)sc+=10;
    /* Round 53 (r51 logs: Blast 2 8 of 21): a beam from inside the step-in barrier at a rival that is not reeling
       or down mostly whiffs; it gives way to a rush technique or waits for the distance. */
-   if(!rush&&s->d<7.0f&&!ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)&&!s->backSeen){if(ct_band(who)>=3&&!BtlChar_TestFlag(c,6))continue;sc-=25;}}
+   /* Round 82: keep beams outside step-in barrier (d<=8) and avoid raw neutral B2 when rival is free. */
+   if(!rush&&s->d<=8.0f){if(ct_band(who)>=3&&!BtlChar_TestFlag(c,6))continue;sc-=25;}
+   if(ct_band(who)>=3&&!BtlChar_TestFlag(c,6)&&!ai_r82_b2_neutral_ok(ct_in_hitstun(s->eAct),ct_is_down(s->eAct),s->eAct==0x37,s->backSeen,rush,(int)s->d))sc-=30;}
   {BtlActJGauge *gg=BtlMember_GetActiveGauge(c);int cost=BtlSuper_GetKiCost(c,a[k]),ki=gg?ct_read(gg,12):0;
    if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE){if(k>0&&ct_band(who)>=2&&!BtlChar_TestFlag(c,6))continue;sc-=15;}} /* Round 28: never empty the defence's ki on a Blast 2 */
   {int tot=(int)s->supTry[0]+(int)s->supTry[1]+(int)s->supTry[2];sc+=(ct_ucb((int)s->supOk[k],(int)s->supTry[k],tot)-60)*2/5;} /* Round 44b: UCB1 */
@@ -2069,20 +2074,17 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
    float clashReach=(float)ai_beam_clash_reach(ct_band(i),ki); /* Round 72: 150 on Hard/VH with ki >= 60000 */
    if(Port_Setting("cpu_beam_clash",1)&&s->r56ClashSaid<6&&!(ea>=0x11B&&ea<=0x120)&&!(s->d>12.0f&&s->d<clashReach&&ki>=30000&&mutual)){s->r56ClashSaid++;
     fprintf(stderr,"bt3: cpu beam clash: actor%d does not answer actor%d's beam (d=%d, ki %d, %s)\n",i,s->tgt,(int)s->d,ki,!mutual?"not facing each other":ki<30000?"low ki":"distance");}
-  if(Port_Setting("cpu_beam_clash",1)&&!(ea>=0x11B&&ea<=0x120)&&s->d>12.0f&&s->d<clashReach&&ki>=30000&&!ct_is_moro(cid)
+  {BtlActJGauge *egC=en?BtlMember_GetActiveGauge(en):0;int oppKiC=egC?ct_read(egC,12):0;
+  if(Port_Setting("cpu_beam_clash",1)&&!(ea>=0x11B&&ea<=0x120)&&ai_r82_beam_clash_ok(ki,oppKiC,s->hpPct,(int)s->d)&&s->d<clashReach&&!ct_is_moro(cid)
      &&mutual){
-   static const int bp[5]={10,30,45,55,65};static const int sl[3]={3,2,4};
-   BtlActJMember *em=BtlMember_GetActive(en);long long myP=Port_CharaPowerValue(cid,m->costume),enP=em?Port_CharaPowerValue(em->chara,em->costume):0;
-   int pct=bp[ct_band(i)],k2;
-   if(myP>0&&enP>0){if(myP*2>=enP&&enP*2>=myP)pct+=15;else if(myP*3<enP)pct-=20;}
-   if(s->plan==4)pct-=10;if(s->hpPct<=20)pct-=15;
-   if(s->trait&CT_TR_PROUD)pct+=20;else if(s->trait&CT_TR_ZONER)pct+=10; /* Round 20: the proud meet a beam head-on */
+   static const int bp[5]={10,15,25,30,30};static const int sl[3]={3,2,4};
+   int pct=(s->trait&(CT_TR_PROUD|CT_TR_ARROGANT))?55:bp[ct_band(i)],k2;
    if(ct_chance(i,0xBC1u,pct))for(k2=0;k2<3;k2++)if(BtlAct_CanUseTechnique(c,sl[k2])){int ta=BtlAct_GetTechniqueAction(c,sl[k2]);
     if(ta>=0x11B&&ta<=0x120)continue;
     BtlAct_SetQueue(c,0,ta);ct_note(i,0x106);s->defenseCd=now+ct_jit(i,0xBC2u,90);
     fprintf(stderr,"bt3: cpu beam clash: actor%d answers actor%d's beam with slot%d (d=%d, %d%%)\n",i,s->tgt,sl[k2],(int)s->d,pct);
     return;}
-  }}
+  }}}
   /* Round 27aj (SuperCombo BT3 Defense; very hard CPU footage): every rush-type Blast 2 crushes a guard, so a
      rush super coming in close is vanished (ki allowing) or stepped around, never guarded. */
   if(ea>=0x11B&&ea<=0x120&&s->d<=30.0f&&cid!=277&&Port_Setting("cpu_expert_defense",1)){
@@ -2336,6 +2338,10 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
    if(fair&&s->d<=reach&&ct_r29_super_ok(i,1)){BtlAct_SetQueue(c,0,ua);ct_note(i,0x106);s->mpUsed=1;
     if(s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;if(eg){s->supAt=now?now:1;s->supK=0;s->supLast=1;s->supHp=eg->health;sR80SupDmg0[i]=sCtDmgK[i][2];sR80SupAct[i]=BtlAct_GetSkillAction(c,4);if(s->supTry[0]<60000)s->supTry[0]++;}}
     fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate early in MAX POWER (d=%d, target %d%%, %d s, %s)\n",i,(int)s->d,s->eHpPct,held/30,s->backSeen?"back turned":ct_in_hitstun(s->eAct)?"reeling":s->eAct==0x37?"charging":"open");return;}}
+  /* Round 82: when <= 60 ticks of ki remain above ultimate cost, force a window via Dragon Dash / Heavy Finish instead of waiting. */
+  if(ai_r82_mp_push_window(ki,uc,sCtMpSpend)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)&&ct_due(s->mpRushCd)){
+   if(s->d<=12.0f&&ct_is_guard_act((uint16_t)s->eAct)){s->mpRushCd=now+18;ct_queue(c,i,0xB5);return;}
+   if(s->d>12.0f&&s->d<=60.0f){s->mpRushCd=now+18;ct_queue(c,i,0x34);return;}}
   /* Round 75 (fix r72 dead branch): moved outside if(ki>=uc) so it really runs when ki < ultimate cost after 3 s. */
   if(ai_maxpower_fallback_b2(held,ki,uc)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
    if(ct_super(c,i,0)){s->mpUsed=1;fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on Blast 2 (ki %d < ult %d, d=%d)\n",i,ki,uc,(int)s->d);return;}

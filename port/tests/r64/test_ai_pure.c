@@ -136,6 +136,12 @@ int main(void) {
     CHECK(ai_r81b_mp_window_ok(25, 1, 0, 0, 0, 90000, 80000, 100), "T_R81B_MP_WIN close stun ok");
     CHECK(ai_r81b_mp_window_ok(55, 0, 0, 1, 0, 95000, 80000, 100), "T_R81B_MP_WIN mid charging ok");
     CHECK(!ai_r81b_mp_window_ok(90, 0, 1, 1, 1, 100000, 80000, 100), "T_R81B_MP_WIN far blocked");
+    /* Round 82: tex rebase bounds, neutral B2 barrier, MP push window, beam clash, vanish cap */
+    CHECK(!ai_r82_tex_next_ok(0u, 0x40A00000u, 0x10000u) && !ai_r82_tex_next_ok(0x20u, 0u, 0x10000u) && !ai_r82_tex_next_ok(0x20u, 3u, 0x10000u) && ai_r82_tex_next_ok(0x20u, 0x40u, 0x10000u), "T_TEX_REBASE");
+    CHECK(!ai_r82_b2_neutral_ok(1, 0, 0, 0, 0, 6) && ai_r82_b2_neutral_ok(1, 0, 0, 0, 0, 20) && !ai_r82_b2_neutral_ok(0, 0, 0, 0, 1, 12), "T_R82_B2");
+    CHECK(ai_r82_mp_push_window(85000, 80000, 150) && !ai_r82_mp_push_window(100000, 80000, 150), "T_R82_MP_PUSH");
+    CHECK(ai_r82_beam_clash_ok(90000, 100000, 60, 40) && !ai_r82_beam_clash_ok(50000, 100000, 60, 40) && !ai_r82_beam_clash_ok(90000, 100000, 25, 40) && !ai_r82_beam_clash_ok(90000, 100000, 60, 15), "T_R82_CLASH");
+    CHECK(ai_r82_vanish_cap(2) == 2 && ai_r82_vanish_cap(3) == 4 && ai_r82_vanish_cap(4) == 6, "T_R82_VCAP");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }
