@@ -342,9 +342,11 @@ static inline uint8_t ai_act16_to_macro8(uint8_t act16) {
     return map[act16 & 15u];
 }
 
-static inline void ai_habit_record(AiHabitQ8 *h, uint8_t cur_act16) {
+/* Round 80c: record only macro-state transitions (c != last_macro) so bi[x][x] never saturates. */
+static inline int ai_habit_record(AiHabitQ8 *h, uint8_t cur_act16) {
     uint8_t c = ai_act16_to_macro8(cur_act16);
     int i;
+    if (h->has_last && c == h->last_macro) return 0;
     if (h->has_last) {
         uint8_t p = h->last_macro & 7u;
         if (h->bi[p][c] >= 240u) {
@@ -358,6 +360,7 @@ static inline void ai_habit_record(AiHabitQ8 *h, uint8_t cur_act16) {
     h->uni[c]++;
     h->last_macro = c;
     h->has_last = 1u;
+    return 1;
 }
 
 static inline int ai_habit_predict(const AiHabitQ8 *h, uint8_t cur_act16, int32_t threshold_q8, uint8_t *out_macro, int *out_conf_pct) {

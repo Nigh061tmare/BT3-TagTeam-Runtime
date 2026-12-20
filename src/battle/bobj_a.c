@@ -579,12 +579,24 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
 #endif
     if (ap->layer[0].data == NULL) {
 #ifdef PORT
-        /* Round 79: log capped T-POSE-FALLBACK so missing animation clips (e.g. Liu Xing Long 213/245) are visible. */
+        /* Round 79/80c: dedup T-POSE-FALLBACK in a static 32-entry table keyed by (type, motion, nodes_lo)
+           so one broken fighter cannot silence later ones (e.g. Zangya 134 costume 2). */
         {
-            static int sTposeSaid;
-            if (sTposeSaid < 12) {
-                sTposeSaid++;
-                fprintf(stderr, "bt3: T-POSE-FALLBACK type=%d motion=%u (anim layer[0] NULL)\n", obj->type, (unsigned)ap->layer[0].id);
+            static struct { int type; unsigned motion; uintptr_t tag; } sTp[32];
+            static int sTpN;
+            unsigned mot = (unsigned)ap->layer[0].id;
+            uintptr_t tag = (uintptr_t)obj->mdl.nodes;
+            int k, seen = 0;
+            for (k = 0; k < sTpN; k++) {
+                if (sTp[k].type == obj->type && sTp[k].motion == mot && sTp[k].tag == tag) { seen = 1; break; }
+            }
+            if (!seen && sTpN < 32) {
+                sTp[sTpN].type = obj->type;
+                sTp[sTpN].motion = mot;
+                sTp[sTpN].tag = tag;
+                sTpN++;
+                fprintf(stderr, "bt3: T-POSE-FALLBACK type=%d motion=%u tag=0x%X (anim layer[0] NULL)\n",
+                        obj->type, mot, (unsigned)(tag & 0xFFFFu));
             }
         }
         /* A mod model can omit embedded menu motions. Zeroed joints collapse it into its head. */

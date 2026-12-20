@@ -121,9 +121,10 @@ int main(void) {
     {
         AiHabitQ8 hu = {0};
         uint8_t pm = 7u; int pc = 0;
-        ai_habit_record(&hu, AC_RUSH); ai_habit_record(&hu, AC_RUSH); ai_habit_record(&hu, AC_RUSH);
-        ai_habit_record(&hu, AC_RUSH); ai_habit_record(&hu, AC_GUARD);
-        CHECK(ai_habit_predict(&hu, AC_SUPER, 102, &pm, &pc) == 1 && pm == 0u && pc >= 60, "T_R80_HABIT unigram fallback");
+        CHECK(ai_habit_record(&hu, AC_RUSH) == 1 && ai_habit_record(&hu, AC_RUSH) == 0, "T_R80C_TRANS skip repeat");
+        ai_habit_record(&hu, AC_GUARD); ai_habit_record(&hu, AC_RUSH);
+        ai_habit_record(&hu, AC_KIBLAST); ai_habit_record(&hu, AC_RUSH);
+        CHECK(ai_habit_predict(&hu, AC_SUPER, 102, &pm, &pc) == 1 && pm == 0u && pc >= 40, "T_R80_HABIT unigram fallback");
     }
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
