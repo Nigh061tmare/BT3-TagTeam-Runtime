@@ -23,7 +23,7 @@ int main(void) {
     /* Round 90: Cell Traje 5 (1a forma only) and Traje 6 (1a <-> 2a) */
     CHECK(r88_costume_count(105) == 6 && r88_costume_count(106) == 6 && r88_costume_count(107) == -1, "T90_CELL_COUNTS");
     CHECK(r88_stat_costume(105, 4) == 0 && r88_stat_costume(105, 5) == 0 && r88_stat_costume(106, 5) == 0 && r88_stat_costume(105, 3) == 3, "T90_CELL_COPY_T1");
-    CHECK(r88_costume_count(428) == 5 && r88_stat_costume(428, 4) == 0 && r88_stat_costume(428, 2) == 2 && !r88_form_allowed(428, 2, 59) && r88_form_allowed(428, 0, 428), "T93_HIT_ANIME_T5");
+    CHECK(r88_costume_count(428) == 4 && r88_stat_costume(428, 2) == 0 && r88_stat_costume(428, 3) == 1 && r88_stat_costume(428, 1) == 1 && r93_is_hit_anime(428, 3) && !r93_is_hit_anime(428, 1) && !r88_form_allowed(428, 2, 59) && r88_form_allowed(428, 0, 428), "T93_HIT_ANIME_T5");
     CHECK(r88_costume_count(544) == 3 && r88_stat_costume(544, 2) == 0 && r88_stat_costume(544, 1) == 1 && r94_is_dyspo_light(544, 2), "T94_DYSPO_T3");
     CHECK(!r88_form_allowed(105, 4, 106) && r88_form_allowed(105, 5, 106) && !r88_form_allowed(106, 5, 107) && r88_form_allowed(106, 5, 105) && r88_form_allowed(106, 0, 107), "T90_CELL_FORMS");
     { /* Round 95: a 2x2 image, two colours; HD 2x; palette B swaps red for blue */

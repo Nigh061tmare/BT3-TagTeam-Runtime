@@ -11,14 +11,15 @@ static inline int r88_is_cell_trunks(int chara) { return chara >= 41 && chara <=
 static inline int r90_is_early_cell(int chara) { return chara == 105 || chara == 106; }
 /* Round 93: Hit (428) Traje 5 (index 4) = Traje 1, "Hit (Anime)" with Pure Progress (Trajes 1..4 are "Hit (Manga)").
    Round 94: Dyspo (544) Traje 3 (index 2) = Traje 1, Velocidad de la Luz Maxima. */
-static inline int r93_is_hit_anime(int chara, int costume) { return chara == 428 && costume == 4; }
+static inline int r93_is_hit_anime(int chara, int costume) { return chara == 428 && (costume == 2 || costume == 3); } /* Round 113: Traje 3 (Traje 1's look) and Traje 4 (Traje 2's) */
 static inline int r94_is_dyspo_light(int chara, int costume) { return chara == 544 && costume == 2; }
 /* the costume whose model, power and health this one uses */
 static inline int r88_stat_costume(int chara, int costume) {
     if (r88_is_teen_gohan(chara) && costume == 4) return 3;
     if (r88_is_cell_trunks(chara) && costume == 5) return 0;
     if (r90_is_early_cell(chara) && (costume == 4 || costume == 5)) return 0;
-    if (r93_is_hit_anime(chara, costume) || r94_is_dyspo_light(chara, costume)) return 0;
+    if (r93_is_hit_anime(chara, costume)) return costume == 3 ? 1 : 0;
+    if (r94_is_dyspo_light(chara, costume)) return 0;
     return costume;
 }
 /* costumes of the chain (-1: unchanged) */
@@ -26,7 +27,7 @@ static inline int r88_costume_count(int chara) {
     if (r88_is_teen_gohan(chara)) return 5;
     if (r88_is_cell_trunks(chara)) return 6;
     if (r90_is_early_cell(chara)) return 6;
-    if (chara == 428) return 5;
+    if (chara == 428) return 4; /* Round 113: the old Trajes 3 and 4 are gone */
     if (chara == 544) return 3;
     return -1;
 }

@@ -337,3 +337,13 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 ## Round 112: escalon por bando y de peleas automaticas en el menu
 - `cpu_ladder_side1` / `cpu_ladder_side2` (0 = la general; 1..5 fijo). Bando 1 = equipo del primer luchador. Manda sobre la escalera general y la de peleas automaticas; nunca pasa del maximo de su dificultad.
 - Menu: «Escalón de la CPU en las peleas automáticas» (`cpu_ladder_auto_battles`, 1..5), «Escalón del bando 1/2».
+
+## Round 113: Hit y Dyspo por niveles y visibles, trajes de Hit, barra de desgaste, auditoria en archivo
+- Hit: 4 trajes (1-2 Manga; 3 = Anime con Progreso Puro y aspecto del traje 1; 4 = Anime con aspecto del traje 2). Los antiguos 3 y 4 fuera.
+- Salto Temporal por niveles (L2+Cuadrado sube, L2+Abajo+Cuadrado baja, mantener 1 s apaga): reloj x1,3/x1,6/x2; ventana ciega de 0,5/0,6/0,8 s cada 3/2,5/2 s; tension que se llena en 6/5/4 s (Progreso Puro -15% por tier; rival con mas del doble de poder: sin ventanas y doble tension). Manga hasta nivel 2, Anime hasta 3. Enfriamiento 10 s al llenarse, proporcional si se apaga antes. El +15% de dano, saltarse la guardia y los stacks de Progreso Puro solo en las ventanas ciegas. La CPU sube un nivel cada 1,5 s mientras la tension sea menor del 45%.
+- Retraso del Tiempo (Manga): 3 s.
+- Dyspo: tercer paso (x2,1, +15% poder, +30% dano recibido, 1000 de ki/s); hasta 30 s, el ki es el limite real. La CPU usa el 3 con menos del 25% de vida y 6 barras de ki.
+- Se ven: el aura (morada) se mantiene encendida mientras dura (`Port_SpeedAuraOn` en `BtlFx_UpdateAura`, como el Kaioken); HUD sobre la cabeza: SALTO TEMPORAL n/N (+Progreso Puro), barra de tiempo restante, «El rival no le ve» en la ventana ciega, TIEMPO RALENTIZADO sobre el rival, VELOCIDAD DE LA LUZ n/3 con «KI BAJO», «Tiempo/Velocidad lista en Ns».
+- Barra de desgaste de forma (ambar a rojo) sobre la cabeza en toda forma que se desgasta; «FORMA AL LIMITE» al 25% y parpadeo al 10% (`hud_form_wear_bar`). Fatiga: bajar de una forma que se desgasta deja la siguiente subida a x0,75 (suelo 37,5%), se recupera en ~30 s (`form_wear_fatigue`).
+- Blue: Goku Super y Vegeta Super traje 3 (Resurreccion de F) no dominado (desgaste 5, como SSJ3); el resto de Blue sigue desgastandose a 4 (entre God 2 y el no dominado).
+- Auditoria de la CPU: `bt3_cpu_audit.tsv` (una linea por luchador CPU y pelea, escalon 2+) y `bt3_cpu_audit_summary.txt` (por escalon: peleas, % victorias del jugador, defensa, lecturas, castigos y veredicto). Test r113 27/27.

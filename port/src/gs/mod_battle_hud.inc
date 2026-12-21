@@ -184,6 +184,25 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   snprintf(kk,sizeof(kk),es?"Kaioken bloqueado %ds":"Kaioken locked %ds",(a.kaiokenLock+29)/30);
   mh_text(d,ImVec2(c.x,c.y-r-(rv?44:28)*k),6.5f*k,IM_COL32(200,120,110,230),kk,true,120*k);
  }
+ if(a.speedKind||a.wearBar>=0){ /* round 113: Hit's time, Dyspo's light speed, the slowed rival (over the head) and the form wear bar */
+  bool es=sMhConfig.es;bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;bool kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0);
+  float y=c.y-r-((rv?44:28)+(kk?20:0))*k;char sb[64];
+  if(a.speedKind==1||a.speedKind==2||a.speedKind==3){ImU32 col,bc;float f=mh_clamp(a.speedBar/1000.f),pulse=.8f+.2f*sinf(t*(a.speedLv>=3?12:7));
+   if(a.speedKind==1){if(a.speedPp>0)snprintf(sb,sizeof(sb),es?"SALTO TEMPORAL %d/%d  PROGRESO PURO +%d":"TIME SKIP %d/%d  PURE PROGRESS +%d",a.speedLv,a.speedLvMax,a.speedPp);
+    else snprintf(sb,sizeof(sb),es?"SALTO TEMPORAL %d/%d":"TIME SKIP %d/%d",a.speedLv,a.speedLvMax);col=IM_COL32((int)(200*pulse),(int)(120*pulse),255,255);bc=IM_COL32(170,90,255,240);}
+   else if(a.speedKind==2){snprintf(sb,sizeof(sb),"%s",es?"TIEMPO RALENTIZADO":"TIME SLOWED");col=IM_COL32(130,150,255,250);bc=IM_COL32(110,130,255,235);}
+   else{snprintf(sb,sizeof(sb),es?"VELOCIDAD DE LA LUZ %d/%d":"LIGHT SPEED %d/%d",a.speedLv,a.speedLvMax);col=a.speedLv>=3?IM_COL32(110,(int)(235*pulse),255,255):IM_COL32(235,(int)(100*pulse),255,255);bc=a.speedLv>=3?IM_COL32(90,230,255,240):IM_COL32(225,80,255,240);}
+   mh_text(d,ImVec2(c.x,y),(a.speedLv>=3?8.5f:7.5f)*k,col,sb,true,170*k);
+   {ImVec2 lo(c.x-24*k,y+9*k);d->AddRectFilled(lo,ImVec2(lo.x+48*k,lo.y+2.5f*k),IM_COL32(20,10,35,190));d->AddRectFilled(lo,ImVec2(lo.x+48*k*f,lo.y+2.5f*k),f<.15f?IM_COL32(255,245,255,250):bc);}
+   if(a.speedKind==1&&a.speedBlind)mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(235,205,255,240),es?"El rival no le ve":"The rival cannot see him",true,120*k);
+   else if(a.speedKind==3&&f<.12f&&fmodf(t,.4f)<.2f)mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(255,200,255,240),es?"KI BAJO":"LOW KI",true,90*k);
+   y-=12*k;}
+  else if(a.speedKind==4||a.speedKind==5){snprintf(sb,sizeof(sb),a.speedKind==4?(es?"Tiempo listo en %ds":"Time ready in %ds"):(es?"Velocidad lista en %ds":"Speed ready in %ds"),a.speedCd);
+   mh_text(d,ImVec2(c.x,y),6*k,IM_COL32(190,160,230,220),sb,true,130*k);y-=10*k;}
+  if(a.wearBar>=0){float f=mh_clamp(a.wearBar/1000.f);bool blink=a.wearWarn==2&&fmodf(t,.4f)<.2f;ImU32 bc=a.wearWarn==2?IM_COL32(255,40,50,blink?120:250):a.wearWarn==1?IM_COL32(255,95,35,245):f<.5f?IM_COL32(255,145,0,235):IM_COL32(255,180,0,225);
+   ImVec2 lo(c.x-24*k,y+9*k);d->AddRectFilled(lo,ImVec2(lo.x+48*k,lo.y+2*k),IM_COL32(30,20,10,170));d->AddRectFilled(lo,ImVec2(lo.x+48*k*f,lo.y+2*k),bc);
+   if(a.wearWarn)mh_text(d,ImVec2(c.x,y+1*k),6*k,a.wearWarn==2?IM_COL32(255,90,90,blink?140:255):IM_COL32(255,150,70,240),es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT",true,120*k);}
+ }
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}
   float pulse=.5f+.5f*sinf(t*8);mh_arc(d,c,r+2*k,-pi*.5f,pi*1.5f,IM_COL32(255,216,80,(int)(45+55*pulse)),4*k);

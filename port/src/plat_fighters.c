@@ -1541,7 +1541,7 @@ const char *Port_CharaNameCostume(int chara, int costume) {
     if (chara == 397 && costume == 3) return "Goku Kaioken x100";
     if (chara == 397) return "Goku Kaioken x20";
     if (chara == 558) return "Android Yamcha (U.9) Potencia Máxima";
-    if (chara == 428) return costume == 4 ? "Hit (Anime)" : "Hit (Manga)"; /* Round 93 */
+    if (chara == 428) return r93_is_hit_anime(chara, costume) ? "Hit (Anime)" : "Hit (Manga)"; /* Round 93 */
     if (chara == 544 && costume == 2) return "Dyspo (Velocidad de la Luz Máxima)"; /* Round 94 */
     return Port_CharaName(chara);
 }

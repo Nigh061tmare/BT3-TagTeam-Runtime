@@ -365,7 +365,8 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
    what keeps failing, push interruptions that fail), punishing ki charge, a plan every 10 s, clash strength, the
    Blast 2 picked by its tags. Auto battles: cpu_ladder_auto_battles (default 1 = as before). Offline only. ---- */
 #include "ai_r110.h"
-#include "ai_r111.h" /* Round 111: the ladder calibrated (Neon): reading on top of the usual defence, openings, hit attribution, plan + stance */
+#include "ai_r111.h"
+#include "ai_r113.h" /* Round 113: the audit file and its summary */ /* Round 111: the ladder calibrated (Neon): reading on top of the usual defence, openings, hit attribution, plan + stance */
 static AiR111OpenState sR111Op[CT_N];static AiR111HitWin sR111Hw[CT_N];static int sR111CurType[CT_N],sR111Plan[CT_N],sR111Uniq[CT_N],sR111A[CT_N][24],sR111Reported;
 extern int Port_R111LastHitBy(int victim,int now); /* mod_exhaustion_native.inc: who hit the victim this tick (-2 unknown) */
 static void ct_stance_set(CtBrain *s,int st,int ticks,int now);
@@ -454,8 +455,21 @@ static void ct_r110_tick(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  pl=ai_r110_plan_tick(&sR110P[i],landed,taken,blocked);
  sR111Plan[i]=(int)pl;sR111A[i][(int)pl==0?20:(int)pl==1?21:23]++;if(!ct_due(s->stanceUntil))sR111A[i][14]++; /* Round 111: the plan is mixed in ct_stance_pct, never over the event stance */
  sR110LastEHp[i]=eh;sR110LastOwn[i]=g->health;}
-static void ct_r110_fight_start(void){int i;for(i=0;i<CT_N;i++)sR110Init[i]=0;sR110Ended=0;sR111Reported=0;}
+static int sR113PWon=-1,sR113T0; /* round 113: the fight's result for the audit (-1 no person), its start */
+static void ct_r110_fight_start(void){int i;for(i=0;i<CT_N;i++)sR110Init[i]=0;sR110Ended=0;sR111Reported=0;sR113PWon=-1;sR113T0=ct_now();}
 /* Round 111: the audit, once per fight and CPU fighter on a step above 1 (Neon's 7 lines; thresholds in the notes). */
+/* Round 113: the audit's summary per step (bt3_cpu_audit_summary.txt), from every line written so far. */
+static void ct_r113_summary(void){FILE *f=fopen("bt3_cpu_audit.tsv","r");char ln[512];AiR113StepAcc acc[5];int s,cpu=0;
+ if(!f)return;ai_r113_zero(acc,(int)sizeof(acc));
+ while(fgets(ln,sizeof(ln),f)){int v[30],n;if(ln[0]<'0'||ln[0]>'9')continue;
+  n=sscanf(ln,"%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",&v[0],&v[1],&v[2],&v[3],&v[4],&v[5],&v[6],&v[7],&v[8],&v[9],&v[10],&v[11],&v[12],&v[13],&v[14],&v[15],&v[16],&v[17],&v[18],&v[19],&v[20]);
+  if(n<21||v[1]<1||v[1]>5)continue;if(v[5]<0){cpu++;continue;}
+  ai_r113_acc_add(&acc[v[1]-1],v[5],v[7],v[8],v[17]+v[18],v[19],v[20],v[14]);}
+ fclose(f);f=fopen("bt3_cpu_audit_summary.txt","w");if(!f)return;
+ fprintf(f,"# CPU ladder audit (round 113): one line per step, fights against a person (CPU against CPU lines: %d)\n# step fights player_wins%% defence_ok%% reads_per_fight x10 punish_ok%% verdict\n",cpu);
+ for(s=0;s<5;s++){const AiR113StepAcc *a=&acc[s];static const char *vn[5]={"few fights (under 10)","on target","make it harder","make it easier","check: 0-tick reactions"};
+  fprintf(f,"%d\t%d\t%d\t%d\t%d\t%d\t%s\n",s+1,a->fights,a->fights?a->pwins*100/a->fights:0,a->defTries?a->defOk*100/a->defTries:0,a->fights?a->reads*10/a->fights:0,a->punTry?a->punOk*100/a->punTry:0,vn[ai_r113_rec(a,s+1)]);}
+ fclose(f);}
 static void ct_r111_report(void){int i,b;if(sR111Reported)return;sR111Reported=1;
  for(i=0;i<CT_N&&i<BtlChar_GetCount();i++){int *a=sR111A[i],tk,u=0;if(!sR110Init[i]||sR110Lv[i]<=1)continue;tk=a[20]+a[21]+a[23];for(b=0;b<16;b++)u+=(sR111Uniq[i]>>b)&1;
   fprintf(stderr,"bt3: cpu def_audit actor=%d step=%d tries=%d ok=%d decisions=%d at_cap_no_read=%d with_read=%d\n",i,sR110Lv[i],a[0],a[1],a[22],a[2],a[3]);
@@ -463,7 +477,13 @@ static void ct_r111_report(void){int i,b;if(sR111Reported)return;sR111Reported=1
   fprintf(stderr,"bt3: cpu learn_audit actor=%d openings=%d uniq=%d reads_x2=%d reads_max=%d\n",i,a[8],u,a[9],a[10]);
   fprintf(stderr,"bt3: cpu punish_audit actor=%d open_try=%d open_hit=%d ki_try=%d zbd=%d\n",i,a[11],a[12],a[13],a[15]);
   fprintf(stderr,"bt3: cpu hitwin_audit actor=%d wins=%d mine=%d ally_only=%d whiff=%d\n",i,a[17],a[18],a[19],a[17]-a[18]-a[19]);
-  fprintf(stderr,"bt3: cpu stance_audit actor=%d plan_atk=%d plan_def=%d plan_wat=%d ev_active_pct=%d\n",i,a[20],a[21],a[23],tk?a[14]*100/tk:0);}}
+  fprintf(stderr,"bt3: cpu stance_audit actor=%d plan_atk=%d plan_def=%d plan_wat=%d ev_active_pct=%d\n",i,a[20],a[21],a[23],tk?a[14]*100/tk:0);
+  /* Round 113: stderr is lost when the game starts from its launcher: one line per CPU fighter in bt3_cpu_audit.tsv */
+  {FILE *f=fopen("bt3_cpu_audit.tsv","a");BtlActJChr *x=BtlChar_Get(i);BtlActJMember *xm=x?BtlMember_GetActive(x):0;
+   if(f){fseek(f,0,SEEK_END);if(ftell(f)==0)fprintf(f,"fights\tstep\tband\tchara\tactor\tplayer_won\tsecs\tdef_tries\tdef_ok\tdef_decisions\tat_cap_no_read\twith_read\tavg_def_t\tavg_gen_t\tzero_t\topenings\tuniq\treads_x2\treads_max\tpunish_try\tpunish_ok\tki_try\tzbd\thitwin\tmine\tally_only\tplan_atk\tplan_def\tplan_wat\tev_active_pct\n");
+    fprintf(f,"%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+     sR110Lad.total_fights,sR110Lv[i],ct_band(i),xm?(int)xm->chara:-1,i,sR113PWon,(ct_now()-sR113T0)/30,a[0],a[1],a[22],a[2],a[3],a[4]?a[5]/a[4]:-1,a[16]?a[6]/a[16]:-1,a[7],a[8],u,a[9],a[10],a[11],a[12],a[13],a[15],a[17],a[18],a[19],a[20],a[21],a[23],tk?a[14]*100/tk:0);fclose(f);}}}
+ ct_r113_summary();}
 /* The fight is over: the ladder moves (only fights with a person; never auto battles, net or replays). */
 static void ct_r110_end(void){int n=BtlChar_GetCount(),t,h=-1,alive=0,before;extern int Port_AutoBattleRunning(void);
  if(sR110Ended||n<2||Port_Setting("cpu_ladder",6)<=0||Port_AutoBattleRunning()||Port_NetActive()||BattleReplay_IsActive())return;
@@ -474,7 +494,7 @@ static void ct_r110_end(void){int n=BtlChar_GetCount(),t,h=-1,alive=0,before;ext
    if(!x||!xg)continue;if(!BtlChar_IsDead(x)&&xg->health>0){al[sd]=1;hp[sd]+=xg->health;}mx[sd]+=ct_read(xg,4)>0?ct_read(xg,4):1;}
   if(al[0]&&al[1])alive=hp[0]*(mx[1]>0?mx[1]:1)>=hp[1]*(mx[0]>0?mx[0]:1); /* time out: the side with more health left */
   else alive=al[0];}
- ct_r110_load();before=sR110Lad.current_level;
+ sR113PWon=alive;ct_r110_load();before=sR110Lad.current_level;
  {int st=Port_Setting("cpu_ladder",6);sR110Lad.fixed_level=(st>=1&&st<=5)?st:0;}
  ai_r110_ladder_after_fight(&sR110Lad,!alive);ai_r110_ladder_save("bt3_cpu_ladder.txt",&sR110Lad);
  {int b=-1;for(t=0;t<n&&t<CT_N;t++)if(t!=h&&Port_Team(t)!=Port_Team(h)){b=ct_band(t);break;}
@@ -1365,7 +1385,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     if(idle&&d2<=42.0f*42.0f){sCpuHitFollow[i]=0;ct_attack(c,i,d2);fprintf(stderr,"bt3: cpu hit: actor%d time-skip punish\n",i);}
     continue;
    }
-   {BtlActJMember *hm=BtlMember_GetActive(c);int anime=hm&&hm->costume==4,ready=Port_HitTimeSkipReady(i);
+   {BtlActJMember *hm=BtlMember_GetActive(c);int anime=hm&&(hm->costume==2||hm->costume==3),ready=Port_HitTimeSkipReady(i);
     if(sCtB[i].hitDue){ /* the scheduled reaction: still coming? */
      if(!ct_due(sCtB[i].hitDue))continue;
      sCtB[i].hitDue=0;

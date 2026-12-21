@@ -844,6 +844,7 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
       float charging=.5f+.5f*amount;if(level<charging)level=charging;
       if(held)ChrCam_AddShake(chr,(tier==2?3.5f:tier==1?2.0f:1.5f)*amount,.20f);
      }}
+    {extern int Port_SpeedAuraOn(int);if(!BtlChar_TestFxBit(chr,0x14)&&Port_SpeedAuraOn(chr->player)&&level<.85f)level=.85f;} /* round 113: Hit's time / Dyspo's light speed keep the (purple) aura lit */
 #endif
     if (level > 0.0f) {
         EftAura_Command(chr->objId, 0);

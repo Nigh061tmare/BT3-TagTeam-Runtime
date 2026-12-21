@@ -1,4 +1,5 @@
 #include "ai_pure_r64.h" /* rounds 64-69: pure helpers */
+#include "ai_r113.h" /* round 113: Hit / Dyspo steps, their HUD, form wear fatigue */
 /* Native Form Exhaustion & Ki Fatigue System.
    Applies passive Ki drain to hyper-tension forms (SSJ3, Hyper-Divine/UI, 100% Muscular, Golden, Giant Oozarus)
    and triggers progressive/probabilistic down-transformation when reaching 0 Ki on hard knockdown.
@@ -44,6 +45,8 @@ static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
 /* Round 93/94: Hit's time (skip: his own clock at x2 and the rival unaware; lag: the rival's clock slowed), Pure
    Progress stacks, Dyspo's light speed step. */
 static int sTsLeft[EXH_N], sTsBlind[EXH_N], sTsRate[EXH_N], sTsLanded[EXH_N], sLagLeft[EXH_N], sLagRate[EXH_N];
+static int sHtLv[EXH_N], sHtStrain[EXH_N], sHtEl[EXH_N], sHtStrong[EXH_N], sHtTier[EXH_N], sHtAnime[EXH_N]; /* round 113: Hit's time by steps */
+static int sWearFat[EXH_N], sR113Up[EXH_N]; /* round 113: form wear fatigue (Q8) */
 static int sPpStacks[EXH_N], sR93PrevAct[EXH_N], sR93Said[EXH_N];
 static int sDyTier[EXH_N], sDyTicks[EXH_N], sDyCd[EXH_N];
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
@@ -935,7 +938,7 @@ long long Port_ActorEffectivePower(int actor) {
             p += (m->chara == 357) ? ((p * z * 11) / 1800) : ((p * z) / 200);
         }
     }
-    if (m->chara == 544 && sDyTier[actor] > 0) p += (p / 100) * ai_r94_dy_power_pct(sDyTier[actor]); /* round 94 */
+    if (m->chara == 544 && sDyTier[actor] > 0) p += (p / 100) * ai_r113_dy_power_pct(sDyTier[actor]); /* round 94 */
     return p;
 }
 
@@ -1004,13 +1007,21 @@ int Port_HitTimeSkipStart(int actor, int wantLag) {
     if (!m || Port_ClashActorBusy(actor)) return 0; /* (frozen and scene checks: the callers) */
     riv = r93_rival(actor);
     if (riv >= 0) { long long a = Port_ActorEffectivePower(actor), b = Port_ActorEffectivePower(riv); strong = (a > 0 && b / 2 > a) ? 1 : 0; }
-    mode = (m->costume == 4) ? 2 : (wantLag ? 1 : 0);
+    { int anime = (m->costume == 2 || m->costume == 3); /* round 113: Traje 3 / 4 */
+      mode = anime ? 2 : (wantLag ? 1 : 0); }
     if (mode == 1 && riv < 0) mode = 0;
     if (mode == 2) tier = ai_r93_pp_tier(sPpStacks[actor]);
     t = ai_r93_ts(mode, tier, strong);
-    sHitTimeSkipCd[actor] = t.cd;
-    if (mode == 1) { sLagLeft[riv] = t.dur; sLagRate[riv] = t.rivalRatePct; }
-    else { sTsLeft[actor] = t.dur; sTsBlind[actor] = t.blind; sTsRate[actor] = t.selfRatePct; sTsLanded[actor] = 0; }
+    if (mode == 1) { /* round 113: the Retraso del Tiempo lasts 3 s */
+        t.dur = AI_R113_LAG_TICKS; t.cd = AI_R113_LAG_CD;
+        sHitTimeSkipCd[actor] = t.cd; sLagLeft[riv] = t.dur; sLagRate[riv] = t.rivalRatePct;
+    } else { /* round 113: the Salto Temporal is a mode with steps (L2 + Square up, L2 + Down + Square down, held 1 s off) */
+        int fill = ai_r113_ht_fill(1, tier, strong);
+        sHtLv[actor] = 1; sHtStrain[actor] = 0; sHtEl[actor] = 0; sHtStrong[actor] = strong; sHtTier[actor] = tier; sHtAnime[actor] = mode == 2;
+        sTsBlind[actor] = ai_r113_ht_blind(1, strong); sTsRate[actor] = ai_r113_ht_rate_pct(1); sTsLanded[actor] = 0;
+        sTsLeft[actor] = ai_r113_ht_left(0, fill);
+        t.dur = sTsLeft[actor]; t.blind = sTsBlind[actor]; t.cd = 0; sHitTimeSkipCd[actor] = 0;
+    }
     Port_SpeedStateLook(actor, 1, mode == 2 ? 2 + tier : 1);
     battle_log("HIT-TIME actor=%d mode=%s tier=%d ticks=%d unaware=%d strong=%d rival=%d", actor, mode == 1 ? "lag" : mode == 2 ? "anime-skip" : "skip", tier, t.dur, t.blind, strong, riv);
     if (sR93Said[actor]++ < 12)
@@ -1029,38 +1040,66 @@ float Port_ActorTimeRate(int actor) {
     float r = 1.0f;
     if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 1.0f;
     if (sTsLeft[actor] > 0) r *= (float)sTsRate[actor] / 100.0f;
-    if (sDyTier[actor] > 0) r *= (float)ai_r94_dy_speed_pct(sDyTier[actor]) / 100.0f;
+    if (sDyTier[actor] > 0) r *= (float)ai_r113_dy_speed_pct(sDyTier[actor]) / 100.0f;
     if (sLagLeft[actor] > 0) r *= (float)sLagRate[actor] / 100.0f;
     return r;
+}
+/* Round 113: Hit's time mode ends: cooldown by the strain used. */
+static void r113_ht_end(int i) {
+    sHitTimeSkipCd[i] = ai_r113_ht_cooldown(sHtStrain[i]);
+    battle_log("HIT-TIME-END actor=%d step=%d strain=%d secs=%d cooldown=%d", i, sHtLv[i], sHtStrain[i] / 100, sHtEl[i] / 30, sHitTimeSkipCd[i]);
+    sHtLv[i] = 0; sTsLeft[i] = 0; sTsBlind[i] = 0; sTsRate[i] = 100;
+}
+static void r113_ht_step(int i, int dir) { /* +1 up, -1 down (out from step 1), 0 off */
+    extern void Port_SpeedStateLook(int, int, int);
+    int mx = ai_r113_ht_maxlv(sHtAnime[i]);
+    if (sHtLv[i] <= 0) return;
+    if (dir > 0) { if (sHtLv[i] < mx) { sHtLv[i]++; Port_SpeedStateLook(i, 1, 1 + sHtLv[i]); battle_log("HIT-TIME-STEP actor=%d step=%d strain=%d", i, sHtLv[i], sHtStrain[i] / 100); } }
+    else if (dir < 0 && sHtLv[i] > 1) { sHtLv[i]--; battle_log("HIT-TIME-STEP actor=%d step=%d strain=%d", i, sHtLv[i], sHtStrain[i] / 100); }
+    else r113_ht_end(i);
 }
 static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJChr *chr) {
     extern void Port_SpeedStateLook(int, int, int);
     int act = BtlAct_GetCurrent(chr), prev = sR93PrevAct[i], combo;
     sR93PrevAct[i] = act;
-    if (sTsLeft[i] > 0) {
+    if (sHtLv[i] > 0) { /* round 113: the strain fills; a short blind window opens every 2-3 s */
+        int lv = sHtLv[i], fill, per = ai_r113_ht_period(lv);
         if (sTsBlind[i] > 0) sTsBlind[i]--;
-        if (--sTsLeft[i] == 0) battle_log("HIT-TIME-END actor=%d landed=%d", i, sTsLanded[i]);
-        else if (sTsLeft[i] % 10 == 0) Port_SpeedStateLook(i, 0, 1);
+        sHtEl[i]++;
+        if (sHtAnime[i]) sHtTier[i] = ai_r93_pp_tier(sPpStacks[i]);
+        fill = ai_r113_ht_fill(lv, sHtTier[i], sHtStrong[i]);
+        if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) sHtStrain[i] += fill;
+        if (per > 0 && sHtEl[i] % per == 0) { sTsBlind[i] = ai_r113_ht_blind(lv, sHtStrong[i]); sTsLanded[i] = 0; if (sTsBlind[i]) Port_SpeedStateLook(i, 0, 1 + lv); }
+        sTsRate[i] = ai_r113_ht_rate_pct(lv);
+        sTsLeft[i] = ai_r113_ht_left(sHtStrain[i], fill);
+        if (sHtStrain[i] >= AI_R113_HT_FULL || sTsLeft[i] <= 0) r113_ht_end(i);
     }
     if (sLagLeft[i] > 0) sLagLeft[i]--;
     if (sDyCd[i] > 0) sDyCd[i]--;
-    if (cid != 428) { sTsLeft[i] = sTsBlind[i] = 0; }
+    if (cid != 428) { sTsLeft[i] = sTsBlind[i] = 0; sHtLv[i] = 0; }
     if (cid == 428 && Port_Setting("hit_time_skip", 1)) {
         combo = sKkComboNow[i] != -2 ? sKkComboNow[i] : kk_human_combo(i, chr); /* round 109: the Kaioken read it first this frame */ /* a person: L2 + Square = Salto Temporal, L2 + Square + Down = Retraso del Tiempo */
-        if (combo == 1 || combo == 2) Port_HitTimeSkipStart(i, combo == 2);
-        else if (act >= 0x20 && act <= 0x24 && !(prev >= 0x20 && prev <= 0x24)) Port_HitTimeSkipStart(i, 0); /* a vanish opens his time (CPU and person) */
+        if (sHtLv[i] > 0 && combo >= 1) r113_ht_step(i, combo == 1 ? 1 : combo == 2 ? -1 : 0); /* round 113: up / down / held 1 s off */
+        else if (combo == 1 || combo == 2) Port_HitTimeSkipStart(i, combo == 2);
+        else if (sHtLv[i] == 0 && act >= 0x20 && act <= 0x24 && !(prev >= 0x20 && prev <= 0x24)) Port_HitTimeSkipStart(i, 0); /* a vanish opens his time (CPU and person) */
+        else if (combo < 0 && sHtLv[i] > 0 && sHtLv[i] < ai_r113_ht_maxlv(sHtAnime[i]) && sHtStrain[i] < 4500 && sHtEl[i] % 45 == 0) {
+            /* the CPU climbs a step every 1.5 s while the strain is under 45 %: always with Pure Progress, the Manga when hurt */
+            int mx = ct_read(g, 4);
+            if (sHtAnime[i] || (mx > 0 && (long long)g->health * 2 < mx)) r113_ht_step(i, 1);
+        }
     }
     if (m && m->chara == 544 && m->costume == 2 && Port_Setting("dyspo_light_speed", 1)) {
         int want = sDyTier[i], ki = ct_read(g, 12), mx = ct_read(g, 4);
         combo = sKkComboNow[i] != -2 ? sKkComboNow[i] : kk_human_combo(i, chr); /* round 109 */ /* a person: L2 + Square up, L2 + Square + Down down, held 1 s off */
         if (combo >= 0) {
-            if (combo == 1) want = want < 2 ? want + 1 : 2;
+            if (combo == 1) want = want < AI_R113_DY_TOP ? want + 1 : AI_R113_DY_TOP; /* round 113: three steps */
             else if (combo == 2) want = want > 0 ? want - 1 : 0;
             else if (combo == 3) want = 0;
         } else if (BtlChar_FrameMod(15) == 0) { /* the CPU: by need, never automatic for a person */
             int riv = r93_rival(i), hpLow = (mx > 0 && (long long)g->health * 100 / mx < 50);
             if (want == 0 && riv >= 0 && ki >= 30000) want = (hpLow && ki >= 50000) ? 2 : 1;
             else if (want == 1 && hpLow && ki >= 50000) want = 2;
+            else if (want == 2 && mx > 0 && (long long)g->health * 4 < mx && ki >= 60000) want = 3; /* round 113 */
             if (want > 0 && ki < 8000) want = 0;
         }
         if (want > 0 && sDyTier[i] == 0 && sDyCd[i] > 0) want = 0; /* still cooling */
@@ -1068,17 +1107,17 @@ static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJC
             if (want > sDyTier[i]) Port_SpeedStateLook(i, 1, want + 1);
             if (want == 0) { sDyCd[i] = AI_R94_DY_COOLDOWN; sDyTicks[i] = 0; }
             battle_log("DYSPO-LIGHT actor=%d step %d -> %d by=%s", i, sDyTier[i], want, combo >= 0 ? "human" : "cpu");
-            if (sR93Said[i]++ < 12) fprintf(stderr, "bt3: dyspo: actor%d light speed step %d -> %d (speed x%d.%d, ki %d/s)\n", i, sDyTier[i], want, ai_r94_dy_speed_pct(want) / 100, (ai_r94_dy_speed_pct(want) % 100) / 10, ai_r94_dy_ki_per_s(want));
+            if (sR93Said[i]++ < 12) fprintf(stderr, "bt3: dyspo: actor%d light speed step %d -> %d (speed x%d.%d, ki %d/s)\n", i, sDyTier[i], want, ai_r113_dy_speed_pct(want) / 100, (ai_r113_dy_speed_pct(want) % 100) / 10, ai_r113_dy_ki_per_s(want));
             sDyTier[i] = want;
         }
         if (sDyTier[i] > 0) {
             if (++sDyTicks[i] % 30 == 0) {
-                int nk = ki - ai_r94_dy_ki_per_s(sDyTier[i]);
+                int nk = ki - ai_r113_dy_ki_per_s(sDyTier[i]);
                 *(int *)((unsigned char *)g + 12) = nk > 0 ? nk : 0;
                 Port_SpeedStateLook(i, 0, sDyTier[i] + 1);
-                if (nk <= 0) sDyTicks[i] = AI_R94_DY_MAX_TICKS;
+                if (nk <= 0) sDyTicks[i] = AI_R113_DY_MAX_TICKS;
             }
-            if (sDyTicks[i] >= AI_R94_DY_MAX_TICKS) {
+            if (sDyTicks[i] >= AI_R113_DY_MAX_TICKS) {
                 battle_log("DYSPO-LIGHT actor=%d spent (%d ticks)", i, sDyTicks[i]);
                 sDyTier[i] = 0; sDyTicks[i] = 0; sDyCd[i] = AI_R94_DY_COOLDOWN;
             }
@@ -1123,6 +1162,33 @@ int Port_CharaMechanicFlags(int chara) {
     return f;
 }
 
+/* Round 113: Hit / Dyspo / the slowed rival on the HUD (o[0..6]: kind step top bar cooldown-s blind pure-progress). */
+void Port_SpeedHud(int actor, int *o) {
+    AiR113Look l; int k; BtlActJChr *c; BtlActJMember *m;
+    for (k = 0; k < 7; k++) o[k] = 0;
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return;
+    c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return;
+    if (sLagLeft[actor] > 0) l = ai_r113_look_lag(sLagLeft[actor]);
+    else if (m->chara == 428) { int an = (m->costume == 2 || m->costume == 3);
+        l = ai_r113_look_hit(sHtLv[actor], ai_r113_ht_maxlv(an), sHtStrain[actor], sTsBlind[actor], an ? ai_r93_pp_tier(sPpStacks[actor]) : 0, sHitTimeSkipCd[actor]); }
+    else if (m->chara == 544 && m->costume == 2) { BtlActJGauge *g = BtlMember_GetActiveGauge(c); int ki = g ? ct_read(g, 12) : 0, per = ai_r113_dy_ki_per_s(sDyTier[actor]);
+        l = ai_r113_look_dyspo(sDyTier[actor], sDyTicks[actor], per > 0 ? (int)((long long)ki * 30 / per) : 0, sDyCd[actor]); }
+    else return;
+    o[0] = l.kind; o[1] = l.lv; o[2] = l.lvMax; o[3] = l.bar; o[4] = l.cdSec; o[5] = l.blind; o[6] = l.pp;
+}
+/* Round 113: the aura stays lit while Hit's time or Dyspo's light speed is on (btl_char_fx.c), as the Kaioken's does. */
+int Port_SpeedAuraOn(int actor) {
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    return (sHtLv[actor] > 0 || sDyTier[actor] > 0) ? 1 : 0;
+}
+/* Round 113: the form wear bar (0..1000, -1 none) and its warning (1 at 25 %, 2 at 10 %). */
+void Port_WearHud(int actor, int *bar, int *warn) {
+    *bar = -1; *warn = 0;
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return;
+    if (!Port_Setting("form_exhaustion_enabled", 1) || !Port_Setting("hud_form_wear_bar", 1) || !sFormDrainActive[actor] || sFormDrainRate[actor] <= 0) return;
+    *bar = ai_r113_clamp(sFormStamina[actor] / 100, 0, 1000); *warn = ai_r113_wear_warn(*bar);
+}
 int Port_HitTimeSkipReady(int actor) {
     if (actor < 0 || actor >= EXH_N) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
@@ -1250,6 +1316,7 @@ void Port_FormExhaustionReset(void) {
         sTsLeft[i] = sTsBlind[i] = sTsLanded[i] = sLagLeft[i] = 0; sTsRate[i] = sLagRate[i] = 100; /* round 93 */
         sPpStacks[i] = 0; sR93PrevAct[i] = -1; sR93Said[i] = 0;
         sDyTier[i] = sDyTicks[i] = sDyCd[i] = 0;
+        sHtLv[i] = sHtStrain[i] = sHtEl[i] = 0; sWearFat[i] = AI_R113_FAT_ONE; sR113Up[i] = 0; /* round 113 */
         sFormDrainActive[i] = 0;
         sZeroStamina[i] = 0;
         sCopiedPower[i] = 0;
@@ -1988,12 +2055,12 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
         /* Round 93: the blows struck inside Hit's skipped time (was: one blow after 6 clean hits or a vanish) */
-        if (am && am->chara == 428 && sTsLeft[hitIdx] > 0) {
+        if (am && am->chara == 428 && sTsLeft[hitIdx] > 0 && sTsBlind[hitIdx] > 0) { /* round 113: the blind windows */
             hitTimeSkip = 1;
             amount = (int)((long long)amount * 115 / 100);
             if (!sTsLanded[hitIdx]) {
                 sTsLanded[hitIdx] = 1;
-                if (am->costume == 4 && sPpStacks[hitIdx] < 99) {
+                if ((am->costume == 2 || am->costume == 3) && sPpStacks[hitIdx] < 99) {
                     int t0 = ai_r93_pp_tier(sPpStacks[hitIdx]);
                     sPpStacks[hitIdx]++;
                     if (ai_r93_pp_tier(sPpStacks[hitIdx]) != t0) {
@@ -2005,13 +2072,13 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 }
             }
         }
-        if (am && am->chara == 428 && am->costume == 4) { /* Pure Progress: he keeps adapting */
+        if (am && am->chara == 428 && (am->costume == 2 || am->costume == 3)) { /* Pure Progress: he keeps adapting */
             int pp = ai_r93_pp_dmg_pct(ai_r93_pp_tier(sPpStacks[hitIdx]));
             if (pp > 0) amount = (int)((long long)amount * (100 + pp) / 100);
         }
     }
     if (defSide >= 0 && defSide < EXH_N && sDyTier[defSide] > 0) /* round 94: light speed burns his body */
-        amount = (int)((long long)amount * (100 + ai_r94_dy_taken_pct(sDyTier[defSide])) / 100);
+        amount = (int)((long long)amount * (100 + ai_r113_dy_taken_pct(sDyTier[defSide])) / 100);
     int preDefAmount = amount;
     if (dm && copy_grab_chara(dm->chara) && (sCopiedPower[defSide] > 0 || sCopiedBonus[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
@@ -2893,6 +2960,9 @@ void Port_FormExhaustionTick(void) {
                 int f0 = 0, t0 = -1, f1 = 0, t1 = -1;
                 ct_tier(sFormStaminaChara[i], &f0, &t0);
                 ct_tier(cid, &f1, &t1);
+                if (f0 == 0 || f0 != f1) sWearFat[i] = AI_R113_FAT_ONE; /* round 113: another fighter is fresh */
+                else if (t1 < t0 && sFormDrainActive[i]) sWearFat[i] = ai_r113_fat_after_exit(sWearFat[i]); /* stepped down out of a wearing form */
+                else if (t1 > t0) sR113Up[i] = 1; /* going up again: the new form starts tired */
                 if (f0 == 0 || f0 != f1) { /* another fighter (tag): per-character timers do not carry over */
                     sGohanRageTicks[i] = 0;
                     sSkillRegenLeft[i] = 0;
@@ -2902,6 +2972,8 @@ void Port_FormExhaustionTick(void) {
             }
             sFormStaminaChara[i] = cid;
             sFormStamina[i] = 100000;
+            if (sR113Up[i] && Port_Setting("form_wear_fatigue", 1)) sFormStamina[i] = ai_r113_fat_start(sWearFat[i], 100000);
+            sR113Up[i] = 0;
             sRecentShock[i] = 0;
         }
         if (!exOn) {
@@ -3033,6 +3105,7 @@ void Port_FormExhaustionTick(void) {
                               (is_full_control || is_ssj_god || is_dbs_branch_ui_ue || is_ssj2 || is_experienced_ssj2 ||
                                is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
 
+        if (!sFormDrainActive[i] && sWearFat[i] > 0 && sWearFat[i] < AI_R113_FAT_ONE && BtlChar_FrameMod(15) == 0) sWearFat[i]++; /* round 113: rest */
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
               SSJ3, Dai Ni Dankai, Cell SP (150/s, experienced 120/s) > Blue/UI/Divine (120/s) > SSJ God & SSJ2 (90/s) >
@@ -3043,7 +3116,7 @@ void Port_FormExhaustionTick(void) {
             if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : 10; period = 1; }
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
-            else if (is_blue_divine) { step = 4; period = 1; }
+            else if (is_blue_divine) { step = ((cid == 344 || cid == 349) && m->costume == 2) ? 5 : 4; period = 1; } /* round 113: Goku / Vegeta Super Traje 3 (Resurreccion de F): Blue not mastered */
             else if (is_biological_form) { step = 0; period = 1; }
             else if (is_full_control) { step = 1; period = 4; }
             else if (is_ssj_god || is_dbs_branch_ui_ue) { step = 2; period = 1; }

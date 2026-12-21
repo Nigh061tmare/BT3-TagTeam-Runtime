@@ -2997,7 +2997,7 @@ int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOw
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  /* Round 93/94/90 */
- if(chara==428&&costume==4)return es?"Hit (Anime) - Salto Temporal con Progreso Puro":"Hit (Anime) - Time Skip with Pure Progress";
+ if(r93_is_hit_anime(chara,costume))return es?"Hit (Anime) - Salto Temporal con Progreso Puro":"Hit (Anime) - Time Skip with Pure Progress";
  if(chara==428)return es?"Hit (Manga) - Salto Temporal y Retraso del Tiempo":"Hit (Manga) - Time Skip and Time Lag";
  if(chara==544&&costume==2)return es?"Dyspo (Velocidad de la Luz Maxima)":"Dyspo (Maximum Light Speed)";
  if((chara==105||chara==106)&&costume==4)return es?"Solo Cell 1a forma":"Imperfect Cell only";
