@@ -17,6 +17,7 @@
 #include "mod_multiverse.h"
 #include "mod_super_exp.h"
 #include "mod_costume_variants.h"
+#include "mod_costume_r88.h"
 
 #define B8_MAX_ROWS 4096
 
@@ -371,6 +372,7 @@ static long b25_p25_size(int legacy) {
 /* Costume remaps shared by the model loader and every portrait consumer: a select costume whose
    physical slot belongs to another (separated) fighter, or that reuses another costume's model. */
 static int b8_model_costume_premap(int chara, int costume) {
+    costume = r88_stat_costume(chara, costume); /* Round 88: Gohan (Joven) Traje 5 = Traje 4, Trunks (29M) Traje 6 = Traje 1 */
     if (chara == 23 && costume >= 3 && costume <= 5) costume -= 3; /* round 30f: Piccolo (Fin) Trajes 4..6 = 1..3 with the Estado Kaioken */
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
@@ -2169,6 +2171,7 @@ int Port_Beta8HasFormPolicy(int source,int costume){
  if(mt_find(source)!=NULL)return 1;
  if(sx_find(source)!=NULL)return 1;
  int i;if(((source==159||source==160)&&costume>=4)||(source==13&&costume==4))return 1;
+ if(((source==14||source==15)&&costume==4)||((source==41||source==42)&&costume==5))return 1; /* Round 88: the forms text follows the cut slots */
  if(((source>=34&&source<=36)||source==237)&&costume==4)return 1; /* round 49: Vegeta After */
  if(source==1&&costume==4)return 1; /* round 39b: Goku (Medio) Traje 5 -> Kaioken x20 (Port_Beta8PatchCostumeFormParam never ran for him) */
  if(source==12||(source==20&&costume==2)||source==30||source==98||source==99||source==165||source==232||source==22||source==39||source==40||source==74||source==81||source==112||source==259||source==323||source==324||source==325||source==320||source==321||source==322||source==179||source==181||source==193||source==194||source==264||source==271||source==110||source==29||source==73||source==10||source==233||source==146||source==114||source==255||source==77||source==79||source==121||source==123||source==267||(source>=105&&source<=108))return 1;
@@ -2227,6 +2230,8 @@ static void b8_reduce_reviewed_form_costs(int source,int costume,unsigned char*p
 
 void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  unsigned char*p=(unsigned char*)param;int j;if(!p)return;Port_Beta8PatchFormParam(source,param);
+ /* Round 88: Gohan (Joven) Traje 5 stops at SSJ (no 16), Trunks (29M) Traje 6 at the Dai Ni Dankai (no 43) */
+ for(j=0;j<4;j++)if(p[0x98+j]!=255&&!r88_form_allowed(source,costume,p[0x98+j])){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;if(p[0xac]==j)p[0xac]=255;}
  if(source==285||source==255){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
   p[0xac]=255;
@@ -2725,6 +2730,7 @@ int Port_R27BattleFormBlocked(int chara,int costume,int index,int slotId){
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
+ if(!r88_form_allowed(base,costume,target))return 0; /* Round 88 */
  /* Extra-costume carriers: the new costume keeps the base costume's reel plus one new form. */
  /* (Same gates as plat_fighters.c: 407 c1 -> 609, 306 c1 -> 614, 17/18/19/564 c4 -> 613 and c4 skips 21.) */
  if(target==609)return (base==444&&costume==4)||((base==406||base==407)&&costume==1);
@@ -2971,6 +2977,7 @@ if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
 if((c==122||c==240||c==236||c==38)&&slot>=0&&slot<3)return 1;if((c==81||c==243)&&slot>=0&&slot<4)return 1;if((c==74||c==193)&&slot>=0&&slot<3)return 1;if((c==110||c==53||c==249||c==172)&&slot>=0&&slot<4)return 1;if(((c>=435&&c<=439)||c==350||c==404)&&slot>=0&&slot<2)return 1;if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
 if((c==159||c==160||c==163||c==281)&&slot>=0&&slot<6)return 1;
+if(r88_costume_count(c)>0&&slot>=0&&slot<r88_costume_count(c))return 1; /* Round 88 */
 if((c>=3&&c<=6)&&slot>=0&&slot<6)return B8CostumeSelectable(c,slot);
 if((c>=17&&c<=19||c==21)&&slot>=0&&slot<4)return 1;
 if((c==46||c==47)&&slot>=0&&slot<3)return 1;

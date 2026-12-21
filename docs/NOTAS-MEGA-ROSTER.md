@@ -156,3 +156,12 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Selector:** antes elegía siempre «la más débil que iguale la amenaza», así que casi siempre salía Gogeta. Ahora todas las fusiones que igualan la amenaza son candidatas y se sortean por peso. Una fusión ya elegida en la sesión pesa menos (`ai_r87_fuse_weight`: 100, 50, 33, 25… mínimo 10). Los poderes se comparan en `long long` y los pesos no dependen de su magnitud (el desbordamiento que señalé en la propuesta de Neon). Se desactiva con `cpu_fuse_variety=0`.
 - **HD por transferencia de paleta:** NO implementado todavía. Usar el HD de otra paleta pondría colores equivocados; hace falta el recoloreado (tinte o mezcla de los 2 colores más cercanos), que es trabajo fuera de línea con el pack. Por ahora solo se frena el volcado de variantes (r84).
 - **Test:** `T87_FUSE_WEIGHT`.
+
+## Ronda 88 — trajes nuevos de Gohan (Joven) y Trunks (29M)
+- **`port/include/mod_costume_r88.h`:** reglas en un solo sitio (`r88_stat_costume`, `r88_costume_count`, `r88_form_allowed`).
+- **Gohan (Joven, Saga de Cell, 14/15/16), traje 5 (índice 4):** igual que el traje 4 en modelo, poder y vida. Su última forma es el SSJ: el 16 se quita de las casillas, de `Port_Beta8FormAllowed` y del texto de formas.
+- **Trunks (Saga de Cell, 29M, 41/42/43), traje 6 (índice 5):** igual que el traje 1. Su última forma es el Dai Ni Dankai: el 43 se quita.
+- **Número de trajes:** 5 y 6 en toda la cadena, para que el traje se conserve al transformarse.
+- **Casillas seleccionables:** las nuevas se pueden elegir.
+- **Modelo:** `b8_model_costume_premap`. **Poder y vida:** `costume_power_override`, `chara_power_value`, `chara_power_format` y `Port_CostumeHealthMax`.
+- **Test:** `test_costumes.c` (10 comprobaciones).

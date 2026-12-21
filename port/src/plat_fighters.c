@@ -6,6 +6,7 @@
 #include "mod_multiverse.h"
 #include "mod_super_exp.h"
 #include "mod_costume_variants.h"
+#include "mod_costume_r88.h"
 /*
  * Extra fighters (the experiment of more than two fighters): who they are, and whether a fight has them.
  *
@@ -968,7 +969,9 @@ static const char *const kB25StockPowers[] = {
 };
 
 static const char *costume_power_override(int chara, int costume) {
-    const CostumeVariantEntry *cv = cv_find(chara, costume);
+    const CostumeVariantEntry *cv;
+    costume = r88_stat_costume(chara, costume); /* Round 88 */
+    cv = cv_find(chara, costume);
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
     if (chara == 524 && costume >= 3 && costume <= 6) { /* round 27: Tagoma (Ginyu) Trajes 4..7 */
         static const char *const p[4] = {"90.000", "150M", "1MM", "8MM"};
@@ -1051,6 +1054,7 @@ static const char *costume_power_override(int chara, int costume) {
 static int port_ref_health_max(int cid);
 
 int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
+    costume = r88_stat_costume(chara, costume); /* Round 88 */
     {
         int cvhp = cv_hp_override(chara, costume);
         if (cvhp > 0) return cvhp;
@@ -1129,6 +1133,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
 }
 
 static long long chara_power_value(int chara, int costume) {
+    costume = r88_stat_costume(chara, costume); /* Round 88 */
     {
         const char *ov = costume_power_override(chara, costume);
         if (ov != NULL) return power_field_value(ov, chara, costume);
@@ -1176,6 +1181,7 @@ long long Port_CharaPowerValue(int chara, int costume) {
 }
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
+    costume = r88_stat_costume(chara, costume); /* Round 88 */
     {
         const char *ov = costume_power_override(chara, costume);
         if (ov != NULL) {

@@ -6,6 +6,8 @@
 static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     int n=-1;
     switch(chara) {
+    case 14:case 15:case 16:n=5;break; /* Round 88: Gohan (Joven) Traje 5 = Traje 4 up to SSJ */
+    case 41:case 42:case 43:n=6;break; /* Round 88: Trunks (29M) Traje 6 = Traje 1 up to the Dai Ni Dankai */
     case 1:case 13:case 73:n=5;break;
     case 17:case 18:case 19:n=5;break; /* costume 4: Gohan (AF) */
     case 306:n=2;break; /* costume 1: Vegeta Daima SSJ4 route */
