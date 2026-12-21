@@ -315,3 +315,7 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - **Síntoma:** crash del 21-12 a las 18:16 en `EftEmit_LoadSet` (desde `EftBlastMgr_Init` / `EftShot_CreateSlotTask`), leyendo muy fuera de la memoria.
 - **Causa:** el paquete de efectos de un luchador tenía en su tabla un desplazamiento disparatado; `BtlScene_GetPackEntry` solo rechazaba los negativos.
 - **Arreglo:** una entrada a 32 MB o más se deja fuera (esa técnica se queda sin efecto visual) y se apunta en el log como `pack entry N points ... away`.
+
+## Round 109
+- Crash en BObjChainA_Build (desde EftRushShot_CreateModels): BObjFile_GetEntry deja fuera una entrada a 32 MB o mas aunque el archivo no tenga tamano conocido.
+- Hit y Dyspo con persona: el Kaioken leia el combo L2+Cuadrado de todos los luchadores y lo consumia; ahora el resultado del frame se guarda (sKkComboNow) y Hit/Dyspo lo reutilizan.

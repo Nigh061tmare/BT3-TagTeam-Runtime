@@ -2562,6 +2562,9 @@ void *BObjFile_GetEntry(BObjFile *file, s32 n) {
         }
         return NULL;
     }
+    /* Round 109: a file of unknown size whose entry points 32 MB or more away (a rush effect's chain table:
+       the crash in BObjChainA_Build): left out, like the pack entries of round 108. */
+    if (buf[n + 1] != buf[n] && (buf[n] >> 2 << 2) >= 0x2000000u) return NULL;
 #endif
     if (buf[n + 1] != buf[n]) {
         return (u8 *)buf + (buf[n] >> 2 << 2);

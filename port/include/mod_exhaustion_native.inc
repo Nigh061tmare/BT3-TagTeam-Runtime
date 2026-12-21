@@ -395,6 +395,7 @@ static int sKkManual[EXH_N];
    lighting it at x2; L2 + Down + Circle (d-pad or stick) drops one step, from x2 putting it out; L2 + Circle held 1 s
    puts it out from any step. (L2 + Cross is the Dragon Dash and L2 + Triangle the Blast 2: both taken.) The input is
    read on release, so a hold is not also a step. Returns -1 the CPU, 0 nothing, 1 up, 2 down, 3 off. */
+static int sKkComboNow[EXH_N] = {-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2}; /* round 109: this frame's combo, for Hit and Dyspo */
 static int sKkHold[EXH_N], sKkHoldDn[EXH_N], sKkWantH[EXH_N], sKkTens[EXH_N], sKkPunUntil[EXH_N], sKkPunCd[EXH_N], sKkPunSaid[EXH_N];
 static int kk_human_combo(int actor, void *c) {
     extern int Port_TargetHuman(int);
@@ -699,7 +700,7 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     }
     sKkPrev[actor] = cid;
     if (sKkSore[actor] > 0) sKkSore[actor]--;
-    combo = kk_human_combo(actor, c); /* round 45 (read once per frame: it keeps the hold) */ /* round 45: -1 the CPU, 0 nothing, 1 up, 2 down, 3 off */
+    combo = kk_human_combo(actor, c); sKkComboNow[actor] = combo; /* round 45 (read once per frame: it keeps the hold) */ /* round 45: -1 the CPU, 0 nothing, 1 up, 2 down, 3 off */
     kk_form_tick(actor, cid, g, m, now, kk_form_range(cid, m ? m->costume : 0, &(const int *){0}, &(int){0}) > 0 ? (combo < 0 ? -1 : combo == 1) : -1); /* round 32: inside a form, L2 + Square takes the next step */
     if (cap <= 0) {
         sKkOff[actor] = 0; sKkStage[actor] = 0;
@@ -1045,13 +1046,13 @@ static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJC
     if (sDyCd[i] > 0) sDyCd[i]--;
     if (cid != 428) { sTsLeft[i] = sTsBlind[i] = 0; }
     if (cid == 428 && Port_Setting("hit_time_skip", 1)) {
-        combo = kk_human_combo(i, chr); /* a person: L2 + Square = Salto Temporal, L2 + Square + Down = Retraso del Tiempo */
+        combo = sKkComboNow[i] != -2 ? sKkComboNow[i] : kk_human_combo(i, chr); /* round 109: the Kaioken read it first this frame */ /* a person: L2 + Square = Salto Temporal, L2 + Square + Down = Retraso del Tiempo */
         if (combo == 1 || combo == 2) Port_HitTimeSkipStart(i, combo == 2);
         else if (act >= 0x20 && act <= 0x24 && !(prev >= 0x20 && prev <= 0x24)) Port_HitTimeSkipStart(i, 0); /* a vanish opens his time (CPU and person) */
     }
     if (m && m->chara == 544 && m->costume == 2 && Port_Setting("dyspo_light_speed", 1)) {
         int want = sDyTier[i], ki = ct_read(g, 12), mx = ct_read(g, 4);
-        combo = kk_human_combo(i, chr); /* a person: L2 + Square up, L2 + Square + Down down, held 1 s off */
+        combo = sKkComboNow[i] != -2 ? sKkComboNow[i] : kk_human_combo(i, chr); /* round 109 */ /* a person: L2 + Square up, L2 + Square + Down down, held 1 s off */
         if (combo >= 0) {
             if (combo == 1) want = want < 2 ? want + 1 : 2;
             else if (combo == 2) want = want > 0 ? want - 1 : 0;
@@ -1083,6 +1084,7 @@ static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJC
             }
         }
     } else if (sDyTier[i]) { sDyTier[i] = 0; sDyTicks[i] = 0; }
+    sKkComboNow[i] = -2;
 }
 
 int Port_ActorMoroStacks(int actor) {
