@@ -141,3 +141,8 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Base:** `cv_find` ahora incluye el 159, de modo que la base del traje 6 tiene los 85M y las 150 000 de vida del traje 5.
 - **Kaioken hasta x20 en la base y en el 561 del traje 6:** ya existía (`mod_exhaustion_native.inc`).
 - **Test nuevo:** `port/tests/r84/test_costumes.c`.
+
+## Ronda 85 — analizador v3
+- **Informe:** nueva línea `damage taken by source` con `r85 melee net` (daño de cuerpo a cuerpo hecho menos recibido, por luchador).
+- **`analyze_ai_score.py`:** muestra el balance neto medio, las B2 de MAX POWER lanzadas de lejos (`>45`) y los contadores de estabilidad (`GPU-NO-CMDBUF`, `MDL-TEX-SKIP`, `T-POSE-FALLBACK`, `EFT-SHOT-SKIP`, frames de 500 ms o más).
+- **Pendiente:** la tasa de castigos tras un fallo necesita un log nuevo de fallos de ruta.

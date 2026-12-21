@@ -41,6 +41,18 @@ def analyze(path):
         m = re.search(r'actor(\d+) damage by source: melee ([\d.]+)% ki ([\d.]+)% supers ([\d.]+)%', ln)
         if m:
             i = int(m.group(1)); cur['mel'][i] = float(m.group(2)); cur['ki'][i] = float(m.group(3)); cur['sup'][i] = float(m.group(4))
+        # Round 85: what each fighter took by source, melee net balance, stability and MAX POWER Blast 2 reach
+        m = re.search(r'actor(\d+) damage taken by source: melee ([\d.]+)% ki ([\d.]+)% supers ([\d.]+)% \| r85 melee net ([+-][\d.]+)%', ln)
+        if m:
+            cur.setdefault('net', {})[int(m.group(1))] = float(m.group(5)); G['r85_taken_rows'] += 1
+        for tag in ('GPU-NO-CMDBUF', 'MDL-TEX-SKIP', 'T-POSE-FALLBACK', 'EFT-SHOT-SKIP'):
+            if tag in ln: G['stab:' + tag] += 1
+        m = re.search(r'ending and submitting the frame ([\d.]+)', ln)
+        if m and float(m.group(1)) >= 500: G['stab:frame>=500ms'] += 1
+        m = re.search(r'spends MAX POWER on Blast 2 \(.*d=(\d+)\)', ln)
+        if m:
+            G['mp_b2'] += 1
+            if int(m.group(1)) > 45: G['mp_b2_far'] += 1
         m = re.search(r'cpu combo: actor(\d+) (starts|lands|drops) (.+?)(?: at step (\d+)| \(|$)', ln)
         if m:
             i = int(m.group(1)); kind = m.group(2); route = m.group(3).strip()
@@ -102,7 +114,7 @@ def analyze(path):
             tgt = {0: 45.0, 1: 30.0, 2: 15.0, 3: 25.0}[f['arch'].get(i, 1)]
             sc2 = sc - 0.30*mel + 0.30*min(1.0, f['mel'][i] / tgt)
             scores.append((sc, f['chars'].get(i), dur, mel, cmb, acc, mpw, idle, de, sc2, c['combo_lands'] * 60.0 / max(1, dur)))
-    return dict(fights=len(fights), G=G, combo=combo, dropd=dropd, dodge=dodge, watchdog=watchdog, regen_cant=regen_cant,
+    return dict(fights=len(fights), fights_raw=fights, G=G, combo=combo, dropd=dropd, dodge=dodge, watchdog=watchdog, regen_cant=regen_cant,
                 perf=perf, idle_max=idle_max, idle_list=idle_list, mp_short=mp_short, scores=scores,
                 mel=[v for f in fights for v in f['mel'].values()], ki=[v for f in fights for v in f['ki'].values()], sup=[v for f in fights for v in f['sup'].values()])
 
@@ -122,6 +134,10 @@ for name in sys.argv[1:]:
     print('MAXPOWER enters %d faded %d short_ki %d ult_early %d' % (G['mp'], G['mp_waste'], r['mp_short'], G['ult_early']))
     il = r['idle_list']; print('idle events %d total %d s max %d s  >=4s:%d' % (G['idle_ev'], G['idle_s'], r['idle_max'], sum(1 for x in il if x >= 4)))
     print('defense reads', {k: v for k, v in G.items() if k.startswith('read_')}, 'rescue', G['rescue'], 'evade', G['evade'], 'hurt', G['hurt'])
+    nets = [v for f in r.get('fights_raw', []) for v in f.get('net', {}).values()]
+    print('r85 melee net balance avg %+.1f%% (n=%d, >0: %d)' % (avg(nets), len(nets), sum(1 for x in nets if x > 0)))
+    print('r85 MAX POWER Blast 2 %d (far >45: %d)' % (G['mp_b2'], G['mp_b2_far']))
+    print('r85 stability', {k[5:]: v for k, v in G.items() if k.startswith('stab:')})
     print('dodge r26', r['dodge'].most_common(8))
     print('watchdog', r['watchdog'].most_common(10))
     print('regen cant', r['regen_cant'].most_common(8))

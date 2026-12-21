@@ -842,7 +842,8 @@ static int ct_r44_predict(int i,int *conf){unsigned char *row;int q,sum=0,best=-
  for(q=0;q<8;q++){sum+=row[q];if(row[q]>bv){bv=row[q];best=q;}}
  *conf=sum>=6?bv*100/sum:0;return best;}
 static int sCtDmgK[CT_N][3]; /* round 43: damage dealt by source: 0 melee, 1 ki blasts, 2 Blast 2 / ultimate (per mille of the victim's health) */
-static void ct_brain_reset(void){int i;{int q;for(q=0;q<CT_N;q++)ct_lrn_bank(q);ct_lrn_save();} /* Round 42 */static const CtBrain z;sR28Quit=!sR28Reported;ct_r28_report();{int q;for(q=0;q<CT_N;q++){if(sR44Reads[q]&&sCtB[q].r28At)fprintf(stderr,"bt3: cpu read: actor%d guarded %d predicted rushes this fight\n",q,sR44Reads[q]);sR44Cd[q]=sR44Said[q]=sR44Reads[q]=0;sR44Prev[q][0]=sR44Prev[q][1]=0;}{unsigned char *zb=&sR44Bg[0][0][0];unsigned zn;for(zn=0;zn<(unsigned)sizeof(sR44Bg);zn++)zb[zn]=0;}}{int q,r;for(q=0;q<CT_N;q++)for(r=0;r<3;r++)sCtDmgK[q][r]=0;}sR28Quit=0;sR28Reported=0;sR28Started=0;sR28EndTicks=0;{int q;for(q=0;q<CT_N;q++)sSupTgtAt[q]=sSupTgtBy[q]=0;}ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
+static int sCtTakenK[CT_N][3]; /* Round 85: damage taken by the same sources (the melee net balance: dealt - taken) */
+static void ct_brain_reset(void){int i;{int q;for(q=0;q<CT_N;q++)ct_lrn_bank(q);ct_lrn_save();} /* Round 42 */static const CtBrain z;sR28Quit=!sR28Reported;ct_r28_report();{int q;for(q=0;q<CT_N;q++){if(sR44Reads[q]&&sCtB[q].r28At)fprintf(stderr,"bt3: cpu read: actor%d guarded %d predicted rushes this fight\n",q,sR44Reads[q]);sR44Cd[q]=sR44Said[q]=sR44Reads[q]=0;sR44Prev[q][0]=sR44Prev[q][1]=0;}{unsigned char *zb=&sR44Bg[0][0][0];unsigned zn;for(zn=0;zn<(unsigned)sizeof(sR44Bg);zn++)zb[zn]=0;}}{int q,r;for(q=0;q<CT_N;q++)for(r=0;r<3;r++){sCtDmgK[q][r]=0;sCtTakenK[q][r]=0;}}sR28Quit=0;sR28Reported=0;sR28Started=0;sR28EndTicks=0;{int q;for(q=0;q<CT_N;q++)sSupTgtAt[q]=sSupTgtBy[q]=0;}ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -2937,7 +2938,7 @@ void Port_CpuCreditDamage(int owner,int victim,int amount,int maxHp){
  c=owner<BtlChar_GetCount()?BtlChar_Get(owner):0;a=c?BtlAct_GetCurrent(c):0;
  k=BtlAct_IsTechniqueId(a)?2:ct_melee_act(a)?0:(sCtB[owner].supAt&&ct_now()-sCtB[owner].supAt<90?2:1); /* Round 80c: melee hits during supAt stay melee */
  src=Port_DmgSrcGet?Port_DmgSrcGet():-1;k=ai_r84_dmg_kind(src,k); /* Round 84: the hit's own source first */
- sCtDmgK[owner][k]+=pm;}
+ sCtDmgK[owner][k]+=pm;if(victim>=0&&victim<CT_N)sCtTakenK[victim][k]+=pm;}
 /* End-of-fight report (28j): what each CPU did, from the counters kept all fight. */
 static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(void) __attribute__((weak));
  if(sR28Reported)return;sR28Reported=1;if(Port_HitchFightReport)Port_HitchFightReport(); /* Round 29b */
@@ -2954,7 +2955,9 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
   fprintf(stderr,"bt3: cpu report: actor%d %s [%s, band %d] dealt ~%d.%d%% taken %d.%d%% | combos %d/%d | Blast 2 slot1 %d/%d slot2 %d/%d | Ultimate %d/%d | Blast 1 slot1 %d slot2 %d | ki volleys %d | reads %d (low ki %d) | cornered %d | forms %d | retargets %d | waited %d | ki recharged %d cut %d | step-ins %d | siege %d awakens %d exits %d | tank-skips %d | gap-evades %d clean %d | learn-skips %d | armour-respect %d | step-downs %d\n",
    i,nm?nm:"?",ct_profile_name(s->trait),s->stBand,s->stDealt/10,s->stDealt%10,s->stTaken/10,s->stTaken%10,cbO,cbT,s->supOk[2],s->supTry[2],s->supOk[1],s->supTry[1],s->supOk[0],s->supTry[0],
    s->b1Use[0],s->b1Use[1],s->stVol,s->stReads,s->stLowKi,s->stCorner,s->stForms,s->stRetarget,s->stTok,s->stKiOk,s->stKiCut,s->stEngage,s->stSiege,s->stAwake,s->stExit,s->stTank,s->stGapEv,s->stEvClean,s->stLearnSkip,s->stRespect,sCpuTactics[i].stepDowns);
-  fprintf(stderr,"bt3: cpu report: actor%d damage by source: melee %d.%d%% ki %d.%d%% supers %d.%d%% | r80 range-skip %d guard-seen %d grab-try %d | r80c habit-rec %d habit-hit %d guard-any %d\n",i,sCtDmgK[i][0]/10,sCtDmgK[i][0]%10,sCtDmgK[i][1]/10,sCtDmgK[i][1]%10,sCtDmgK[i][2]/10,sCtDmgK[i][2]%10,sR80RangeSkip[i],sR80GuardSeen[i],sR80GrabTry[i],sR80cHabitRec[i],sR80cHabitHit[i],sR80cGuardAny[i]);}
+  fprintf(stderr,"bt3: cpu report: actor%d damage by source: melee %d.%d%% ki %d.%d%% supers %d.%d%% | r80 range-skip %d guard-seen %d grab-try %d | r80c habit-rec %d habit-hit %d guard-any %d\n",i,sCtDmgK[i][0]/10,sCtDmgK[i][0]%10,sCtDmgK[i][1]/10,sCtDmgK[i][1]%10,sCtDmgK[i][2]/10,sCtDmgK[i][2]%10,sR80RangeSkip[i],sR80GuardSeen[i],sR80GrabTry[i],sR80cHabitRec[i],sR80cHabitHit[i],sR80cGuardAny[i]);
+  {int net=sCtDmgK[i][0]-sCtTakenK[i][0],an=net<0?-net:net; /* Round 85 */
+   fprintf(stderr,"bt3: cpu report: actor%d damage taken by source: melee %d.%d%% ki %d.%d%% supers %d.%d%% | r85 melee net %s%d.%d%%\n",i,sCtTakenK[i][0]/10,sCtTakenK[i][0]%10,sCtTakenK[i][1]/10,sCtTakenK[i][1]%10,sCtTakenK[i][2]/10,sCtTakenK[i][2]%10,net<0?"-":"+",an/10,an%10);}}
  {int gtot=0,q;for(q=0;q<CT_N;q++)gtot+=sR80cGuardAny[q];
   if(any&&gtot==0){int b1=-1,b2=-1,b3=-1;for(q=0;q<32;q++){if(sR80cNear[q].cnt<=0)continue;
     if(b1<0||sR80cNear[q].cnt>sR80cNear[b1].cnt){b3=b2;b2=b1;b1=q;}
