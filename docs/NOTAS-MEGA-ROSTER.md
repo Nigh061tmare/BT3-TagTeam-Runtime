@@ -333,3 +333,7 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - Plan de 10 s mezclado en `ct_stance_pct` (75 % postura de evento + 25 % plan), ya no la pisa.
 - Suelo de reflejos: escalon 4 = 4/5 ticks, 5 = 3/4 (salvo reflejos instantaneos elegidos en el menu). Escalon maximo por dificultad: banda+1.
 - 7 lineas de auditoria por pelea (`cpu ladder_fight`, `def_audit`, `react_audit`, `learn_audit`, `punish_audit`, `hitwin_audit`, `stance_audit`). Test `port/tests/r111/test_ai_r111.c` 23/23.
+
+## Round 112: escalon por bando y de peleas automaticas en el menu
+- `cpu_ladder_side1` / `cpu_ladder_side2` (0 = la general; 1..5 fijo). Bando 1 = equipo del primer luchador. Manda sobre la escalera general y la de peleas automaticas; nunca pasa del maximo de su dificultad.
+- Menu: «Escalón de la CPU en las peleas automáticas» (`cpu_ladder_auto_battles`, 1..5), «Escalón del bando 1/2».

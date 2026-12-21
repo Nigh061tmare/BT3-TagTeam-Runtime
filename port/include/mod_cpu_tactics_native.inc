@@ -377,6 +377,10 @@ static const AiR110Lv *ct_r110_tab(int lv){int k;if(!sR110TabOk){for(k=0;k<5;k++
 static void ct_r110_load(void){if(sR110Loaded)return;sR110Loaded=1;if(!ai_r110_ladder_load("bt3_cpu_ladder.txt",&sR110Lad))ai_r110_ladder_init(&sR110Lad,1,0);}
 static int ct_r110_step(int i){int st=Port_Setting("cpu_ladder",6);extern int Port_AutoBattleRunning(void);
  if(st<=0||i<0||i>=CT_N||Port_NetActive()||BattleReplay_IsActive())return 1;
+ /* Round 112: a step per side (side 1 = the team of the first fighter, side 2 = the rest; 0 = the general one).
+    It wins over the general step and the auto battles' one, so 5 against 3 can be watched. */
+ {int sd=Port_Setting(Port_Team(i)==Port_Team(0)?"cpu_ladder_side1":"cpu_ladder_side2",0),mx=ai_r111_max_step(ct_band(i));
+  if(sd>=1&&sd<=5)return sd>mx?mx:sd;}
  if(Port_AutoBattleRunning()){int r=ai_r110_clamp(Port_Setting("cpu_ladder_auto_battles",1),1,5),mx=ai_r111_max_step(ct_band(i));return r>mx?mx:r;}
  {int r=st<=5?st:(ct_r110_load(),ai_r110_clamp(sR110Lad.current_level,1,5)),mx=ai_r111_max_step(ct_band(i)); /* Round 111: no elite reflexes on an easy CPU */
   return r>mx?mx:r;}}
