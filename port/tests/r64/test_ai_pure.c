@@ -195,6 +195,37 @@ int main(void) {
       CHECK(ai_r98_ratio_q8(u, o, 64, 1024) >= 141, "T98_VANISHER"); }
     CHECK(ai_r100_power_adj(2000, 1000) >= 145 && ai_r100_power_adj(2000, 1000) <= 150 && ai_r100_power_adj(1000, 1000) == 0
           && ai_r100_power_adj(1, 1000000) == -300 && ai_r100_power_adj(0, 5) == 0, "T100_POWER_ADJ");
+    { AiR101PunishIn p; memset(&p, 0, sizeof(p)); p.p_dash_max_dist_q8 = 9216; p.p_win_margin_q8 = 256; p.p_commit_prob_q8 = 218;
+      p.diff = 4; p.kind = AI_R101_PUNISH_WHIFF_B2; p.ticks_in_recov = 6; p.est_recov_total = 60; p.dist_q8 = 2000; p.rng = 0;
+      CHECK(ai_r101_punish_decide(&p) == AI_R101_PACT_NONE, "T101_A1_REACTION_DELAY");
+      p.kind = AI_R101_PUNISH_WHIFF_GRAB; p.ticks_in_recov = 12; p.est_recov_total = 40;
+      CHECK(ai_r101_punish_decide(&p) == AI_R101_PACT_SHORT_RUSH, "T101_A2_SHORT_RUSH");
+      p.kind = AI_R101_PUNISH_WHIFF_B2; p.est_recov_total = 60; p.dist_q8 = 7680; p.my_ki = 30000;
+      CHECK(ai_r101_punish_decide(&p) == AI_R101_PACT_DASH_RUSH, "T101_A3_DASH_RUSH");
+      p.ticks_in_recov = 42; p.est_recov_total = 50;
+      CHECK(ai_r101_punish_decide(&p) == AI_R101_PACT_NONE, "T101_A4_TOO_LATE");
+      p.ticks_in_recov = 12; p.est_recov_total = 52; p.dist_q8 = 12000; p.b2_cost = 20000;
+      CHECK(ai_r101_punish_decide(&p) == AI_R101_PACT_FAST_B2, "T101_A5_B2_FROM_RANGE");
+      p.opp_guard = 1; CHECK(ai_r101_punish_decide(&p) == AI_R101_PACT_NONE, "T101_A6_NOT_INTO_GUARD"); }
+    { AiR101RushIn r; memset(&r, 0, sizeof(r)); r.p_band_tol_q8 = 2560; r.p_anticip_prob_q8 = 154; r.p_vanish_ki_q8 = 90;
+      r.opp_has_rush_b2 = 1; r.opp_facing_me = 1; r.opp_ki = 50000; r.opp_rush_b2_cost = 30000; r.dist_q8 = 5632; r.ticks_in_band = 16; r.diff = 1;
+      CHECK(ai_r101_rush_b2_read(&r) == AI_R101_RUSH_NONE, "T101_B1_EASY_OFF");
+      r.diff = 4; r.prof_b2_dist_q8 = 7680; r.dist_q8 = 7936; r.rng = 0;
+      { int v = ai_r101_rush_b2_read(&r); CHECK(v == AI_R101_RUSH_SIDESTEP || v == AI_R101_RUSH_JUMP, "T101_B2_NEVER_VANISH_EARLY"); }
+      r.opp_rush_started = 1; r.my_ki = 50000; r.dist_q8 = 7680;
+      CHECK(ai_r101_rush_b2_read(&r) == AI_R101_RUSH_VANISH, "T101_B3_VANISH_ONCE_STARTED");
+      r.opp_rush_started = 0; r.prof_b2_freq_q8 = 256; r.rng = 210;
+      CHECK(ai_r101_rush_b2_read(&r) == AI_R101_RUSH_NONE, "T101_B4_CAPPED_80");
+      r.rng = 0; r.ticks_in_band = 5; CHECK(ai_r101_rush_b2_read(&r) == AI_R101_RUSH_NONE, "T101_B5_DWELL"); }
+    { AiR101StageIn m; memset(&m, 0, sizeof(m)); m.p_min_ki_homing_q8 = 77; m.p_chase_max_ticks_q8 = 13312; m.p_b2_finish_bias_q8 = 128;
+      m.opp_in_knockback = 1; m.ticks_since_knockback = 12; m.dist_q8 = 6400; m.my_ki = 40000; m.b2_is_fast = 1; m.b2_cost = 30000; m.opp_hp_pct = 20; m.diff = 4;
+      CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_FINISH_B2, "T101_C1_FINISH");
+      m.b2_is_fast = 0; m.opp_hp_pct = 60;
+      CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_HOMING, "T101_C2_HOMING");
+      m.stage_count = 2; CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_NONE, "T101_C3_CAP");
+      m.stage_count = 0; m.ticks_since_knockback = 5; CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_NONE, "T101_C3_EARLY");
+      m.ticks_since_knockback = 12; m.opp_recovered = 1; CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_NONE, "T101_C4_RECOVERED"); }
+    CHECK(ai_r101_try_hit(1, 0, 0) == 1 && ai_r101_try_hit(1, 0, 15) == 0 && ai_r101_try_hit(0, 30, 10) == 1 && ai_r101_try_hit(2, 15, 0) == 0, "T101_TRY_HIT");
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");

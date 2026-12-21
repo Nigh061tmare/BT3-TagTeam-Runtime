@@ -263,3 +263,16 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Nota ajustada por poder:** a la nota se le resta lo que explica la diferencia de poder (`ai_r100_power_adj`): cada vez que el poder efectivo propio duplica la media de los rivales vale +150, con un máximo de ±300.
 - **Más peleas por veredicto:** el mínimo sube a 40 peleas por bando y el límite a 160.
 - **Log:** las peleas cortadas por estar paradas se apuntan como «PARADA», no como «ATASCADA (15 min)».
+
+## Ronda 101 — tres tácticas nuevas, con prueba A/B y apagado automático
+Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo enteros). Están en `ai_pure_r64.h` y tienen 17 tests nuevos.
+- **A, castigo de un super fallado:** si la Blast 2 o Ultimate del rival termina sin haber dañado a este luchador, la ventana de castigo dura 40 ticks en vez de 24. La CPU decide con un retardo humano según la dificultad (de 36 a 10 ticks) y una probabilidad de hasta el 85 %: si está cerca, rush; a media distancia, Dragon Dash con rush; desde lejos, su propia Blast 2. Nunca entra contra una guardia.
+- **B, lectura de la Blast 2 de rush:** si el rival tiene una Blast 2 de rush y ki para usarla, y espera a su distancia (22 unidades, o la que diga el perfil del jugador de la r98) durante 12 o más ticks, más un margen al azar de 0 a 10, la CPU se aparta de la línea con un paso lateral. Nunca hace vanish antes de que el super salga (eso ya lo cubre la r27aj), la probabilidad máxima es el 80 % y hay un enfriamiento de 60 a 90 ticks. Solo actúa de Normal hacia arriba.
+- **C, segundo tramo del combo:** en la persecución de la r86, si el rival sigue lanzado lejos (entre 8 y 52 ticks), la CPU lo remata con una Blast 2 de rayo cuando tiene 28 % de vida o menos; si no, elige al 50 % entre la Blast 2 y el Dragon Homing de siempre. Hay como máximo un tramo extra.
+- **Contadores:** cada intento se juzga 90 ticks después. B acierta si a la CPU no le han dado; A y C aciertan si hicieron al menos un 2 % de daño y más del que recibieron. El informe de cada pelea lo apunta en el log como `cpu r101: ... landed/tried`, y los totales se acumulan en `bt3_cpu_r101.txt`.
+- **Prueba A/B por arquetipo:** en las peleas automáticas, la mitad de los luchadores de cada arquetipo lleva las tácticas encendidas y la otra mitad apagadas, con la misma nota ajustada por poder de la r100. Si las apagadas rinden más de 2 errores estándar mejor, con 60 o más peleas por bando, se apagan para ese arquetipo fuera de las peleas automáticas. Si la diferencia desaparece, vuelven a encenderse. Log: `cpu r101: archetype N tactics SWITCHED OFF` o `back on`.
+- **Ajuste:** `cpu_r101_tactics` (activado por defecto).
+- **Pendiente:**
+  - llevar los 9 parámetros de las tácticas al auto-ajuste de la r97, cuando el A/B confirme que suman;
+  - el A/B emparejado (la misma pareja de luchadores con las tácticas encendidas y apagadas), que necesita poder repetir sorteos;
+  - el apagado por personaje.

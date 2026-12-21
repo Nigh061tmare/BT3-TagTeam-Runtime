@@ -328,6 +328,92 @@ static inline int32_t ai_r97_score(int32_t dealtPm, int32_t takenPm, int alive) 
     int32_t s = 500 + (dealtPm - takenPm) / 2 + (alive ? 50 : -50);
     return s < 0 ? 0 : s > 1000 ? 1000 : s;
 }
+/* ---- Round 101: three new tactics. A punishes a rival's whiffed Blast 2 / Ultimate (short rush, Dragon Dash into a
+   rush, or a Blast 2 of its own from range), B reads a rush Blast 2 before it starts (side step out of its line),
+   C extends a route that knocked the rival away (Dragon Homing, or a Blast 2 to finish him). Distances in Q8 game
+   units (256 = 1). */
+static inline int32_t ai_r101_scale_q8(int32_t v, int32_t mult_q8) { return (int32_t)(((int64_t)v * (int64_t)mult_q8) >> 8); }
+static inline uint32_t ai_r101_diff_delay_60(uint8_t diff) {
+    static const uint8_t k_delay[5] = { 36u, 26u, 18u, 13u, 10u };
+    return (diff < 5u) ? k_delay[diff] : k_delay[4];
+}
+enum { AI_R101_PUNISH_NONE = 0, AI_R101_PUNISH_WHIFF_B2 = 1, AI_R101_PUNISH_COMBO_END = 2, AI_R101_PUNISH_WHIFF_GRAB = 3 };
+enum { AI_R101_PACT_NONE = 0, AI_R101_PACT_SHORT_RUSH = 1, AI_R101_PACT_DASH_RUSH = 2, AI_R101_PACT_FAST_B2 = 3 };
+typedef struct {
+    int32_t dist_q8; uint16_t ticks_in_recov, est_recov_total; int32_t my_ki, b2_cost;
+    uint8_t kind, my_hitstun, opp_guard, diff;
+    int32_t p_dash_max_dist_q8, p_win_margin_q8, p_commit_prob_q8; uint32_t rng;
+} AiR101PunishIn;
+static inline int ai_r101_punish_decide(const AiR101PunishIn *in) {
+    uint32_t react; int32_t rem, prob_q8;
+    static const uint16_t k_diff_q8[5] = { 0u, 90u, 154u, 218u, 256u };
+    if (in->my_hitstun || in->opp_guard || in->kind == AI_R101_PUNISH_NONE || in->diff == 0u) return AI_R101_PACT_NONE;
+    react = ai_r101_diff_delay_60(in->diff);
+    if (in->ticks_in_recov < react) return AI_R101_PACT_NONE; /* no frame-0 read */
+    rem = ai_r101_scale_q8((int32_t)in->est_recov_total - (int32_t)in->ticks_in_recov, in->p_win_margin_q8);
+    if (rem < 10) return AI_R101_PACT_NONE;
+    prob_q8 = ai_r101_scale_q8(in->p_commit_prob_q8, k_diff_q8[in->diff < 5u ? in->diff : 4u]);
+    if ((int32_t)(in->rng & 255u) >= prob_q8) return AI_R101_PACT_NONE;
+    if (in->dist_q8 <= 2560) return AI_R101_PACT_SHORT_RUSH;
+    if (in->dist_q8 <= in->p_dash_max_dist_q8 && in->my_ki >= 12000) {
+        int32_t travel = (in->dist_q8 - 2560) / 358 + 8; /* Dragon Dash ~1.4 units a tick, 8 ticks to start */
+        if (travel + 8 <= rem) return AI_R101_PACT_DASH_RUSH;
+    }
+    if (in->kind == AI_R101_PUNISH_WHIFF_B2 && in->b2_cost > 0 && in->my_ki >= in->b2_cost && in->dist_q8 <= 14080 && rem >= 22)
+        return AI_R101_PACT_FAST_B2;
+    return AI_R101_PACT_NONE;
+}
+enum { AI_R101_RUSH_NONE = 0, AI_R101_RUSH_SIDESTEP = 1, AI_R101_RUSH_JUMP = 2, AI_R101_RUSH_VANISH = 3 };
+typedef struct {
+    int32_t dist_q8, opp_ki, opp_rush_b2_cost, my_ki, prof_b2_dist_q8; uint16_t prof_b2_freq_q8, ticks_in_band;
+    uint8_t opp_has_rush_b2, opp_facing_me, opp_rush_started, my_hitstun, diff;
+    int32_t p_band_tol_q8, p_anticip_prob_q8, p_vanish_ki_q8; uint32_t rng;
+} AiR101RushIn;
+static inline int ai_r101_rush_b2_read(const AiR101RushIn *in) {
+    int32_t center_q8, delta_q8, prob_q8;
+    if (in->my_hitstun || !in->opp_has_rush_b2 || !in->opp_facing_me) return AI_R101_RUSH_NONE;
+    if (in->opp_ki < in->opp_rush_b2_cost || in->diff < 2u) return AI_R101_RUSH_NONE;
+    center_q8 = in->prof_b2_dist_q8 > 0 ? in->prof_b2_dist_q8 : 5632; /* 22 units unless the player's habit says */
+    delta_q8 = in->dist_q8 - center_q8;
+    if (delta_q8 < 0) delta_q8 = -delta_q8;
+    if (delta_q8 > in->p_band_tol_q8) return AI_R101_RUSH_NONE;
+    if (in->opp_rush_started) {
+        if (in->my_ki >= in->p_vanish_ki_q8 * 390 && (in->rng % 100u) < (in->diff == 4u ? 75u : 50u)) return AI_R101_RUSH_VANISH;
+        return (in->rng & 1u) == 0u ? AI_R101_RUSH_SIDESTEP : AI_R101_RUSH_JUMP;
+    }
+    if (in->ticks_in_band < 12u) return AI_R101_RUSH_NONE;
+    prob_q8 = in->p_anticip_prob_q8 + (in->prof_b2_freq_q8 >> 2);
+    if (in->diff == 2u) prob_q8 = (prob_q8 * 115) >> 8;
+    if (in->diff == 3u) prob_q8 = (prob_q8 * 192) >> 8;
+    if (prob_q8 > 205) prob_q8 = 205; /* never above 80%: never fully predictable */
+    if ((int32_t)(in->rng & 255u) >= prob_q8) return AI_R101_RUSH_NONE;
+    return ((in->rng >> 8) % 10u) < 6u ? AI_R101_RUSH_SIDESTEP : AI_R101_RUSH_JUMP; /* never a vanish before it starts */
+}
+enum { AI_R101_STAGE2_NONE = 0, AI_R101_STAGE2_HOMING = 1, AI_R101_STAGE2_FINISH_B2 = 2 };
+typedef struct {
+    int32_t dist_q8; uint16_t ticks_since_knockback; int32_t my_ki, b2_cost, opp_hp_pct;
+    uint8_t opp_in_knockback, opp_recovered, b2_is_fast, stage_count, diff;
+    int32_t p_min_ki_homing_q8, p_chase_max_ticks_q8, p_b2_finish_bias_q8; uint32_t rng;
+} AiR101StageIn;
+static inline int ai_r101_multistage_decide(const AiR101StageIn *in) {
+    int can_b2, can_homing; int32_t max_win;
+    if (!in->opp_in_knockback || in->opp_recovered || in->diff < 1u || in->stage_count >= 2u) return AI_R101_STAGE2_NONE;
+    max_win = in->p_chase_max_ticks_q8 >> 8;
+    if (in->ticks_since_knockback < 8u || (int32_t)in->ticks_since_knockback > max_win) return AI_R101_STAGE2_NONE;
+    can_b2 = in->b2_is_fast && in->b2_cost > 0 && in->my_ki >= in->b2_cost && in->dist_q8 >= 2304 && in->dist_q8 <= 12800;
+    can_homing = in->my_ki >= in->p_min_ki_homing_q8 * 390 && in->dist_q8 <= 16640 && in->stage_count == 0u;
+    if (can_b2 && (in->opp_hp_pct <= 28 || !can_homing)) return AI_R101_STAGE2_FINISH_B2;
+    if (!can_homing) return AI_R101_STAGE2_NONE;
+    if (can_b2) return (int32_t)(in->rng & 255u) < in->p_b2_finish_bias_q8 ? AI_R101_STAGE2_FINISH_B2 : AI_R101_STAGE2_HOMING;
+    return AI_R101_STAGE2_HOMING;
+}
+/* A tactic's try, judged 90 ticks later: B (an evasion) did its job if nothing landed on the fighter, A and C if they
+   dealt 2% or more and more than they cost. */
+static inline int ai_r101_try_hit(int kind, int32_t dealtPm, int32_t takenPm) {
+    if (kind == 1) return takenPm <= 0;
+    return dealtPm >= 20 && dealtPm > takenPm;
+}
+
 /* Round 100: the draw of fighters weighs far more than 6 small multipliers (r99 logs: 623 vs 265 after 24 fights).
    The part of the score a power gap explains is taken out: each doubling of power over the rivals' mean is worth
    +150 (at most +-300). */
