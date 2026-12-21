@@ -436,13 +436,19 @@ static int ct_stance_pct(CtBrain *s,int pct,int intent){int left=s->stanceUntil-
  v=pct*ai_stance_mult_q8(s->stance,left>0?left:0,intent)/256;return v>95?95:v<0?0:v;}
 /* Round 86 (r83c: 51 routes landed, none followed up): after a route lands, a rival knocked away and still reeling
    is chased with a Dragon Dash into a rush, as players do; once per landed route. */
-static int sR86ChaseAt[CT_N],sR86Chases[CT_N];
+static int sR86ChaseAt[CT_N],sR86Chases[CT_N],sR91FreeAt[CT_N];
 static void ct_r86_chase(int who,CtBrain *s,BtlActJChr *c,int now){
- int at=sR86ChaseAt[who];
- if(!at||s->holdButtons||s->press||!s->sensed)return;
- if(now-at>45){sR86ChaseAt[who]=0;return;}
- if(!ai_r86_chase_ok(now-at,(int32_t)s->d,ct_in_hitstun(s->eAct)))return;
- sR86ChaseAt[who]=0;
+ int at=sR86ChaseAt[who],own;
+ if(!at)return;
+ if(now-at>180){sR86ChaseAt[who]=0;sR91FreeAt[who]=0;return;}
+ /* Round 91: the window opens when the fighter itself is free again (its rushing technique over) */
+ own=BtlAct_GetCurrent(c);
+ if(s->holdButtons||s->press||BtlAct_IsAttackId(own)||BtlAct_IsTechniqueId(own)||ct_in_hitstun(own)){sR91FreeAt[who]=0;return;}
+ if(!sR91FreeAt[who])sR91FreeAt[who]=now?now:1;
+ if(!s->sensed)return;
+ if(now-sR91FreeAt[who]>60){sR86ChaseAt[who]=0;sR91FreeAt[who]=0;return;}
+ if(!ai_r91_chase_ok(now-sR91FreeAt[who],now-at,(int32_t)s->d,ct_in_hitstun(s->eAct)))return;
+ sR86ChaseAt[who]=0;sR91FreeAt[who]=0;
  if(ct_queue(c,who,0x34)){ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0x86Cu,3),8);sR86Chases[who]++;
   if(sR86Chases[who]<=12)fprintf(stderr,"bt3: cpu combo: actor%d r86 chases the route (d=%d, rival action 0x%X)\n",who,(int)s->d,s->eAct);}
 }
@@ -483,6 +489,9 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
    ct_stance_set(s,ST_COVER,35,now); /* round 67: a whiff covers */
    fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm, d=%d, rival action 0x%X)\n",who,kCbName[s->cbRoute&7],k,s->sensed?(int)s->d:-1,s->eAct);s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;
    if(who>=0&&who<CT_N&&g){sR89DropAt[who]=now?now:1;sR89DropHp[who]=g->health;sR89DropMax[who]=ct_read(g,4);sR89DropRoute[who]=s->cbRoute&7;} /* Round 89 */
+   /* Round 91: the rival stepped away: close in again with a dash instead of standing there */
+   if(k==1&&s->sensed&&Port_Setting("cpu_route_reclose",1)&&ai_r91_reclose_ok((int32_t)s->d,ct_melee_act(s->eAct)||s->eAct==0x44||s->eAct==0x12E,ct_band(who))&&ct_queue(c,who,0x34)){
+    static int said[CT_N];if(who>=0&&who<CT_N&&said[who]++<6)fprintf(stderr,"bt3: cpu combo: actor%d r91 closes in again after the drop (d=%d)\n",who,(int)s->d);}
    /* Round 73 (competitive play): adapt when step 1 hits a frontal guard (grab 0xB5, low Ground Slash, or side-step). */
    if(s->sensed&&ct_is_guard_act((uint16_t)s->eAct)){int mx=ai_blocked_step1_mix(ct_band(who),(int)s->d,s->backSeen,(unsigned)ct_rand(who,0x73A1u,100));
     if(mx==1){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);

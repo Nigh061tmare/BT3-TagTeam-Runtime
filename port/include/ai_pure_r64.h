@@ -277,6 +277,35 @@ static inline int ai_r89_route_bonus(int dmgPerMille) { return (dmgPerMille >= 8
 /* Round 89: a dropped route punished: 3% (30 per mille) or more lost within 60 ticks of the drop. */
 static inline int ai_r89_punished(int elapsed, int lossPerMille) { return (elapsed >= 0 && elapsed <= 60 && lossPerMille >= 30) ? 1 : 0; }
 
+/* Round 92: power level in clashes. log2 in Q8 (integers only; x >= 1 so __builtin_clzll never sees 0). */
+static inline int32_t ai_r92_ilog2_q8(uint64_t x) {
+    int msb; uint64_t frac;
+    if (x < 1) x = 1;
+    msb = 63 - __builtin_clzll(x);
+    frac = msb >= 8 ? (x >> (msb - 8)) & 0xFF : (x << (8 - msb)) & 0xFF;
+    return (int32_t)(msb * 256 + (int)frac);
+}
+/* The mash count's Q8 factor from the two fighters' power: +weight/256 per doubling (64: +25%), 0.5x..1.75x. */
+static inline int32_t ai_r92_clash_factor_q8(int64_t own, int64_t other, int32_t weight) {
+    int32_t d, f;
+    if (own < 1) own = 1;
+    if (other < 1) other = 1;
+    if (weight <= 0) return 256;
+    if (weight > 256) weight = 256;
+    d = ai_r92_ilog2_q8((uint64_t)own) - ai_r92_ilog2_q8((uint64_t)other);
+    f = 256 + (int32_t)((int64_t)d * weight / 256);
+    return f < 128 ? 128 : f > 448 ? 448 : f;
+}
+
+/* Round 91 (r89 log: 144 routes landed, 1 chase): the route lands when its last step is pressed, while the rushing
+   technique still plays; the 6..45 tick window was over before the rival flew. The window now counts from the
+   fighter's own recovery: 4..60 ticks, the rival 12..80 away and reeling / blown away; 180 ticks at most in all. */
+static inline int ai_r91_chase_ok(int sinceFree, int sinceLand, int32_t dist, int rivalStun) {
+    return (sinceLand <= 180 && sinceFree >= 4 && sinceFree <= 60 && dist >= 12 && dist <= 80 && rivalStun) ? 1 : 0;
+}
+/* Round 91: a step 1 that found nothing at 12..60 (the rival stepped away, 22 of 58 drops) closes in with a dash. */
+static inline int ai_r91_reclose_ok(int32_t dist, int rivalAttacking, int band) { return (band >= 2 && dist >= 12 && dist <= 60 && !rivalAttacking) ? 1 : 0; }
+
 /* Round 90: TECH-DUD counter: a clean dud adds one, anything that made a projectile or damage resets, an interrupted
    cast changes nothing; 3 in a row is broken. */
 static inline int ai_r90_dud_step(int count, int seen, int interrupted) { if (interrupted) return count; if (seen) return 0; return count < 100 ? count + 1 : count; }

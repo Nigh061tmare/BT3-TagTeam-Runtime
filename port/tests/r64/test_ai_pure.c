@@ -153,6 +153,11 @@ int main(void) {
     { int n = ai_r90_dud_step(0, 0, 0); n = ai_r90_dud_step(n, 0, 0); CHECK(n == 2 && !ai_r90_dud_broken(n), "T90_DUD_2_NOT_BROKEN");
       n = ai_r90_dud_step(n, 0, 0); CHECK(ai_r90_dud_broken(n), "T90_DUD_3"); CHECK(ai_r90_dud_step(2, 1, 0) == 0, "T90_DUD_RESET_ON_HIT"); }
     CHECK(!ai_r90_mp_ok(100000, 100000, 49997) && ai_r90_mp_ok(100000, 40000, 49997) && ai_r90_mp_ok(100000, 100000, 0), "T90_MP_FIT");
+    CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
+    CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
+    CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");
+    CHECK(ai_r91_chase_ok(10, 70, 30, 1) && !ai_r91_chase_ok(2, 70, 30, 1) && !ai_r91_chase_ok(61, 90, 30, 1) && !ai_r91_chase_ok(10, 181, 30, 1) && !ai_r91_chase_ok(10, 70, 11, 1) && !ai_r91_chase_ok(10, 70, 30, 0), "T91_CHASE_FROM_RECOVERY");
+    CHECK(ai_r91_reclose_ok(20, 0, 2) && !ai_r91_reclose_ok(20, 1, 2) && !ai_r91_reclose_ok(8, 0, 3) && !ai_r91_reclose_ok(20, 0, 1), "T91_RECLOSE");
     CHECK(ai_r90_broly_floor(10000, 2) == 3000 && ai_r90_broly_floor(10000, 1) == 4000 && ai_r90_broly_floor(0, 2) == 0, "T90_BROLY_FLOOR");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
