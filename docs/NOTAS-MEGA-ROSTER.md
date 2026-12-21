@@ -305,3 +305,8 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - **Fallo:** los archivos de aprendizaje de r97, r98, r101 y r102 (`bt3_cpu_tune.txt`, `bt3_player_profile.txt`, `bt3_cpu_r101.txt`, `bt3_cpu_r101_chars.txt`) llevan una línea `# ...` bajo la cabecera, y cada cargador se paraba en ella. Al arrancar, todo empezaba desde cero: solo se aprendía mientras el juego seguía abierto. El test de entonces no escribía esa línea, por eso no lo detectó.
 - **Arreglo:** `ai_skip_hash_lines` se salta los espacios y las líneas que empiezan por `#`, y la usan los cuatro cargadores. El test `T106_COMMENT_LINES_SKIPPED` lee un archivo escrito como lo escribe el juego. Comprobado también con copias de los archivos reales: se leen los 4 arquetipos de cada uno.
 - **Lo ya perdido no se recupera.** Por ejemplo, la generación 1 del arquetipo equilibrado de la tarde del 21-12 ya no está.
+
+## Ronda 107 — crash al perder un choque de poderes
+- **Síntoma:** crash del 21-12 a las 17:18 (r105), leyendo la dirección 6 en `BtlObjAnim_ZeroRootAxes`, llamada desde `BtlAnim_EnableHandle` dentro de `BtlAct_ClashLostHandler`.
+- **Causa:** un luchador del roster ampliado sin animación en esa capa no tiene `handle`. `BtlAnim_ApplyTableFlags` ya lo comprobaba, pero `BtlAnim_EnableHandle` no.
+- **Arreglo:** en el port, `BtlAnim_EnableHandle` no hace nada si no hay `handle`.

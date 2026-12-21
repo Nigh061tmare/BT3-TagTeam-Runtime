@@ -321,6 +321,11 @@ void BtlAnim_JumpToEnd(BtlStatChr *chr) {
 
 /* BtlObjAnim_ZeroRootAxes(main handle, 1, 1, 1): what table flag 0x40000000 does at an animation start. */
 void BtlAnim_EnableHandle(BtlStatChr *chr) {
+#ifdef PORT
+    /* Round 107 (crash 21-12 17:18, reading address 6 in BtlObjAnim_ZeroRootAxes from BtlAct_ClashLostHandler): a
+       fighter of the larger roster with no animation in that layer has no handle; BtlAnim_ApplyTableFlags checks it. */
+    if (BtlChar_GetObj(chr)->anim.handle == NULL) return;
+#endif
     BtlObjAnim_ZeroRootAxes(BtlChar_GetObj(chr)->anim.handle, 1, 1, 1);
 }
 
