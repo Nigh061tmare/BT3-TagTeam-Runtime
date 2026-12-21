@@ -828,6 +828,11 @@ static void vk_frame_end(void) {
     }
     sEndT[0] = gpu_now();
     cmd = SDL_AcquireGPUCommandBuffer(sDev);
+    if (cmd == NULL) { /* Round 84 (crash log: SDL3.dll wrote to 0x38 after a 2144 ms frame): skip this frame, keep going */
+        static int sNoCmd;
+        if (sNoCmd++ < 8) fprintf(stderr, "bt3: GPU-NO-CMDBUF frame skipped (%s)\n", SDL_GetError());
+        goto frame_reset;
+    }
     /* uploads: this frame's vertices and the textures decoded for it */
     copy = SDL_BeginGPUCopyPass(cmd);
     if (gsVertCount != 0) {
@@ -1465,6 +1470,7 @@ static void vk_frame_end(void) {
             SDL_ReleaseGPUTransferBuffer(sDev, tb);
         }
     }
+frame_reset:
     for (i = 0; i < gsTargetCount; i++) {
         gsTargets[i].draws = 0;
     }
@@ -1512,6 +1518,7 @@ static int vk_target_read(int i, uint8_t *rgba) {
         return 0;
     }
     cmd = SDL_AcquireGPUCommandBuffer(sDev);
+    if (cmd == NULL) { SDL_ReleaseGPUTransferBuffer(sDev, tb); return 0; } /* Round 84 */
     cp = SDL_BeginGPUCopyPass(cmd);
     SDL_zero(src);
     src.texture = sTgCol[i];
@@ -1545,6 +1552,7 @@ static void vk_target_copy(int src, int dst) {
         return;
     }
     cmd = SDL_AcquireGPUCommandBuffer(sDev);
+    if (cmd == NULL) { return; } /* Round 84 */
     SDL_zero(bl);
     bl.source.texture = sTgCol[src];
     bl.source.w = GS_W * SCALE;

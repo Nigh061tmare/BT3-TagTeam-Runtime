@@ -250,6 +250,16 @@ static inline int ai_maxpower_fallback_b2(int heldTicks, int32_t ki, int32_t ult
     return (heldTicks >= 90 && ultCost > 0 && ki < ultCost) ? 1 : 0;
 }
 
+/* Round 84: the damage kind of a hit: its own source when known (0 melee, 1 ki, 2 supers), else the old guess. */
+static inline int ai_r84_dmg_kind(int src, int guess) {
+    if (src >= 0 && src <= 2) return src;
+    return (guess >= 0 && guess <= 2) ? guess : 1;
+}
+/* Round 84 (log: MAX POWER Blast 2 at d=145, 271, 600, 1310): the fallback Blast 2 only within its reach. */
+static inline int ai_r84_b2_reach_ok(int32_t dist) {
+    return (dist >= 0 && dist <= 45) ? 1 : 0;
+}
+
 /* Round 72: extend beam clash answer reach to 150 on Hard/Very Hard when ki >= 60000 for more beam struggles. */
 static inline int ai_beam_clash_reach(int band, int32_t ki) {
     return (band >= 3 && ki >= 60000) ? 150 : 90;

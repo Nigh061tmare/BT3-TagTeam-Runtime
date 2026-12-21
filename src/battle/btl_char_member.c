@@ -855,8 +855,15 @@ static int combat_damage_with_profile(void *victim,int amount,int flags,int atta
     {extern void BulmaCombatContact(int,int);int before=BtlMember_GetActiveGauge(chr)->health;int result=damage_from(chr,amount,flags,attacker,profile,costume);if(BtlMember_GetActiveGauge(chr)->health<before)BulmaCombatContact(attacker,chr->side);return result;}
 }
 
+/* Round 84: the source of the damage being applied, for the CPU's report and learning (techniques by their flags). */
+static int sPortDmgSrc=-1;
+int Port_DmgSrcSet(int src){int o=sPortDmgSrc;sPortDmgSrc=src;return o;}
+int Port_DmgSrcGet(void){return sPortDmgSrc;}
 int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){
-    return combat_damage_with_profile(victim,amount,flags,attacker,-1,0);
+    int o=sPortDmgSrc,r;
+    if(flags&0x3E00000)sPortDmgSrc=2;
+    r=combat_damage_with_profile(victim,amount,flags,attacker,-1,0);
+    sPortDmgSrc=o;return r;
 }
 
 /* Rush-cinematic hits bypass projectile collision. Notify Story only AFTER actual native damage. */
@@ -868,7 +875,7 @@ static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damag
         if(assist>=0){profile=112;damage=assist;}
     }
     int amount=Port_AssistQueuedDamage(source,damage,flags);
-    s32 lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);
+    s32 lost;{int o=Port_DmgSrcSet((flags&0x3E00000)?2:-1);lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);Port_DmgSrcSet(o);}
     s32 slot=(flags&0x2000000)?4:(flags&0x1000000)?3:(flags&0x800000)?2:-1;
     if(source&&victim&&damage>0&&(slot==3||slot==-1)){extern void Port_SpecialCopyOnAttack(void*,void*);Port_SpecialCopyOnAttack(source,victim);}
     if(slot>=2){extern int Port_StoryGenkiCinematicHit(int,int,int);if(lost>0||Port_StoryGenkiCinematicHit(source->side,victim->side,slot)){extern void Port_StoryAttackContact(int,int,int);Port_StoryAttackContact(source->side,victim->side,0x100+slot);}}

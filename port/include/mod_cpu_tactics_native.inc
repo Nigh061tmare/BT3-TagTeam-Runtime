@@ -2344,8 +2344,8 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
    if(s->d>12.0f&&s->d<=60.0f){s->mpRushCd=now+18;ct_queue(c,i,0x34);return;}}
   /* Round 75 (fix r72 dead branch): moved outside if(ki>=uc) so it really runs when ki < ultimate cost after 3 s. */
   if(ai_maxpower_fallback_b2(held,ki,uc)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
-   if(ct_super(c,i,0)){s->mpUsed=1;fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on Blast 2 (ki %d < ult %d, d=%d)\n",i,ki,uc,(int)s->d);return;}
-   if(s->d>12.0f&&s->d<=60.0f&&ct_due(s->mpRushCd)){s->mpRushCd=now+20;ct_queue(c,i,0x34);return;}}}
+   if(ai_r84_b2_reach_ok((int32_t)s->d)&&ct_super(c,i,0)){s->mpUsed=1;fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on Blast 2 (ki %d < ult %d, d=%d)\n",i,ki,uc,(int)s->d);return;}
+   if(s->d>12.0f&&ct_due(s->mpRushCd)){s->mpRushCd=now+20;ct_queue(c,i,0x34);return;}}}
  }
  good=(ct_in_hitstun(s->eAct)&&!ct_flying(s->eAct)&&s->d<=18.0f)
       ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!ct_flying(s->eAct))
@@ -2928,13 +2928,15 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    ki blasts, beams and ultimates alike (the old estimate only counted the rival's health lost while this fighter
    was in a blow or a technique near him: beams and volleys landing later were lost, 3567% dealt against 9192%
    taken over 152 fighters). stDmgK keeps the split by source for the report and the learning. */
+extern int Port_DmgSrcGet(void) __attribute__((weak));
 void Port_CpuCreditDamage(int owner,int victim,int amount,int maxHp){
- int pm,a,k;BtlActJChr *c;
+ int pm,a,k,src;BtlActJChr *c;
  if(owner<0||owner>=CT_N||owner==victim||amount<=0||maxHp<=0)return;
  pm=(int)((long long)amount*1000/maxHp);if(pm<=0)pm=1;
  sCtB[owner].stDealt+=pm;
  c=owner<BtlChar_GetCount()?BtlChar_Get(owner):0;a=c?BtlAct_GetCurrent(c):0;
  k=BtlAct_IsTechniqueId(a)?2:ct_melee_act(a)?0:(sCtB[owner].supAt&&ct_now()-sCtB[owner].supAt<90?2:1); /* Round 80c: melee hits during supAt stay melee */
+ src=Port_DmgSrcGet?Port_DmgSrcGet():-1;k=ai_r84_dmg_kind(src,k); /* Round 84: the hit's own source first */
  sCtDmgK[owner][k]+=pm;}
 /* End-of-fight report (28j): what each CPU did, from the counters kept all fight. */
 static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(void) __attribute__((weak));

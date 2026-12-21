@@ -782,6 +782,22 @@ int Port_MemReadable(const void *p, size_t n) {
     }
     return 1;
 }
+/* Round 84: the end of the readable memory that starts at p, at most p+cap (NULL: p itself is not readable). One
+   VirtualQuery per region, so a stream walk can check every word against it at no cost. */
+const void *Port_MemReadableEnd(const void *p, size_t cap) {
+    const unsigned char *a = (const unsigned char *)p, *end = a + cap;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!p || end < a) return NULL;
+    while (a < end) {
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            break;
+        a = (const unsigned char *)mbi.BaseAddress + mbi.RegionSize;
+    }
+    if (a == (const unsigned char *)p) return NULL;
+    return a < end ? (const void *)a : (const void *)end;
+}
 #else
 int Port_MemReadable(const void *p, size_t n) { (void)n; return p != NULL; }
+const void *Port_MemReadableEnd(const void *p, size_t cap) { return p != NULL ? (const void *)((const unsigned char *)p + cap) : NULL; }
 #endif

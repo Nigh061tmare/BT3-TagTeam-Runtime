@@ -429,7 +429,7 @@ s32 BtlColl_GuardBlast(BtlCollChr *chr, BtlCollHit *hit) {
     if(Port_PowerArmorTier(hit->atk->side,chr->side)>=2){chr->react.id=BTL_REACT_NOFLINCH;chr->react.unk38=3;}else
 #endif
     BtlChar_SetFlag(chr, 0x66);
-    Port_CombatDamageFrom(chr, dmg, 0xC, hit->atk->side);
+    PORT_DAMAGE_AS(1, Port_CombatDamageFrom(chr, dmg, 0xC, hit->atk->side));
     switch (BtlKiBlast_GetTypeOfHit(hit)) {
     case 2:
         BtlCharSnd_RequestAt(&hit->pos, 0, 0x42, 200.0f, 1500.0f);
@@ -720,7 +720,7 @@ s32 BtlColl_HitByBlast(BtlCollChr *chr, BtlCollHit *hit) {
         dmg /= hit->atk->hits;
     }
     time = 0.1f;
-    Port_CombatDamageFrom(chr, dmg, 0, atk->side);
+    PORT_DAMAGE_AS(1, Port_CombatDamageFrom(chr, dmg, 0, atk->side));
     ChrCam_AddShake(chr, 3.0f, time);
     BtlChar_Vibrate(chr, 1.0f, time);
     switch (hit->atk->kind) {

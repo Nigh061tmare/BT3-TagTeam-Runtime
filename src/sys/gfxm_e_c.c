@@ -28,8 +28,10 @@
 void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32 cbp2, u32 minTbp, u32 minCbp) {
 #ifdef PORT
     extern int Port_MemReadable(const void *, unsigned long long);
+    extern const void *Port_MemReadableEnd(const void *, unsigned long long);
 #endif
     u32 *p;
+    const u32 *lim; /* Round 84: end of the readable memory the stream lies in (every read stays below it) */
     ObjMdlMesh *mesh;
     u32 v;
 
@@ -42,10 +44,14 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
         if (sSkipTex++ < 8) fprintf(stderr, "bt3: MDL-TEX-SKIP bad chain 0x%llX (single=%d)\n", (unsigned long long)(u64)chain, single);
         return;
     }
+    lim = (const u32 *)Port_MemReadableEnd(chain, 65536u * 4u + 64u);
+    if (lim == NULL) return;
+#else
+    lim = (const u32 *)chain + 65536 + 16;
 #endif
     if (single != 0) {
         s32 step;
-        for (p = chain, step = 0; step < 65536; p++, step++) {
+        for (p = chain, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
             if (*p == MDLTEX_VIF_END) break;
             if (*p == MDLTEX_VIF_TEX) {
                 if ((p[MDLTEX_TEX0A_LO] & 0x3FFF) < minTbp) {
@@ -56,7 +62,7 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
                 }
             }
         }
-        for (p = chain, step = 0; step < 65536; p++, step++) {
+        for (p = chain, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
             if (*p == MDLTEX_VIF_END) break;
             if (*p == MDLTEX_VIF_TEX) {
                 v = (p[MDLTEX_TEX0A_LO] & 0x3FFF) - minTbp + tbp;
@@ -79,9 +85,12 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
 #endif
             if (mesh->enabled != 0 && mesh->vif != NULL && (u64)mesh->vif >= 0x10000) {
 #ifdef PORT
-                if (!Port_MemReadable(mesh->vif, (MDLTEX_TEX0B_HI + 1) * sizeof(u32))) return;
+                lim = (const u32 *)Port_MemReadableEnd(mesh->vif, 65536u * 4u + 64u);
+                if (lim == NULL) return;
+#else
+                lim = (const u32 *)mesh->vif + 65536 + 16;
 #endif
-                for (p = mesh->vif, step = 0; step < 65536; p++, step++) {
+                for (p = mesh->vif, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
                     if (*p == MDLTEX_VIF_END) break;
                     if (*p == MDLTEX_VIF_TEX) {
                         if ((p[MDLTEX_TEX0A_LO] & 0x3FFF) < minTbp) {
@@ -105,9 +114,12 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
 #endif
             if (mesh->enabled != 0 && mesh->vif != NULL && (u64)mesh->vif >= 0x10000) {
 #ifdef PORT
-                if (!Port_MemReadable(mesh->vif, (MDLTEX_TEX0B_HI + 1) * sizeof(u32))) return;
+                lim = (const u32 *)Port_MemReadableEnd(mesh->vif, 65536u * 4u + 64u);
+                if (lim == NULL) return;
+#else
+                lim = (const u32 *)mesh->vif + 65536 + 16;
 #endif
-                for (p = mesh->vif, step = 0; step < 65536; p++, step++) {
+                for (p = mesh->vif, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
                     if (*p == MDLTEX_VIF_END) break;
                     if (*p == MDLTEX_VIF_TEX) {
                         v = (p[MDLTEX_TEX0A_LO] & 0x3FFF) - minTbp + tbp;

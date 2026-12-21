@@ -60,6 +60,25 @@ static const char *find(uint64_t tex, uint64_t clut, uint32_t bits, int pal) {
 }
 
 static char sLastName[64];
+/* Round 84 (AutoHD: 129 610 files for 5 751 images, one image in 1 453 palettes): the images (tex, size) that have an
+   HD file in some palette. A new palette of such an image is not dumped again (setting hd_dump_variants = 1 restores). */
+static uint64_t *sImgKey;
+static uint32_t sImgCount;
+static int sVariantHave;
+static uint64_t img_key(uint64_t tex, uint32_t bits) { return (tex ^ ((uint64_t)(bits & ~(1u << 14)) * 0x9E3779B97F4A7C15ull)) | 1u; }
+static int img_cmp(const void *a, const void *b) {
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
+}
+static int img_has(uint64_t tex, uint32_t bits) {
+    uint64_t k = img_key(tex, bits);
+    uint32_t lo = 0, hi = sImgCount;
+    while (lo < hi) {
+        uint32_t m = lo + (hi - lo) / 2;
+        if (sImgKey[m] < k) lo = m + 1; else hi = m;
+    }
+    return lo < sImgCount && sImgKey[lo] == k;
+}
 extern int Port_Setting(const char *name, int def);
 int TexPack_Dumping(void) { return getenv("BT3_TEX_DUMP") != NULL || Port_Setting("texture_dump", 0) != 0; }
 const char *TexPack_LastName(void) { return sLastName; }
@@ -127,7 +146,13 @@ static void dump_flush(void){int n;for(n=0;n<300&&sDqState>0&&SDL_GetAtomicInt(&
 void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h) {
     char file[160];
     SDL_Surface *surface;
-    if (sLastName[0] == '\0' || rgba == NULL || w < 8 || h < 8 || !seen_add(sLastName)) {
+    if (sLastName[0] == '\0' || rgba == NULL || w < 8 || h < 8) {
+        return;
+    }
+    if (sVariantHave && Port_Setting("hd_dump_variants", 0) == 0) {
+        return; /* Round 84: another palette of this image is in HD already */
+    }
+    if (!seen_add(sLastName)) {
         return;
     }
     snprintf(file, sizeof(file), "textures/AutoHD/%s.png", sLastName);
@@ -323,6 +348,12 @@ void TexPack_Init(void) {
         }
         sBucket[h] = i + 1;
     }
+    sImgKey = malloc(sCount * sizeof(uint64_t));
+    sImgCount = 0;
+    for (i = 0; sImgKey != NULL && i < sCount; i++) {
+        if (sEntries[i].pal) sImgKey[sImgCount++] = img_key(sEntries[i].tex, sEntries[i].bits);
+    }
+    if (sImgCount > 1) qsort(sImgKey, sImgCount, sizeof(uint64_t), img_cmp);
     fprintf(stderr, "bt3: texture pack: %u replacement textures in %s (%u more with a name already seen)\n", sCount - dup, root, dup);
 }
 
@@ -338,6 +369,7 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
 
     *maxAlpha = 255;
     sLastName[0] = '\0';
+    sVariantHave = 0;
     if (sCount == 0 && !TexPack_Dumping() && !TexPack_AutoHD()) {
         return NULL;
     }
@@ -414,6 +446,7 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
             }
             path = find(tex, XXH3_64bits(&norm[lo], (hi - lo + 1) * 4), bits | 1u << 14, 1);
         }
+        sVariantHave = path == NULL && sImgCount != 0 && img_has(tex, bits);
         if (getenv("BT3_TEX_LOG") != NULL) { /* which textures a pack has and which it has not, by the name it would need */
             fprintf(stderr, "texpack: %s %ux%u %u-bit %llx-%llx-%08x%s%s\n", path != NULL ? "found  " : "missing", tw, th, psm == 0x13 ? 8u : 4u,
                     (unsigned long long)tex, (unsigned long long)XXH3_64bits(&clut[lo], (hi - lo + 1) * 4), bits, path != NULL ? " " : "",

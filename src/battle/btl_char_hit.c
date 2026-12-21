@@ -1330,7 +1330,7 @@ void BtlHit_TestHit(HitChr *chr) {
                 BtlChar_SetHeldFlag(chr, 0x5C);
             } else if (BtlHit_CheckGuard(chr, opp, &full)) {
                 if (full) {
-                    Port_CombatDamageFrom(opp, BtlAtk_GetGuardDamage(chr), 0xC, chr->player);
+                    PORT_DAMAGE_AS(0, Port_CombatDamageFrom(opp, BtlAtk_GetGuardDamage(chr), 0xC, chr->player));
                 }
             } else if (!BtlHit_CheckThrowBreak(chr, opp)) {
                 st->target = oppIdx;
@@ -1815,7 +1815,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
             type = 0x200000 + atk->unkE0C;
             break;
         }
-        Port_CombatDamageFrom(def, dmg, type, atk->player);
+        PORT_DAMAGE_AS(0, Port_CombatDamageFrom(def, dmg, type, atk->player));
         break;
     }
     }
