@@ -226,6 +226,12 @@ int main(void) {
       m.stage_count = 0; m.ticks_since_knockback = 5; CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_NONE, "T101_C3_EARLY");
       m.ticks_since_knockback = 12; m.opp_recovered = 1; CHECK(ai_r101_multistage_decide(&m) == AI_R101_STAGE2_NONE, "T101_C4_RECOVERED"); }
     CHECK(ai_r101_try_hit(1, 0, 0) == 1 && ai_r101_try_hit(1, 0, 15) == 0 && ai_r101_try_hit(0, 30, 10) == 1 && ai_r101_try_hit(2, 15, 0) == 0, "T101_TRY_HIT");
+    CHECK(ai_r102_rush_connects(25 * 256, 2 * 256, 12, 18 * 256, 0, 0) == 1 && ai_r102_rush_connects(16 * 256, -1 * 256, 12, 18 * 256, 0, 0) == 0
+          && ai_r102_rush_connects(16 * 256, -1 * 256, 12, 18 * 256, 0, 1) == 1 && ai_r102_rush_connects(10 * 256, 0, 12, 18 * 256, 1, 0) == 0
+          && ai_r102_rush_connects(40 * 256, 5 * 256, 12, 18 * 256, 0, 0) == 0, "T102_RUSH_AIM");
+    CHECK(ai_r102_guard_wait(4) == 18 && ai_r102_back_pct(1) == 0 && ai_r102_back_pct(9) == 50, "T102_BACK_TABLES");
+    CHECK(ai_r102_char_off(20, 2, 50, 150) == 1 && ai_r102_char_off(19, 0, 0, 500) == 0 && ai_r102_char_off(30, 5, 50, 150) == 0
+          && ai_r102_char_off(30, 2, 100, 150) == 0, "T102_CHAR_OFF");
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");

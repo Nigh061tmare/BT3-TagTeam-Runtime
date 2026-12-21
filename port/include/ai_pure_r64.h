@@ -414,6 +414,25 @@ static inline int ai_r101_try_hit(int kind, int32_t dealtPm, int32_t takenPm) {
     return dealtPm >= 20 && dealtPm > takenPm;
 }
 
+/* ---- Round 102: (E) the CPU's own rush Blast 2 is fired where the rival will be once it starts, not where he is:
+   the distance after the start-up, from the closing speed (Q8 units a tick, + = closing). A rival who is reeling or
+   down stays put; one who is side-stepping or vanishing is not rushed. */
+static inline int ai_r102_rush_connects(int32_t dist_q8, int32_t closing_q8, int32_t startup, int32_t reach_q8, int evading, int stunned) {
+    int32_t pred;
+    if (evading) return 0;
+    if (dist_q8 > reach_q8 * 2) return 0; /* never from twice its reach */
+    pred = stunned ? dist_q8 : dist_q8 - closing_q8 * startup;
+    if (pred < 0) pred = 0;
+    return pred <= reach_q8;
+}
+/* (D) 1 v 1: a rival guarding up close is circled for his back. Ticks of guard before trying, and odds, by band. */
+static inline int ai_r102_guard_wait(int band) { static const int w[5] = { 0, 0, 30, 24, 18 }; return w[band < 0 ? 0 : band > 4 ? 4 : band]; }
+static inline int ai_r102_back_pct(int band) { static const int p[5] = { 0, 0, 30, 40, 50 }; return p[band < 0 ? 0 : band > 4 ? 4 : band]; }
+/* Per fighter and tactic: switched off when, over 20+ tries, it lands under 15% and costs over twice what it deals. */
+static inline int ai_r102_char_off(int32_t tries, int32_t hits, int32_t dealt, int32_t taken) {
+    return tries >= 20 && hits * 100 < tries * 15 && taken > 2 * dealt;
+}
+
 /* Round 100: the draw of fighters weighs far more than 6 small multipliers (r99 logs: 623 vs 265 after 24 fights).
    The part of the score a power gap explains is taken out: each doubling of power over the rivals' mean is worth
    +150 (at most +-300). */
