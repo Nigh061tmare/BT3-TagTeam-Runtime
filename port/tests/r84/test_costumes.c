@@ -19,6 +19,10 @@ int main(void) {
     CHECK(!r88_form_allowed(14, 4, 16) && !r88_form_allowed(15, 4, 16) && r88_form_allowed(14, 4, 15) && r88_form_allowed(14, 3, 16), "T88_GOHAN_T5_UP_TO_SSJ");
     CHECK(!r88_form_allowed(41, 5, 43) && !r88_form_allowed(42, 5, 43) && r88_form_allowed(41, 5, 42) && r88_form_allowed(41, 0, 43), "T88_TRUNKS_T6_UP_TO_DAI_NI");
     CHECK(r88_costume_count(14) == 5 && r88_costume_count(43) == 6 && r88_costume_count(40) == -1, "T88_COUNTS");
+    /* Round 90: Cell Traje 5 (1a forma only) and Traje 6 (1a <-> 2a) */
+    CHECK(r88_costume_count(105) == 6 && r88_costume_count(106) == 6 && r88_costume_count(107) == -1, "T90_CELL_COUNTS");
+    CHECK(r88_stat_costume(105, 4) == 0 && r88_stat_costume(105, 5) == 0 && r88_stat_costume(106, 5) == 0 && r88_stat_costume(105, 3) == 3, "T90_CELL_COPY_T1");
+    CHECK(!r88_form_allowed(105, 4, 106) && r88_form_allowed(105, 5, 106) && !r88_form_allowed(106, 5, 107) && r88_form_allowed(106, 5, 105) && r88_form_allowed(106, 0, 107), "T90_CELL_FORMS");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS costumes", total - fails, total);
     return fails != 0;
 }

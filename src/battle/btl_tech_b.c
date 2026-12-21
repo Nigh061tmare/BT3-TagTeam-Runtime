@@ -1913,6 +1913,21 @@ void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
         }
         return;
     }
+    /* Round 90: slots found broken (TECH-DUD 3 in a row, the watchdog in 2 fights, seeds: Vikal 634 0x28E, Toppo 373
+       0x298) take the same kind of working technique (a beam Blast 2: U.20's Super Kamehameha slot, an ultimate:
+       U.20's ultimate), keeping their own ki cost and damage. */
+    if (s) {
+        extern int Port_TechFixWanted(int, int, int);
+        for (i = 0; i < 3; i++) {
+            if (Port_TechFixWanted(chara, i + 2, s->id[i])) {
+                int oldId = s->id[i], ki = s->ki[i], dmg = s->damage[i], gdmg = s->guardDamage[i];
+                port_copy_super_slot(s, i, u20, i == 2 ? 2 : 0);
+                if (ki > 0) s->ki[i] = ki;
+                if (dmg > 0) { s->damage[i] = dmg; s->guardDamage[i] = gdmg; }
+                Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+            }
+        }
+    }
     if (!s || chara < 440 || chara > 443) {
         return;
     }

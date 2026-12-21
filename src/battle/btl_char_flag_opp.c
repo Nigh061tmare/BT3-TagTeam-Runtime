@@ -182,6 +182,18 @@ s32 Port_TargetHuman(s32 i) {
     }
     return i >= 2 && i < BtlChar_GetCount() && Port_FightPad(i - 2) >= 0; /* (players 3 and 4, and a teammate) */
 }
+/* Round 90: a fighter a person drives: the target-human rule, plus a fusion steered by two controllers. Never in
+   an auto battle (a controller plugged in does not turn a CPU fighter into a player). The automatic mechanics
+   (Estado Kaioken, Kaioken forms, Zamas' corruption, Hit / Dyspo states) go by hand for these. */
+s32 Port_ActorHumanDriven(s32 i) {
+    extern int Port_AutoBattleRunning(void), Port_FusionControlPads(int, int *, int *);
+    int mv = -1, at = -1;
+    if ((u32)i >= PORT_FIGHTERS || i >= BtlChar_GetCount()) return 0;
+    if (Port_AutoBattleRunning()) return 0;
+    if (Port_TargetHuman(i)) return 1;
+    if (Port_FusionControlPads(i, &mv, &at) && (mv >= 0 || at >= 0)) return 1;
+    return 0;
+}
 /* Input bridge: controller number is not necessarily a fighter's roster/object id. */
 s32 Port_ModClashActionForPad(s32 pad) {
     extern BtlFlagRoster *gBtlChars;s32 i;

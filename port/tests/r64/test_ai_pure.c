@@ -149,6 +149,11 @@ int main(void) {
     CHECK(ai_r87_fuse_weight(0) == 100 && ai_r87_fuse_weight(3) == 25 && ai_r87_fuse_weight(50) == 10 && ai_r87_fuse_weight(-4) == 100, "T87_FUSE_WEIGHT");
     CHECK(ai_r89_route_bonus(80) && ai_r89_route_bonus(300) && !ai_r89_route_bonus(79) && !ai_r89_route_bonus(5000), "T89_ROUTE_BONUS");
     CHECK(ai_r89_punished(20, 30) && !ai_r89_punished(61, 200) && !ai_r89_punished(20, 29) && !ai_r89_punished(-1, 100), "T89_PUNISHED");
+    { int k, n = 0; for (k = 0; k < 5; k++) n = ai_r90_dud_step(n, 0, 1); CHECK(n == 0 && !ai_r90_dud_broken(n), "T90_DUD_INTERRUPTED"); }
+    { int n = ai_r90_dud_step(0, 0, 0); n = ai_r90_dud_step(n, 0, 0); CHECK(n == 2 && !ai_r90_dud_broken(n), "T90_DUD_2_NOT_BROKEN");
+      n = ai_r90_dud_step(n, 0, 0); CHECK(ai_r90_dud_broken(n), "T90_DUD_3"); CHECK(ai_r90_dud_step(2, 1, 0) == 0, "T90_DUD_RESET_ON_HIT"); }
+    CHECK(!ai_r90_mp_ok(100000, 100000, 49997) && ai_r90_mp_ok(100000, 40000, 49997) && ai_r90_mp_ok(100000, 100000, 0), "T90_MP_FIT");
+    CHECK(ai_r90_broly_floor(10000, 2) == 3000 && ai_r90_broly_floor(10000, 1) == 4000 && ai_r90_broly_floor(0, 2) == 0, "T90_BROLY_FLOOR");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

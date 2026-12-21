@@ -2,7 +2,7 @@
 /* Round 26 fighters: same row format as kSuperExpChars; files 12000 + (id - 557) * 12 (extract_r26_assets.py). */
 static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 624, 60, 3, "Iwan (U.1)", "4T", 1180000, 100000, 100000, 7, -1 },
-    { 625, 85, 1, "Awano (U.1)", "30M", 120000, 70000, 100000, 5, -1 },
+    { 625, 85, 1, "Awamo (U.1)", "7.5T", 1240000, 100000, 100000, 7, -1 }, /* Round 90: the Angel of Universe 1 */
     { 626, 89, 2, "Rabanra (U.2)", "60M", 150000, 70000, 100000, 6, -1 },
     { 627, 60, 1, "Helles (U.2)", "4T", 1180000, 100000, 100000, 7, -1 },
     { 628, 121, 2, "Rozie (U.2)", "1.5MM", 210000, 80000, 100000, 6, -1 },

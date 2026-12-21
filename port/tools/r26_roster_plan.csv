@@ -1,6 +1,6 @@
 id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estilo_cpu;mecanica_notas
 624;Super;65;Iwan (U.1);ToP Dioses;4T;1180000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
-625;Super;229;Awano (U.1);ToP U1;30M;120000;70000;5;-;normal;rapido;asesino agil
+625;Super;229;Awamo (U.1);Angeles;7.5T;1240000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
 626;Super;64;Rabanra (U.2);ToP U2;60M;150000;70000;6;-;normal;equilibrado;-
 627;Super;93;Helles (U.2);ToP Dioses;4T;1180000;100000;7;-;dios;distancia;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida; Helles: rayo de belleza aturde 1 s
 628;Super;120;Rozie (U.2);ToP U2;1.5MM;210000;80000;6;-;normal;agresivo;-

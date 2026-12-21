@@ -2694,6 +2694,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if(logical>=31&&logical<=33&&k>=2)k=1;
  if((logical==75||logical==190||logical==323||logical==324)&&k>=2)k=0;
  if((b25_is_goku_dbs(logical)||b25_is_vegeta_dbs(logical)||logical==422||logical==425)&&k>=5)k=0;
+ k=r88_stat_costume(logical,k); /* Round 90 (log: no "form patch" line for Gohan 14 c4 / Trunks 41 c5): copied costumes have no BtlParam row: read the row of the costume they copy */
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
     have no exact BtlParam row. Combat borrows the donor's parameter block and

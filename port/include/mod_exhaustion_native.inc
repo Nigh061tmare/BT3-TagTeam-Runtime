@@ -119,6 +119,59 @@ extern int Port_IsBeta25(void);
 static int tap_seal_on(void) { return !Port_IsBeta25() && Port_Setting("tapion_hildegarn_seal", 1) != 0; }
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
+/* Round 90 (log: Gohan's MAX POWER "ki stops at 49997, under its ultimate (100000)"): eleven mechanics (Gohan's rage,
+   Broly, Black, Moro, the copiers, the ki thieves, the regenerators) clamped the ki to a fixed 50000, taking away
+   whatever a full bar of 100000 held. The cap is now the fighter's own ki maximum (never under 50000). */
+static int exh_ki_cap(const void *g, int v) {
+    int mx = g ? *(const int *)((const unsigned char *)g + 16) : 50000;
+    if (mx < 50000) mx = 50000;
+    if (v < 0) v = 0;
+    return v > mx ? mx : v;
+}
+/* Round 90: TECH-DUD. A Blast 2 / Ultimate whose shot starts (SHOT-START, beam or volley type) and in 90 frames makes
+   no beam, no bomb, no beam hit and no damage, with its caster untouched (Vikal (U.2) 634's 0x28E against Gohan SSJ):
+   ki given back; 2 clean ones and the CPU leaves it for the fight; 3 in a row (any fights) and it goes to
+   bt3_tech_fix.txt, whose slots are swapped for a working technique of the same kind when the fighter loads. */
+static int sDudAt[8], sDudSlot[8], sDudId[8], sDudSeen[8], sDudHp0[8], sDudRiv[8], sDudRivHp0[8], sDudInFight[8];
+static int sDudChara[32], sDudSlotK[32], sDudIdK[32], sDudN[32], sDudCount;
+static int sTfChara[96], sTfSlot[96], sTfId[96], sTfCount, sTfLoaded;
+static void tech_fix_load(void) {
+    FILE *f; int ch, sl, id;
+    if (sTfLoaded) return;
+    sTfLoaded = 1;
+    /* seeds from the logs: Vikal (U.2) 634 Blast 2 0x28E (shot, no projectile), Toppo 373 Ultimate 0x298 (begun,
+       never fired: the watchdog 2 fights) */
+    sTfChara[0] = 634; sTfSlot[0] = 2; sTfId[0] = 0x28E;
+    sTfChara[1] = 373; sTfSlot[1] = 4; sTfId[1] = 0x298;
+    sTfCount = 2;
+    f = fopen("bt3_tech_fix.txt", "r");
+    if (!f) return;
+    while (sTfCount < 96 && fscanf(f, "%d %d %x", &ch, &sl, &id) == 3) {
+        int k, dup = 0;
+        for (k = 0; k < sTfCount; k++) if (sTfChara[k] == ch && sTfSlot[k] == sl && sTfId[k] == id) dup = 1;
+        if (!dup && sl >= 2 && sl <= 4) { sTfChara[sTfCount] = ch; sTfSlot[sTfCount] = sl; sTfId[sTfCount] = id; sTfCount++; }
+    }
+    fclose(f);
+}
+static void tech_fix_add(int chara, int slot, int id) {
+    FILE *f; int k;
+    tech_fix_load();
+    for (k = 0; k < sTfCount; k++) if (sTfChara[k] == chara && sTfSlot[k] == slot && (sTfId[k] == id || sTfId[k] < 0)) return;
+    if (sTfCount >= 96) return;
+    sTfChara[sTfCount] = chara; sTfSlot[sTfCount] = slot; sTfId[sTfCount] = id; sTfCount++;
+    f = fopen("bt3_tech_fix.txt", "a");
+    if (f) { fprintf(f, "%d %d %X\n", chara, slot, id < 0 ? 0xFFFF : id); fclose(f); }
+    fprintf(stderr, "bt3: technique fix: chara %d slot %d id 0x%X is broken: swapped for a working one from the next load\n", chara, slot, id);
+}
+/* 1: slot (2..4) of chara, holding effect id, is to be swapped. */
+int Port_TechFixWanted(int chara, int slot, int id) {
+    int k;
+    if (!Port_Setting("tech_fix_swap", 1)) return 0;
+    tech_fix_load();
+    for (k = 0; k < sTfCount; k++)
+        if (sTfChara[k] == chara && sTfSlot[k] == slot && (sTfId[k] == id || sTfId[k] == 0xFFFF || sTfId[k] < 0)) return 1;
+    return 0;
+}
 /* Round 41: a beam technique that starts and never fires (Jaco's Blast 2 0x107: BEAM-INIT, then BEAM-END in state 0
    248 / 322 frames later, the fighter frozen in its pose all that time). Followed per actor: begun, inited, fired. */
 static int sStallAt[8], sStallAct[8], sStallInit[8], sStallFired[8], sStallBan[8][4], sStallBanN[8];
@@ -150,6 +203,7 @@ static void tech_broken_note(int chara, int act) {
     sTbFrame[k] = sBattleLogFrame; sTbN[k]++;
     tech_broken_save();
     if (sTbN[k] == 2) fprintf(stderr, "bt3: technique memory: chara %d's technique 0x%X stalled in 2 fights: the CPU leaves it from now on\n", chara, act);
+    if (sTbN[k] >= 2 && act >= 0x106 && act <= 0x108) tech_fix_add(chara, act - 0x104, -1); /* round 90: 0x106/0x107/0x108 are slots 2/3/4 */
 }
 static int tech_broken(int chara, int act) {
     int k;
@@ -239,6 +293,16 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
 
     /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || (kind != 10 && BtlSeq_GetState() != 3)) return;
+    if (actor >= 0 && actor < 8 && Port_Setting("tech_dud_watch", 1)) { /* round 90: TECH-DUD */
+        if (kind == 6 && a >= 2 && a <= 4 && (b == 0 || b == 1)) {
+            extern int Port_CamTarget(int);
+            BtlActJChr *dc = BtlChar_Get(actor); BtlActJGauge *dg = dc ? BtlMember_GetActiveGauge(dc) : NULL;
+            int t = Port_CamTarget(actor); BtlActJChr *tc = (t >= 0 && t < BtlChar_GetCount() && t != actor) ? BtlChar_Get(t) : NULL;
+            BtlActJGauge *tg = tc ? BtlMember_GetActiveGauge(tc) : NULL;
+            sDudAt[actor] = sBattleLogFrame ? sBattleLogFrame : 1; sDudSlot[actor] = a; sDudId[actor] = c; sDudSeen[actor] = 0;
+            sDudHp0[actor] = dg ? dg->health : 0; sDudRiv[actor] = tg ? t : -1; sDudRivHp0[actor] = tg ? tg->health : 0;
+        } else if (kind == 1 || kind == 4 || kind == 5) sDudSeen[actor] = 1;
+    }
     if (actor >= 0 && actor < 8) { /* round 41: the technique watchdog */
         if (kind == 0) { sStallAt[actor] = sBattleLogFrame ? sBattleLogFrame : 1; sStallAct[actor] = b; sStallInit[actor] = 0; sStallFired[actor] = 0; }
         else if (kind == 1) sStallInit[actor] = 1;
@@ -306,6 +370,7 @@ static float ps_off_ratio(long long effP, long long ownP, float cap);
    Kaioken form (557 / 559 / 464) locks the state for 10 s. Out of ki (under half a bar) it drops until 3 bars. */
 extern int Port_CamTarget(int), Port_IsEnemy(int, int);
 extern long long Port_CharaPowerValue(int, int);
+extern int Port_TargetHuman(int), Port_ActorHumanDriven(int);
 static int sKkOff[EXH_N], sKkLook[EXH_N], sKkStage[EXH_N];
 static int sKkClock[EXH_N], sKkNext[EXH_N], sKkSore[EXH_N], sKkLock[EXH_N], sKkPrev[EXH_N];
 int Port_KaiokenFormPct(int actor);
@@ -331,7 +396,8 @@ static int kk_human_combo(int actor, void *c) {
     extern void *BtlChar_GetPad(void *);
     unsigned char *pd;
     unsigned held, pressed;
-    if (!Port_TargetHuman(actor) || !c) return -1; /* the CPU */
+    { extern int Port_ActorHumanDriven(int); if (!c || !(Port_TargetHuman(actor) || Port_ActorHumanDriven(actor))) return -1; } /* the CPU (round 90: plus a fusion on two pads) */
+    { extern int Port_AutoBattleRunning(void); if (Port_AutoBattleRunning()) return -1; } /* round 90: an auto battle is all CPU */
     pd = (unsigned char *)BtlChar_GetPad(c);
     if (!pd) return 0;
     held = *(unsigned *)(pd + 0x148); pressed = *(unsigned *)(pd + 0x150);
@@ -544,7 +610,7 @@ static void kk_form_tick(int actor, int cid, BtlActJGauge *g, BtlActJMember *m, 
     if (want > sKfStep[actor] && now >= sKfNext[actor]) {
         sKfStep[actor]++; sKfNext[actor] = now + 60;
         { extern void Port_KaiokenLook(int, int, int); Port_KaiokenLook(actor, 1, 1); } /* round 39: every step up is felt */
-        battle_log("KAIOKEN-FORM-STEP actor=%d chara=%d x%d (wants x%d)", actor, cid, st[sKfStep[actor]], st[want]);
+        battle_log("KAIOKEN-FORM-STEP actor=%d chara=%d x%d (wants x%d) by=%s", actor, cid, st[sKfStep[actor]], st[want], combo >= 0 ? "human" : "cpu");
     } else if (want < sKfStep[actor] && (now >= sKfNext[actor] || combo > 0)) {
         sKfStep[actor] = combo > 0 ? want : sKfStep[actor] - 1; sKfNext[actor] = now + 120;
         battle_log("KAIOKEN-FORM-DOWN actor=%d chara=%d x%d", actor, cid, st[sKfStep[actor]]);
@@ -700,7 +766,7 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
         sKkNext[actor] = now + (combo >= 0 ? 12 : 60); /* round 45: a player's own steps come quick */
         Port_KaiokenLook(actor, 1, BtlSeq_GetState() == 3);
         sKkLook[actor] = 1;
-        battle_log("KAIOKEN-STEP actor=%d chara=%d x%d (wants x%d)", actor, cid, kKkSteps[sKkStage[actor]], kKkSteps[want]);
+        battle_log("KAIOKEN-STEP actor=%d chara=%d x%d (wants x%d) by=%s", actor, cid, kKkSteps[sKkStage[actor]], kKkSteps[want], combo >= 0 ? "human" : "cpu");
     } else if (want < sKkStage[actor] && (now >= sKkNext[actor] || sKkOff[actor] || now < sKkLock[actor] || cut)) {
         int was = kKkSteps[sKkStage[actor]];
         sKkStage[actor] = (sKkOff[actor] || now < sKkLock[actor] || cut) ? 0 : sKkStage[actor] - 1;
@@ -912,6 +978,8 @@ int Port_ActorZenkai(int actor) {
 int Port_ActorBrolyFury(int actor) {
     return (actor >= 0 && actor < EXH_N) ? sBrolyFury[actor] : 0;
 }
+static int sBrolyPeak[EXH_N];
+int Port_ActorBrolyFuryPeak(int actor) { return (actor >= 0 && actor < EXH_N) ? sBrolyPeak[actor] : 0; } /* round 90: the fight report */
 
 int Port_ActorMoroStacks(int actor) {
     return (actor >= 0 && actor < EXH_N) ? sMoroAbsorbed[actor] : 0;
@@ -1051,6 +1119,8 @@ void Port_FormExhaustionReset(void) {
         sMoroBeamHpFrame[i] = -1000;
         sBrolyFury[i] = 0;
         sBrolyLastMilestone[i] = 0;
+        sBrolyPeak[i] = 0;
+        if (i < 8) { sDudInFight[i] = 0; sDudAt[i] = 0; }
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sKfChara[i] = -1; sKfStep[i] = 0; sKfNext[i] = 0; /* round 32 */
@@ -1366,6 +1436,7 @@ static int broly_tier(int cid) {
 static void broly_add_fury(int actor, int add) {
     if (actor < 0 || actor >= EXH_N || add <= 0) return;
     sBrolyFury[actor] += add;
+    if (sBrolyFury[actor] > sBrolyPeak[actor]) sBrolyPeak[actor] = sBrolyFury[actor];
     int ms = sBrolyFury[actor] / 25;
     if (ms > sBrolyLastMilestone[actor]) {
         sBrolyLastMilestone[actor] = ms;
@@ -1836,6 +1907,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
         long long effP = Port_ActorEffectivePower(defSide);
+        int brolyPre = amount; /* round 90: the floor below */
         float mult = ps_def_ratio(effP, ownP, 8.0f);
         if (mult > 1.0f) {
             amount = (int)((float)amount / mult);
@@ -1847,6 +1919,9 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         int cap = (broly_tier(dm->chara) == 2) ? 45 : 25;
         if (red > cap) red = cap;
         amount = (int)((long long)amount * (100 - red) / 100);
+        /* Round 90: his power and his blows keep growing without a ceiling, but he is never (almost) immune: the fury's
+           defences (power ratio up to /8, then up to -45%) left ~7% of a blow; he always takes 30% (LSSJ) / 40%. */
+        { int fl = ai_r90_broly_floor(brolyPre, broly_tier(dm->chara)); if (amount < fl) amount = fl; }
     }
     if (dm && moro_is_chara(dm->chara) && sMoroAbsorbed[defSide] > 0) {
         amount = (int)((long long)amount * (100 - moro_def_pct(sMoroAbsorbed[defSide])) / 100);
@@ -2058,7 +2133,7 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
         }
         int kiGain = isStronger ? 30000 : 15000;
         int aKi = *(int *)((unsigned char *)ag + 12) + kiGain;
-        *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+        *(int *)((unsigned char *)ag + 12) = exh_ki_cap(ag, aKi);
         int aMax = *(int *)((unsigned char *)ag + 4);
         if (dg && isStronger) {
             int dMax = *(int *)((unsigned char *)dg + 4);
@@ -2090,7 +2165,7 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
             if (steal > 0) *(int *)((unsigned char *)dg + 12) = dKi - steal;
         }
         aKi += 10000;
-        *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+        *(int *)((unsigned char *)ag + 12) = exh_ki_cap(ag, aKi);
         int aMax = *(int *)((unsigned char *)ag + 4);
         if (aMax > 0 && ag->health < aMax) {
             int nh = ag->health + (aMax / 20);
@@ -2133,7 +2208,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         if (am->chara == 357) {
             int kiAdd = (am->costume == 5) ? 900 : 600;
             int aKi = *(int *)((unsigned char *)ag + 12) + kiAdd;
-            *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+            *(int *)((unsigned char *)ag + 12) = exh_ki_cap(ag, aKi);
         }
     }
     if (am->chara == 428 && ap >= 0 && ap < EXH_N && sHitTimeSkipCd[ap] == 0 && sHitCleanHits[ap] < 6) {
@@ -2161,7 +2236,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
             if (taken > 0) {
                 *(int *)((unsigned char *)dg + 12) = dKi - taken;
                 int aKi = *(int *)((unsigned char *)ag + 12) + taken;
-                *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+                *(int *)((unsigned char *)ag + 12) = exh_ki_cap(ag, aKi);
             }
             int aMax = *(int *)((unsigned char *)ag + 4);
             if (aMax > 0 && ag->health < aMax) {
@@ -2207,7 +2282,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     if (taken > 0) {
         *(int *)((unsigned char *)dg + 12) = dKi - taken;
         int nKi = aKi + taken;
-        *(int *)((unsigned char *)ag + 12) = (nKi > 50000) ? 50000 : nKi;
+        *(int *)((unsigned char *)ag + 12) = exh_ki_cap(ag, nKi);
     }
     int aMax = *(int *)((unsigned char *)ag + 4);
     int dMax = *(int *)((unsigned char *)dg + 4);
@@ -2379,6 +2454,28 @@ void Port_FormExhaustionTick(void) {
             }
         }
     }
+    /* Round 90: TECH-DUD evaluation, 90 frames after the shot. */
+    if (Port_Setting("tech_dud_watch", 1)) {
+        int a, cnt = BtlChar_GetCount();
+        for (a = 0; a < cnt && a < 8; a++) {
+            BtlActJChr *bc; BtlActJGauge *bg; BtlActJMember *bm; int interrupted, k, nk;
+            if (!sDudAt[a] || sBattleLogFrame - sDudAt[a] < 90) continue;
+            bc = BtlChar_Get(a); bg = bc ? BtlMember_GetActiveGauge(bc) : NULL; bm = bc ? BtlMember_GetActive(bc) : NULL;
+            sDudAt[a] = 0;
+            if (!bc || !bg || !bm || sDudSeen[a]) continue;
+            if (sDudRiv[a] >= 0) { BtlActJChr *rc = BtlChar_Get(sDudRiv[a]); BtlActJGauge *rg = rc ? BtlMember_GetActiveGauge(rc) : NULL; if (rg && rg->health < sDudRivHp0[a]) continue; }
+            interrupted = bg->health < sDudHp0[a] || bg->health <= 0 || Port_ClashActorBusy(a) || ChrCam_IsCutActive(bc) || BtlChar_IsFrozen(bc);
+            if (interrupted) continue; /* hit, scene, clash or freeze: not counted, not reset */
+            for (k = 0; k < sDudCount; k++) if (sDudChara[k] == bm->chara && sDudSlotK[k] == sDudSlot[a] && sDudIdK[k] == sDudId[a]) break;
+            if (k == sDudCount) { if (sDudCount >= 32) continue; sDudChara[k] = bm->chara; sDudSlotK[k] = sDudSlot[a]; sDudIdK[k] = sDudId[a]; sDudN[k] = 0; sDudCount++; }
+            nk = ai_r90_dud_step(sDudN[k], 0, 0); sDudN[k] = nk;
+            { int refund = BtlSuper_GetKiCost(bc, sDudSlot[a]); if (refund > 0) *(int *)((unsigned char *)bg + 12) = exh_ki_cap(bg, ct_read(bg, 12) + refund);
+              battle_log("TECH-DUD actor=%d chara=%d slot=%d id=0x%X count=%d refund=%d", a, bm->chara, sDudSlot[a], sDudId[a], nk, refund);
+              fprintf(stderr, "bt3: technique dud: actor%d chara%d slot%d (id 0x%X) made no projectile and no damage (%d in a row): ki %d back\n", a, bm->chara, sDudSlot[a], sDudId[a], nk, refund); }
+            if (++sDudInFight[a] >= 2) { int act = BtlAct_GetTechniqueAction(bc, sDudSlot[a]); if (act > 0 && sStallBanN[a] < 4) sStallBan[a][sStallBanN[a]++] = act; }
+            if (ai_r90_dud_broken(nk)) tech_fix_add(bm->chara, sDudSlot[a], sDudId[a]);
+        }
+    }
     /* Only the exhaustion part (drain, stamina, collapse) is gated by the toggle; Moro, regen, Broly, Ego/Zenkai,
        Gohan rage and Hit keep running with it off. */
     int exOn = Port_Setting("form_exhaustion_enabled", 1) != 0;
@@ -2396,7 +2493,7 @@ void Port_FormExhaustionTick(void) {
                     int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
                     if (sCopiedBonus[a] > 0) gain += 20;
                     int nk = curKi + gain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                    *(int *)((unsigned char *)bg + 12) = exh_ki_cap(bg, nk);
                 }
             }
             if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
@@ -2405,7 +2502,7 @@ void Port_FormExhaustionTick(void) {
                     int mGain = 10 + (sMoroAbsorbed[a] / 4);
                     if (mGain > 60) mGain = 60;
                     int nk = curKi + mGain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                    *(int *)((unsigned char *)bg + 12) = exh_ki_cap(bg, nk);
                 }
             }
         }
@@ -2551,7 +2648,7 @@ void Port_FormExhaustionTick(void) {
                             if (drainKi > 0) {
                                 *(int *)((unsigned char *)og + 12) = oKi - drainKi;
                                 int mKi = ct_read(g, 12) + drainKi;
-                                *(int *)((unsigned char *)g + 12) = (mKi > 50000) ? 50000 : mKi;
+                                *(int *)((unsigned char *)g + 12) = exh_ki_cap(g, mKi);
                                 if ((sMoroAuraFrame[i] % 120) == 0) {
                                     moro_add_absorbed(i, 1);
                                 }
@@ -2596,7 +2693,7 @@ void Port_FormExhaustionTick(void) {
                     int kiCap = (bt == 2) ? 3000 : 1500;
                     if (kiAdd > kiCap) kiAdd = kiCap;
                     int cKi = ct_read(g, 12) + kiAdd;
-                    *(int *)((unsigned char *)g + 12) = (cKi > 50000) ? 50000 : cKi;
+                    *(int *)((unsigned char *)g + 12) = exh_ki_cap(g, cKi);
                     if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
                 }
             }
@@ -2616,7 +2713,7 @@ void Port_FormExhaustionTick(void) {
                     sSkillRegenLeft[i]--;
                     if (sSkillRegenLeft[i] == 0 && sSkillRegenKiEnd[i] > 0) {
                         int nKi = ct_read(g, 12) + sSkillRegenKiEnd[i];
-                        *(int *)((unsigned char *)g + 12) = (nKi > 50000) ? 50000 : nKi;
+                        *(int *)((unsigned char *)g + 12) = exh_ki_cap(g, nKi);
                     }
                 }
             }
@@ -2624,7 +2721,7 @@ void Port_FormExhaustionTick(void) {
             if (sGohanRageTicks[i] > 0 && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
                 if (sGohanRageKi[i] > 0) {
                     int nKi = ct_read(g, 12) + sGohanRageKi[i];
-                    *(int *)((unsigned char *)g + 12) = (nKi > 50000) ? 50000 : nKi;
+                    *(int *)((unsigned char *)g + 12) = exh_ki_cap(g, nKi);
                 }
                 sGohanRageTicks[i]--;
             }
@@ -2641,6 +2738,7 @@ void Port_FormExhaustionTick(void) {
         sZamasLastHp[i] = g->health;
         /* Zamas Fusion (360) Traje 2/4 (Anime): corrupcion automatica a 417 solo a muy poca vida (<= 18%) */
         if (cid == 360 && (m->costume == 1 || m->costume == 3) && g->health > 0 && maxHp > 0 && !sZamasCorruptTried[i] &&
+            !(Port_TargetHuman(i) || Port_ActorHumanDriven(i)) && /* round 90: a person transforms by hand */
             ((long long)g->health * 100 / maxHp) <= 18 &&
             !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr) && !Port_ClashActorBusy(i)) {
             extern int Port_FormPresentationOwner(void);

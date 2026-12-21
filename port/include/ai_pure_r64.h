@@ -277,6 +277,15 @@ static inline int ai_r89_route_bonus(int dmgPerMille) { return (dmgPerMille >= 8
 /* Round 89: a dropped route punished: 3% (30 per mille) or more lost within 60 ticks of the drop. */
 static inline int ai_r89_punished(int elapsed, int lossPerMille) { return (elapsed >= 0 && elapsed <= 60 && lossPerMille >= 30) ? 1 : 0; }
 
+/* Round 90: TECH-DUD counter: a clean dud adds one, anything that made a projectile or damage resets, an interrupted
+   cast changes nothing; 3 in a row is broken. */
+static inline int ai_r90_dud_step(int count, int seen, int interrupted) { if (interrupted) return count; if (seen) return 0; return count < 100 ? count + 1 : count; }
+static inline int ai_r90_dud_broken(int count) { return count >= 3; }
+/* Round 90: MAX POWER pays its ultimate only if the ki MAX POWER can really reach does (learned cap, 0 = unknown). */
+static inline int ai_r90_mp_ok(int32_t kiMax, int32_t ult, int32_t learnedCap) { int32_t cap = learnedCap > 0 ? learnedCap : kiMax; return (ult > 0 && cap >= ult) ? 1 : 0; }
+/* Round 90: Broly's damage floor: 30% of the blow before his fury's defences (LSSJ, tier 2), 40% for the others. */
+static inline int ai_r90_broly_floor(int pre, int tier) { if (pre <= 0) return 0; return (int)((long long)pre * (tier == 2 ? 30 : 40) / 100); }
+
 /* Round 72: extend beam clash answer reach to 150 on Hard/Very Hard when ki >= 60000 for more beam struggles. */
 static inline int ai_beam_clash_reach(int band, int32_t ki) {
     return (band >= 3 && ki >= 60000) ? 150 : 90;

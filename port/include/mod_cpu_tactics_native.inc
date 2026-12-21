@@ -256,7 +256,7 @@ static const CtStyle kCtStyles[]={
  {"mutaito",40,60,4},{"arale",85,10,8},{"tapion",45,60,4},{"androide",55,50,1},{"android",55,50,1},{"gamma",58,48,1},
  {"hit",40,70,4},{"jiren",62,50,4},{"toppo",60,50,2},{"dyspo",82,20,8},{"kahseral",55,50,1},{"cocotte",40,60,1},{"vewon",55,45,0},
  {"zirloin",55,50,1},{"zarbuto",62,38,0},{"rabanra",55,50,1},{"katopesla",62,40,0},{"obuni",60,45,4},{"rumsshi",55,50,2|16},
- {"quitela",45,55,4|16},{"champa",55,50,2},{"bills",52,55,4},{"beerus",52,55,4},{"whis",30,80,4},{"vados",30,80,4},{"marcarita",30,80,4},
+ {"quitela",45,55,4|16},{"champa",55,50,2},{"bills",52,55,4},{"beerus",52,55,4},{"whis",30,80,4},{"vados",30,80,4},{"awamo",30,80,4},{"sour",30,80,4},{"cognac",30,80,4},{"korn",30,80,4},{"mojito",30,80,4},{"martinu",30,80,4},{"marcarita",30,80,4},
  {"merus",55,55,4},{"gowasu",30,75,4},{"zeno",10,90,4},{"kaio",40,60,1},{"shin",40,60,1},{"botamo",30,80,4},{"magetta",45,65,4},
  {"frost",50,50,1|16},{"auta",50,50,4},{"ribrianne",55,50,1},{"brianne",55,50,1},{"rozie",60,40,0},{"kakunsa",78,20,8},{"lavender",65,30,64},
  {"bergamo",70,32,8},{"basil",78,22,8},{"anilaza",80,20,8},{"koitsukai",60,40,0},{"borgos",60,40,0},{"panca",60,40,0},{"biarra",70,25,8},
@@ -2532,8 +2532,13 @@ static void ct_b1(int i,BtlActJChr *c,BtlActJMember *m){
 /* Ki economy: MAX POWER far away with full ki and a stock; idle breathing (charge) when ahead and far. */
 /* Round 44a (r42 logs: 25 MAX POWER faded unused, some entered with 20000 or 70000 ki for an 80000 ultimate): MAX POWER
    is charged for only when this fighter's full ki pays its ultimate and the ultimate can be used at all. */
+static int sR90MpCap[CT_LRN_N]; /* Round 90: the ki MAX POWER really reached, per chara (0 unknown) */
 static int ct_mp_payable(BtlActJChr *c,BtlActJGauge *g,int i){
  int uc=BtlSuper_GetKiCost(c,4),km=ct_read(g,16),ua=BtlAct_GetTechniqueAction(c,4);CtBrain *s=&sCtB[i];
+ {BtlActJMember *pm=BtlMember_GetActive(c);int ch=pm?pm->chara:-1;
+  if(ch>=0&&ch<CT_LRN_N&&sR90MpCap[ch]>0&&!ai_r90_mp_ok(km,uc,sR90MpCap[ch])){
+   if(!s->r44MpSaid){s->r44MpSaid=1;fprintf(stderr,"bt3: cpu brain: actor%d keeps its stocks: in MAX POWER its ki stopped at %d, under its ultimate (%d) (r90)\n",i,sR90MpCap[ch],uc);}
+   return 0;}}
  /* Round 65: a full ki that only just pays the ultimate is gone in the 1.5 s MAX POWER needs to find a window (drain
     measured): such a fighter keeps its stocks unless the rival is close and open. */
  if(uc>0&&ua>0&&km>=uc&&!Port_TechBanned(i,ua)&&(ai_maxpower_ok(km,uc,sCtMpSpend,45)||(s->sensed&&s->d<=45.0f&&(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct)))))return 1;
@@ -2895,7 +2900,8 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  if(mp){int uc=BtlSuper_GetKiCost(c,4);
   /* Round 41: Jaco charged at 95000 of 100000 forever (his ki tops out under his ultimate's cost); the others stood
      still for the last 0.2..5%. A charge that raised nothing marks the ultimate out of reach for the fight. */
-  if(s->kiTryAt&&now-s->kiTryAt>=40&&now-s->kiTryAt<=200&&ki<=s->kiTryKi&&ki<uc){if(++s->r41KiStuck>=2&&!s->r41NoReach){s->r41NoReach=1;fprintf(stderr,"bt3: cpu brain: actor%d's ki stops at %d, under its ultimate (%d): no more charging for it this fight\n",i,ki,uc);}}
+  if(s->kiTryAt&&now-s->kiTryAt>=40&&now-s->kiTryAt<=200&&ki<=s->kiTryKi&&ki<uc){if(++s->r41KiStuck>=2&&!s->r41NoReach){s->r41NoReach=1;fprintf(stderr,"bt3: cpu brain: actor%d's ki stops at %d, under its ultimate (%d): no more charging for it this fight\n",i,ki,uc);
+   {BtlActJMember *pm=BtlMember_GetActive(c);if(pm&&pm->chara>=0&&pm->chara<CT_LRN_N)sR90MpCap[pm->chara]=ki;}}}
   if(s->r41NoReach||ki>=uc-15000)return;
   if(uc>0&&ki<uc&&nearD>30.0f&&ct_charge_safe(i)&&ct_charge(c,i,30,75,CT_HOLD_UNTIL_KI_FULL|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0)){
    s->kiTryAt=now?now:1;s->kiTryKi=ki;if(s->kiSaid<20){s->kiSaid++;fprintf(stderr,"bt3: cpu brain: actor%d charges ki for its ultimate in MAX POWER (%d of %d)\n",i,ki,uc);}}
@@ -2990,6 +2996,8 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
    s->b1Use[0],s->b1Use[1],s->stVol,s->stReads,s->stLowKi,s->stCorner,s->stForms,s->stRetarget,s->stTok,s->stKiOk,s->stKiCut,s->stEngage,s->stSiege,s->stAwake,s->stExit,s->stTank,s->stGapEv,s->stEvClean,s->stLearnSkip,s->stRespect,sCpuTactics[i].stepDowns);
   fprintf(stderr,"bt3: cpu report: actor%d damage by source: melee %d.%d%% ki %d.%d%% supers %d.%d%% | r80 range-skip %d guard-seen %d grab-try %d | r80c habit-rec %d habit-hit %d guard-any %d\n",i,sCtDmgK[i][0]/10,sCtDmgK[i][0]%10,sCtDmgK[i][1]/10,sCtDmgK[i][1]%10,sCtDmgK[i][2]/10,sCtDmgK[i][2]%10,sR80RangeSkip[i],sR80GuardSeen[i],sR80GrabTry[i],sR80cHabitRec[i],sR80cHabitHit[i],sR80cGuardAny[i]);
   {int net=sCtDmgK[i][0]-sCtTakenK[i][0],an=net<0?-net:net; /* Round 85 */
+   {extern int Port_ActorBrolyFuryPeak(int),Port_ActorBrolyFury(int);int bp=Port_ActorBrolyFuryPeak(i);
+    if(bp>0)fprintf(stderr,"bt3: cpu report: actor%d broly fury peak %d end %d (power +%d%%)\n",i,bp,Port_ActorBrolyFury(i),bp);} /* Round 90 */
    fprintf(stderr,"bt3: cpu report: actor%d damage taken by source: melee %d.%d%% ki %d.%d%% supers %d.%d%% | r85 melee net %s%d.%d%%\n",i,sCtTakenK[i][0]/10,sCtTakenK[i][0]%10,sCtTakenK[i][1]/10,sCtTakenK[i][1]%10,sCtTakenK[i][2]/10,sCtTakenK[i][2]%10,net<0?"-":"+",an/10,an%10);}}
  {int gtot=0,q;for(q=0;q<CT_N;q++)gtot+=sR80cGuardAny[q];
   if(any&&gtot==0){int b1=-1,b2=-1,b3=-1;for(q=0;q<32;q++){if(sR80cNear[q].cnt<=0)continue;

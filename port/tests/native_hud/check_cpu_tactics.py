@@ -80,7 +80,7 @@ s32 BtlAct_QueueFusion(BtlActJChr*c,s32 slot,s32 m){(void)c;(void)m;fusionSlot=s
 s32 BtlAiMgr_GetLevel(s32 side){(void)side;return 29;}
 long long Port_ActorEffectivePower(int a){(void)a;return 0;}
 int Port_FormStaminaOf(int a){(void)a;return -1;}int Port_FormDrainActive(int a){(void)a;return 0;}
-int Port_ActorEgo(int a){(void)a;return 0;}int Port_ActorZenkai(int a){(void)a;return 0;}int Port_ActorBrolyFury(int a){(void)a;return 0;}
+int Port_ActorEgo(int a){(void)a;return 0;}int Port_ActorZenkai(int a){(void)a;return 0;}int Port_ActorBrolyFury(int a){(void)a;return 0;}int Port_ActorBrolyFuryPeak(int a){(void)a;return 0;}
 int Port_ActorMoroStacks(int a){(void)a;return 0;}int Port_HitTimeSkipReady(int a){(void)a;return 0;}
 int Port_CpuSkillRegenWant(int a){(void)a;return 0;}int Port_CpuGohanRageWant(int a){(void)a;return 0;}int Port_ActorNeedsGrabCopy(int a){(void)a;return 0;}
 int Port_WasActorExhausted(int a){(void)a;return 0;}int Port_ActorCollapseSerial(int a){(void)a;return 0;}int Port_CpuAggressiveBoost(int a){(void)a;return 0;}int Port_SpecialCopiedChara(int a){(void)a;return 0;}
