@@ -145,6 +145,7 @@ int main(void) {
     /* Round 84: damage source and MAX POWER Blast 2 reach */
     CHECK(ai_r84_dmg_kind(0, 2) == 0 && ai_r84_dmg_kind(2, 0) == 2 && ai_r84_dmg_kind(-1, 1) == 1 && ai_r84_dmg_kind(7, 0) == 0 && ai_r84_dmg_kind(-1, 9) == 1, "T84_DMG_SRC");
     CHECK(ai_r84_b2_reach_ok(30) && ai_r84_b2_reach_ok(45) && !ai_r84_b2_reach_ok(145) && !ai_r84_b2_reach_ok(1310) && !ai_r84_b2_reach_ok(-1), "T84_MP_B2_REACH");
+    CHECK(ai_r86_chase_ok(10, 30, 1) && !ai_r86_chase_ok(3, 30, 1) && !ai_r86_chase_ok(50, 30, 1) && !ai_r86_chase_ok(10, 12, 1) && !ai_r86_chase_ok(10, 90, 1) && !ai_r86_chase_ok(10, 30, 0), "T86_CHASE");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

@@ -260,6 +260,11 @@ static inline int ai_r84_b2_reach_ok(int32_t dist) {
     return (dist >= 0 && dist <= 45) ? 1 : 0;
 }
 
+/* Round 86: chase a landed route: 6..45 ticks after it, rival knocked to 16..70 and still reeling. */
+static inline int ai_r86_chase_ok(int elapsed, int32_t dist, int rivalStun) {
+    return (elapsed >= 6 && elapsed <= 45 && dist > 15 && dist <= 70 && rivalStun) ? 1 : 0;
+}
+
 /* Round 72: extend beam clash answer reach to 150 on Hard/Very Hard when ki >= 60000 for more beam struggles. */
 static inline int ai_beam_clash_reach(int band, int32_t ki) {
     return (band >= 3 && ki >= 60000) ? 150 : 90;

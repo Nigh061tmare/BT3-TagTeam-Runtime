@@ -434,8 +434,21 @@ static void ct_stance_set(CtBrain *s,int st,int ticks,int now){s->stance=st;s->s
 static int ct_stance_pct(CtBrain *s,int pct,int intent){int left=s->stanceUntil-ct_now(),v;
  if(!Port_Setting("cpu_event_stance",1))return pct;
  v=pct*ai_stance_mult_q8(s->stance,left>0?left:0,intent)/256;return v>95?95:v<0?0:v;}
+/* Round 86 (r83c: 51 routes landed, none followed up): after a route lands, a rival knocked away and still reeling
+   is chased with a Dragon Dash into a rush, as players do; once per landed route. */
+static int sR86ChaseAt[CT_N],sR86Chases[CT_N];
+static void ct_r86_chase(int who,CtBrain *s,BtlActJChr *c,int now){
+ int at=sR86ChaseAt[who];
+ if(!at||s->holdButtons||s->press||!s->sensed)return;
+ if(now-at>45){sR86ChaseAt[who]=0;return;}
+ if(!ai_r86_chase_ok(now-at,(int32_t)s->d,ct_in_hitstun(s->eAct)))return;
+ sR86ChaseAt[who]=0;
+ if(ct_queue(c,who,0x34)){ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0x86Cu,3),8);sR86Chases[who]++;
+  if(sR86Chases[who]<=12)fprintf(stderr,"bt3: cpu combo: actor%d r86 chases the route (d=%d, rival action 0x%X)\n",who,(int)s->d,s->eAct);}
+}
 static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int now,int n){
  int k;BtlActJChr *fe;
+ if(who>=0&&who<CT_N&&s->cbStep>=s->cbN)ct_r86_chase(who,s,c,now);
  if(s->cbStep>=s->cbN||s->holdButtons||s->press)return;
  k=s->cbStep;
  if(!s->cbAt){s->cbAt=now+s->cbGap[k];if(!s->cbAt)s->cbAt=1;s->cbDeadline=s->cbAt+20;}
@@ -475,6 +488,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
  }
  if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;ct_stance_set(s,ST_PRESS,50,now); /* round 67 */
   if(s->lrBucket>0){sLrOk[s->lrBucket-1]++;s->lrBucket=0;}
+  if(who>=0&&who<CT_N&&Port_Setting("cpu_route_chase",1))sR86ChaseAt[who]=now?now:1; /* Round 86 */
   fprintf(stderr,"bt3: cpu combo: actor%d lands %s\n",who,kCbName[s->cbRoute&7]);}
 }
 /* Round 27an (logs: one combo route in two fights; they only ran in punish windows): when the game's own AI starts a
@@ -599,7 +613,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(md&&ki>=30000)w[1]=14; /* Round 81: conditional B2 ender */
  /* Round 82: on Hard/VH when rival has >=2 ki bars (40000+), bias 80% toward safe un-vanishable rushing technique route. */
  if(band>=3&&s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *fe=BtlChar_Get(s->tgt);BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;
-  if(fg&&ct_read(fg,12)>=40000){w[0]=(w[0]*180)/100;w[1]/=2;}}
+  if(fg&&ct_read(fg,12)>=40000){w[0]=(w[0]*135)/100;w[1]/=2;w[5]+=8;}} /* Round 86 (r83c: route 0 was 74 of 89): safe variety, the second rush */
  /* Round 27an: the longer pro strings: two launchers / a smash chased into a technique, and on Very Hard a full
     string ending in a Blast 2. */
  if(band>=3)w[7]=16;

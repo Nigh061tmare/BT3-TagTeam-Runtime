@@ -146,3 +146,8 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Informe:** nueva línea `damage taken by source` con `r85 melee net` (daño de cuerpo a cuerpo hecho menos recibido, por luchador).
 - **`analyze_ai_score.py`:** muestra el balance neto medio, las B2 de MAX POWER lanzadas de lejos (`>45`) y los contadores de estabilidad (`GPU-NO-CMDBUF`, `MDL-TEX-SKIP`, `T-POSE-FALLBACK`, `EFT-SHOT-SKIP`, frames de 500 ms o más).
 - **Pendiente:** la tasa de castigos tras un fallo necesita un log nuevo de fallos de ruta.
+
+## Ronda 86 — cuerpo a cuerpo: persecución y variedad
+- **Persecución tras una ruta conectada:** si el rival sale despedido (distancia de 16 a 70) y sigue aturdido, entre 6 y 45 ticks después la CPU hace un Dragon Dash y luego un rush (`r86 chases the route`, una vez por ruta). Se desactiva con `cpu_route_chase=0`.
+- **Variedad:** el sesgo hacia «rush > rushing technique» cuando el rival tiene 2 barras de ki baja de ×1,8 a ×1,35, y suma peso a «rush > technique > second rush». En la r83c esa ruta fue 74 de 89.
+- **Test:** `T86_CHASE` (88 comprobaciones; 18 líneas de tests con la de trajes).
