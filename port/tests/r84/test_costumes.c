@@ -4,6 +4,7 @@
 #include "mod_costume_variants.h"
 #include "mod_super_exp.h"
 #include "mod_costume_r88.h"
+#include "hd_recolor.h"
 static int total, fails;
 #define CHECK(c, m) do { total++; if (!(c)) { fails++; printf("FAIL %s\n", m); } } while (0)
 int main(void) {
@@ -25,6 +26,13 @@ int main(void) {
     CHECK(r88_costume_count(428) == 5 && r88_stat_costume(428, 4) == 0 && r88_stat_costume(428, 2) == 2 && !r88_form_allowed(428, 2, 59) && r88_form_allowed(428, 0, 428), "T93_HIT_ANIME_T5");
     CHECK(r88_costume_count(544) == 3 && r88_stat_costume(544, 2) == 0 && r88_stat_costume(544, 1) == 1 && r94_is_dyspo_light(544, 2), "T94_DYSPO_T3");
     CHECK(!r88_form_allowed(105, 4, 106) && r88_form_allowed(105, 5, 106) && !r88_form_allowed(106, 5, 107) && r88_form_allowed(106, 5, 105) && r88_form_allowed(106, 0, 107), "T90_CELL_FORMS");
+    { /* Round 95: a 2x2 image, two colours; HD 2x; palette B swaps red for blue */
+      uint32_t sd[4] = { 0x800000FFu, 0x800000FFu, 0x80FFFFFFu, 0x80FFFFFFu }, sdB[4], hd[16], out[16]; uint8_t grp[4]; int q, n;
+      for (q = 0; q < 16; q++) { int y = q / 4; hd[q] = y < 2 ? (q % 2 ? 0x800000F0u : 0x80000010u + 0xF0u - 0x10u) : 0x80FFFFFFu; }
+      for (q = 0; q < 4; q++) sdB[q] = sd[q] == 0x800000FFu ? 0x80FF0000u : sd[q];
+      n = hd_recolor(sdB, 2, 2, hd, 2, out, grp);
+      CHECK(n == 2 && (out[0] & 0xFF) == 0 && ((out[0] >> 16) & 0xFF) >= 0xF0 && out[15] == 0x80FFFFFFu, "T95_RECOLOR_SWAPS_COLOUR");
+      CHECK(hd_recolor(sdB, 2, 2, hd, 0, out, grp) == -1 && hd_recolor(sdB, 2, 2, hd, 2, out, 0) == -1, "T95_RECOLOR_GUARDS"); }
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS costumes", total - fails, total);
     return fails != 0;
 }

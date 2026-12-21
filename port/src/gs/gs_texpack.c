@@ -27,6 +27,7 @@
 #include "../../third_party/xxhash/xxhash.h"
 #include "gs_internal.h"
 #include "gs_texpack.h"
+#include "hd_recolor.h"
 
 typedef struct Entry {
     uint64_t tex, clut;
@@ -150,6 +151,17 @@ void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h) {
         return;
     }
     if (sVariantHave && Port_Setting("hd_dump_variants", 0) == 0) {
+        /* Round 95: not upscaled again, but recoloured from the HD it has when the game closes (recolor_run) */
+        if (Port_Setting("hd_recolor", 1) && seen_add(sLastName)) {
+            snprintf(file, sizeof(file), "textures/AutoHD_recolor/%s.png", sLastName);
+            if (path_exists(file)) { return; }
+            snprintf(file, sizeof(file), "textures_dump/recolor/%s.png", sLastName);
+            if (path_exists(file)) { return; }
+            SDL_CreateDirectory("textures_dump/recolor");
+            if (dump_queue(file, rgba, w, h)) { return; }
+            surface = SDL_CreateSurfaceFrom((int)w, (int)h, SDL_PIXELFORMAT_RGBA32, (void *)rgba, (int)w * 4);
+            if (surface != NULL) { SDL_SavePNG(surface, file); SDL_DestroySurface(surface); }
+        }
         return; /* Round 84: another palette of this image is in HD already */
     }
     if (!seen_add(sLastName)) {
@@ -242,6 +254,80 @@ static void autohd_run(void) {
         }
     }
 #endif
+}
+/* Round 95: textures_dump/recolor/<tex>-<pal>-<bits>.png (the SD of a palette whose image has HD in another
+   palette) -> textures/AutoHD_recolor/ (hd_recolor.h), at most 4 s and 300 files when the game closes; the rest the
+   next time. Loaded with the pack at the next start (textures/ is walked whole). */
+typedef struct { int done, failed; Uint64 until; } RecolorRun;
+static const Entry *recolor_source(uint64_t tex, uint32_t bits) {
+    uint32_t i;
+    const Entry *any = NULL;
+    for (i = 0; i < sCount; i++) {
+        const Entry *e = &sEntries[i];
+        if (e->tex != tex || e->bits != bits || !e->pal) continue;
+        if (SDL_strcasecmp(e->path + strlen(e->path) - 4, ".png") != 0) continue; /* SDL_LoadPNG */
+        if (strstr(e->path, "AutoHD_recolor") != NULL) continue;
+        if (strstr(e->path, "AutoHD") != NULL) return e;
+        if (any == NULL) any = e;
+    }
+    return any;
+}
+static SDL_EnumerationResult SDLCALL recolor_one(void *data, const char *dir, const char *name) {
+    RecolorRun *run = (RecolorRun *)data;
+    char from[320], to[320];
+    char part[3][20];
+    int parts = 0, len = 0, ok = 0;
+    size_t i, n = strlen(name);
+    SDL_Surface *sd = NULL, *hd = NULL, *sdc = NULL, *hdc = NULL, *out = NULL;
+    const Entry *src;
+    (void)dir;
+    if (run->done + run->failed >= 300 || SDL_GetTicks() > run->until) return SDL_ENUM_SUCCESS;
+    if (n < 8 || SDL_strcasecmp(name + n - 4, ".png") != 0) return SDL_ENUM_CONTINUE;
+    for (i = 0; i < n - 4; i++) {
+        char c = name[i];
+        if (c == '-') { if (len == 0 || parts == 2) return SDL_ENUM_CONTINUE; part[parts++][len] = 0; len = 0; }
+        else if (len < 16) part[parts][len++] = c;
+        else return SDL_ENUM_CONTINUE;
+    }
+    if (parts != 2 || len == 0) return SDL_ENUM_CONTINUE;
+    part[2][len] = 0;
+    snprintf(from, sizeof(from), "textures_dump/recolor/%s", name);
+    snprintf(to, sizeof(to), "textures/AutoHD_recolor/%s", name);
+    src = recolor_source(strtoull(part[0], NULL, 16), (uint32_t)strtoul(part[2], NULL, 16));
+    if (src == NULL) return SDL_ENUM_CONTINUE; /* its HD is not made yet: kept for a later close */
+    sd = SDL_LoadPNG(from);
+    hd = SDL_LoadPNG(src->path);
+    if (sd) sdc = SDL_ConvertSurface(sd, SDL_PIXELFORMAT_RGBA32);
+    if (hd) hdc = SDL_ConvertSurface(hd, SDL_PIXELFORMAT_RGBA32);
+    if (sdc && hdc && sdc->w > 0 && hdc->w % sdc->w == 0 && hdc->h % sdc->h == 0 && hdc->w / sdc->w == hdc->h / sdc->h &&
+        sdc->pitch == sdc->w * 4 && hdc->pitch == hdc->w * 4) {
+        int k = hdc->w / sdc->w;
+        uint8_t *grp = (uint8_t *)malloc((size_t)sdc->w * sdc->h);
+        out = SDL_CreateSurface(hdc->w, hdc->h, SDL_PIXELFORMAT_RGBA32);
+        if (grp && out && out->pitch == out->w * 4 &&
+            hd_recolor((const uint32_t *)sdc->pixels, sdc->w, sdc->h, (const uint32_t *)hdc->pixels, k, (uint32_t *)out->pixels, grp) > 0) {
+            SDL_CreateDirectory("textures/AutoHD_recolor");
+            ok = SDL_SavePNG(out, to);
+        }
+        free(grp);
+    }
+    if (out) SDL_DestroySurface(out);
+    if (sdc) SDL_DestroySurface(sdc);
+    if (hdc) SDL_DestroySurface(hdc);
+    if (sd) SDL_DestroySurface(sd);
+    if (hd) SDL_DestroySurface(hd);
+    if (ok) { SDL_RemovePath(from); run->done++; }
+    else { run->failed++; SDL_RemovePath(from); } /* not a palette image or sizes that do not match: not again */
+    return SDL_ENUM_CONTINUE;
+}
+static void recolor_run(void) {
+    RecolorRun run;
+    if (!Port_Setting("hd_recolor", 1) || sCount == 0) return;
+    dump_flush();
+    run.done = run.failed = 0;
+    run.until = SDL_GetTicks() + 4000;
+    SDL_EnumerateDirectory("textures_dump/recolor", recolor_one, &run);
+    if (run.done || run.failed) fprintf(stderr, "texpack: HD recolour: %d palettes made from the HD of another palette (%d left out)\n", run.done, run.failed);
 }
 static void autohd_init(void) {
     if (!TexPack_AutoHD()) {
@@ -354,6 +440,7 @@ void TexPack_Init(void) {
         if (sEntries[i].pal) sImgKey[sImgCount++] = img_key(sEntries[i].tex, sEntries[i].bits);
     }
     if (sImgCount > 1) qsort(sImgKey, sImgCount, sizeof(uint64_t), img_cmp);
+    atexit(recolor_run); /* round 95 (registered after autohd_run: atexit runs it first, before the upscaler starts) */
     fprintf(stderr, "bt3: texture pack: %u replacement textures in %s (%u more with a name already seen)\n", sCount - dup, root, dup);
 }
 

@@ -172,3 +172,52 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Efecto:** los pesos UCB1 de cada luchador favorecen lo que de verdad le funciona.
 - **Log:** `cpu learn: ... r89`.
 - **Tests:** `T89_ROUTE_BONUS`, `T89_PUNISHED` (91 comprobaciones).
+
+## Ronda 90 — trajes copiados, Awamo, ki, Broly, Kaioken por jugador, técnicas rotas
+- **Trajes copiados sin formas (Gohan T5, Trunks T6):** la búsqueda de parámetros (`plat_beta8.c`) no encontraba fila para (14,4) ni (41,5), así que no había formas. Ahora lee la fila del traje que copian (`r88_stat_costume`).
+- **Cell 105/106:** traje 5 = solo la 1.ª forma; traje 6 = 1.ª ⇄ 2.ª forma (sin Perfecto). Ambos son copias del traje 1.
+- **Awamo (625):** es un Ángel: 7.5T, vida 124 000, tier 7, persona de Ángel en la CPU (junto con Sour, Cognac, Korn, Mojito y Martinu).
+- **Ki:** 11 mecánicas recortaban el ki a 50 000 (por eso Gohan se quedaba en 49 997 con su Ultimate a 100 000). Ahora el tope es el máximo de cada luchador (`exh_ki_cap`).
+- **Broly:** la furia y el poder siguen creciendo sin techo, pero ya no puede ser casi inmune: siempre recibe al menos el 30 % (LSSJ) o el 40 % del golpe. El informe muestra la línea `broly fury peak`.
+- **Kaioken, corrupción de Zamas, Hit y Dyspo:** con un jugador (también en una fusión con dos mandos) nunca se activan solos; con la CPU sí. En las peleas automáticas todos son CPU. Los logs `KAIOKEN-STEP` llevan `by=human|cpu`.
+- **MAX POWER:** recuerda por personaje hasta dónde llegó el ki. Si no alcanza para la Ultimate, no lo gasta (`ai_r90_mp_ok`).
+- **TECH-DUD:** si una B2 o Ultimate de rayo o de ráfaga no crea proyectil ni hace daño en 90 frames (con el lanzador intacto), se devuelve el ki. Con 2 fallos limpios la CPU la deja esa pelea; con 3 seguidos va a `bt3_tech_fix.txt`.
+- **Sustitución:** las ranuras de `bt3_tech_fix.txt` y las que el vigilante marca 2 peleas seguidas (incluye las semillas Vikal 634 0x28E y Toppo 373 0x298) se cambian al cargar por una técnica del mismo tipo que funcione. Conservan su ki y su daño.
+- **Tests:** `T90_*`.
+
+## Ronda 91 — persecución y reacercamiento
+- **Persecución:** saltó 1 vez en 144 rutas conectadas, porque la ventana de 6–45 ticks se cerraba antes de que el rival saliera volando. Ahora cuenta desde que el luchador queda libre: 4–60 ticks, distancia 12–80, máximo 180 ticks (`ai_r91_chase_ok`).
+- **Reacercamiento:** si el paso 1 de una ruta falla porque el rival se alejó (de 12 a 60), Dragon Dash para volver a acercarse.
+
+## Ronda 92 — nivel de poder en los choques
+- **Choques de rayos y de rush (1 contra 1 y con ayudas):** cada vez que el poder dobla al del rival, las pulsaciones cuentan un 25 % más. El factor va de ×0,5 a ×1,75 y se calcula con aritmética entera Q8. Ajuste `clash_power_weight` en el menú (0 = apagado).
+
+## Ronda 93/94 — Hit y Dyspo
+- **Hit (Manga), trajes 1–4:**
+  - **Salto Temporal:** 1,0 s. Hit va a ×2 (animación y velocidad de dash) y el rival no se entera: no puede bloquear, hacer vanish ni Z-Counter contra él. Sus golpes hacen +15 % y se saltan el 25 % de la defensa.
+  - **Retraso del Tiempo:** 1,5 s. El rival va al 50 % de velocidad, o al 75 % si tiene más del doble de poder.
+- **Hit (Anime), traje 5 nuevo, copia del traje 1:** Salto Temporal con Progreso Puro.
+  - Cada salto que conecta suma 1 pila. Con 3 pilas pasa al escalón 1 y con 6 al escalón 2.
+  - Daño extra: +10 % en el escalón 1 y +30 % en el 2.
+  - Duración: 1,0 / 1,5 / 2,5 s. El rival no se entera durante 0,6 / 0,8 / 1,2 s.
+  - Enfriamiento: 12 s el Manga; 10 / 9 / 9 s el Anime.
+- **Rival con más del doble de poder:** la mitad del tiempo y sin la parte en que no se entera.
+- **Cómo se activa:**
+  - Jugador: L2 + □ (Salto Temporal) o L2 + □ + abajo (Retraso del Tiempo).
+  - Cualquier vanish de Hit también lo activa.
+  - CPU: cuando el rival empieza un ataque o un dash a 45 o menos, y a veces al atacar de cerca. Se registra el motivo cuando no lo usa.
+- **Formas raras:** el traje 3 de Hit ya no tiene las formas de Goku (59, 58, 54, 110).
+- **Dyspo, traje 3 nuevo, «Velocidad de la Luz Máxima» (copia del traje 1):** escalones alternables como el Kaioken.
+  - Jugador: L2 + □ sube, con abajo baja, mantenido 1 s apaga.
+  - CPU: lo activa según necesite.
+  - Escalón 1 / 2: velocidad ×1,4 / ×1,8; poder +5 % / +10 %; daño recibido +10 % / +20 %; ki 300 / 600 por segundo.
+  - Dura como máximo 15 s y tiene 20 s de enfriamiento.
+- **Aspecto:** aura morada para Hit y Dyspo (`hit_dyspo_purple_aura`). Al activar o subir de escalón: estallido, sonido, sacudida y onda. Mientras dura: pulsos.
+- **Etiquetas:** «Hit (Manga)», «Hit (Anime)», «Dyspo (Velocidad de la Luz Máxima)», más los trajes de Cell, en la selección y en el nombre.
+- **Logs:** `HIT-TIME`, `HIT-PURE-PROGRESS` y `DYSPO-LIGHT`.
+
+## Ronda 95 — HD de las otras paletas
+- **Qué cambia:** antes, una textura que ya tenía HD en una paleta no se volvía a volcar en las demás, así que un traje de otro color seguía en SD.
+- **Durante la partida:** su SD se guarda en `textures_dump/recolor/`.
+- **Al cerrar el juego** (máximo 4 s y 300 archivos): se recolorea el HD de la otra paleta con la diferencia de color de cada grupo de píxeles. Se conservan el sombreado y los bordes, y el resultado va a `textures/AutoHD_recolor/` (`hd_recolor.h`, ajuste `hd_recolor`).
+- **Al abrirlo:** se carga con el resto del pack.
