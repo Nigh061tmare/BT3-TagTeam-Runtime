@@ -147,6 +147,7 @@ int Port_ActorBrolyFury(int a) { (void)a; return 0; }
 int Port_ActorBrolyFuryPeak(int a) { (void)a; return 0; }
 int Port_AutoBattleRunning(void) { return 0; }
 int Port_AutoBattlePairPhase(void) { return 0; }
+int Port_R111LastHitBy(int v, int n) { (void)v; (void)n; return -2; }
 int Port_ActorHumanDriven(int a) { (void)a; return 0; }
 int Port_ActorMoroStacks(int a) { (void)a; return 0; }
 int Port_HitTimeSkipReady(int a) { (void)a; return 0; }

@@ -325,3 +325,11 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - Integrado en `mod_cpu_tactics_native.inc` (`ct_r110_*`): retraso por familia (guardia, ki, esquiva, contra, agarre, combo, rush), probabilidad de defensa x nivel con tope 85 % (95 % en el 5) que nunca baja una ya mayor, aprendizaje dentro de la pelea (guardia de lo repetido hasta x4, menos lo que falla, mas interrupciones si fallan), castigo de carga de ki con Dragon Dash y cancelacion, plan cada 10 s como postura, etiquetas de Blast 2, +10 de castigo bajo el 50 % de vida desde el 3, escape de combo mas rapido.
 - Choques: `Port_R110ClashPct` en `btl_char_flag_clash.c` (Power/Speed Impact en forcejeo cuerpo a cuerpo, Blast Impact en rayos).
 - Menu: «Escalera de dificultad de la CPU». Test `port/tests/r110/test_ai_r110.c` (33/33; corregido el acumulador de Speed Impact de Neon, daba 11 pulsaciones en vez de 12).
+
+## Round 111: escalera calibrada (Neon, adaptado)
+- `port/include/ai_r111.h`. Defensa: sin lectura, exactamente la de la r110 (la CPU se defiende como antes); la lectura de repeticiones y las interrupciones fallidas (al 75 %) suman encima en log-odds hasta 90 % (escalones 2-4) o 97 % (5). Nunca baja la defensa.
+- Aperturas: una sola lectura por combo (hash de los 2 primeros golpes; agarre, ki, tecnicas, dash y rush super aparte). La guardia usa la ultima apertura del rival.
+- Aciertos propios: ventana de 40 ticks que separa dano propio del de aliados (`Port_R111LastHitBy`, registrado en `Port_SpecialCombatOnHit`; si el golpe no pasa por ahi, como los rayos, cuenta como propio, igual que antes).
+- Plan de 10 s mezclado en `ct_stance_pct` (75 % postura de evento + 25 % plan), ya no la pisa.
+- Suelo de reflejos: escalon 4 = 4/5 ticks, 5 = 3/4 (salvo reflejos instantaneos elegidos en el menu). Escalon maximo por dificultad: banda+1.
+- 7 lineas de auditoria por pelea (`cpu ladder_fight`, `def_audit`, `react_audit`, `learn_audit`, `punish_audit`, `hitwin_audit`, `stance_audit`). Test `port/tests/r111/test_ai_r111.c` 23/23.

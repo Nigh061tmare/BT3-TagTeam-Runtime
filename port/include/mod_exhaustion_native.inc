@@ -2307,6 +2307,12 @@ int Port_SpecialCopiedChara(int actor) {
     return (m && copy_grab_chara(m->chara)) ? sCopiedChara[actor] : -1;
 }
 
+/* Round 111: who hit whom and when (the CPU ladder tells its own hits from an ally's). */
+static int sR111HitBy[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}, sR111HitAt[EXH_N];
+int Port_R111LastHitBy(int victim, int now) {
+    if (victim < 0 || victim >= EXH_N || sR111HitBy[victim] < 0) return -2;
+    return (now - sR111HitAt[victim] >= 0 && now - sR111HitAt[victim] <= 2) ? sR111HitBy[victim] : -2;
+}
 void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
@@ -2319,6 +2325,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
 
     int ap = atk->player, dp = def->player;
     if (dp >= 0 && dp < EXH_N) sSpecialHitBy[dp] = ap;
+    if (dp >= 0 && dp < EXH_N) { sR111HitBy[dp] = ap; sR111HitAt[dp] = BtlChar_FrameMod(0x7fffffff); } /* Round 111 */
     int heavy = (kind != 0);
 
     /* Broly adaptabilidad/furia progresiva sin limite al golpear o recibir golpe */

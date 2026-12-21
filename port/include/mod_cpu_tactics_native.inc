@@ -365,6 +365,9 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
    what keeps failing, push interruptions that fail), punishing ki charge, a plan every 10 s, clash strength, the
    Blast 2 picked by its tags. Auto battles: cpu_ladder_auto_battles (default 1 = as before). Offline only. ---- */
 #include "ai_r110.h"
+#include "ai_r111.h" /* Round 111: the ladder calibrated (Neon): reading on top of the usual defence, openings, hit attribution, plan + stance */
+static AiR111OpenState sR111Op[CT_N];static AiR111HitWin sR111Hw[CT_N];static int sR111CurType[CT_N],sR111Plan[CT_N],sR111Uniq[CT_N],sR111A[CT_N][24],sR111Reported;
+extern int Port_R111LastHitBy(int victim,int now); /* mod_exhaustion_native.inc: who hit the victim this tick (-2 unknown) */
 static void ct_stance_set(CtBrain *s,int st,int ticks,int now);
 static AiR110LearnState sR110L[CT_N];static AiR110PlanState sR110P[CT_N];static AiR110LadderState sR110Lad;
 static int sR110Lv[CT_N],sR110Init[CT_N],sR110PendT[CT_N],sR110PendAt[CT_N],sR110PendHp[CT_N],sR110ObsK[CT_N],sR110ObsAt[CT_N],
@@ -374,9 +377,9 @@ static const AiR110Lv *ct_r110_tab(int lv){int k;if(!sR110TabOk){for(k=0;k<5;k++
 static void ct_r110_load(void){if(sR110Loaded)return;sR110Loaded=1;if(!ai_r110_ladder_load("bt3_cpu_ladder.txt",&sR110Lad))ai_r110_ladder_init(&sR110Lad,1,0);}
 static int ct_r110_step(int i){int st=Port_Setting("cpu_ladder",6);extern int Port_AutoBattleRunning(void);
  if(st<=0||i<0||i>=CT_N||Port_NetActive()||BattleReplay_IsActive())return 1;
- if(Port_AutoBattleRunning())return ai_r110_clamp(Port_Setting("cpu_ladder_auto_battles",1),1,5);
- if(st<=5)return st;
- ct_r110_load();return ai_r110_clamp(sR110Lad.current_level,1,5);}
+ if(Port_AutoBattleRunning()){int r=ai_r110_clamp(Port_Setting("cpu_ladder_auto_battles",1),1,5),mx=ai_r111_max_step(ct_band(i));return r>mx?mx:r;}
+ {int r=st<=5?st:(ct_r110_load(),ai_r110_clamp(sR110Lad.current_level,1,5)),mx=ai_r111_max_step(ct_band(i)); /* Round 111: no elite reflexes on an easy CPU */
+  return r>mx?mx:r;}}
 static int ct_r110_lv(int i){return (i>=0&&i<CT_N&&sR110Init[i])?sR110Lv[i]:1;}
 /* The rival's attack type (0..15) the learning keeps apart; -1 not an attack. Melee by its blow (the same string
    repeated is the same blows), then techniques, rush supers, ki blasts, rush dash, grabs, smashes. */
@@ -384,25 +387,30 @@ static int ct_r110_type(int a){if(a==0x2B||a==0x2C)return 11;if(a==0x34)return 1
  if(a>=0x11B&&a<=0x120)return 12;if(BtlAct_IsTechniqueId(a))return 8;if(a==0xB5||a==0xB7||a==0xBB)return 13;if(BtlAct_IsAttackId(a))return a&7;return -1;}
 /* Defence chance: x the step's multiplier, x what was learnt (repeats of this attack, failed interruptions); the
    cap (85 %, 95 % on step 5) never lowers a chance that was already higher. */
-static int ct_r110_def(int i,int pct,int type){const AiR110Lv *L;int lm,om,r;if(ct_r110_lv(i)<=1)return pct;L=ct_r110_tab(ct_r110_lv(i));
+static int ct_r110_def(int i,int pct,int type){const AiR110Lv *L;int lm,om,r,nr,lv=ct_r110_lv(i);if(lv<=1)return pct;L=ct_r110_tab(lv);
+ (void)type;type=sR111CurType[i]; /* Round 111: the rival's current opening (one per combo), not each blow */
  lm=ai_r110_guard_mul(&sR110L[i],type,L);om=ai_r110_obstruct_mul(&sR110L[i],L);
- r=ai_r110_apply_defense_prob(pct,L,(int)(((long long)lm*om+128)>>8),ai_r110_def_cap(L->ladder));
+ nr=ai_r110_apply_defense_prob(pct,L,256,ai_r110_def_cap(lv));if(nr<pct)nr=pct; /* without reading: exactly as in r110 */
+ r=ai_r111_defense_read(nr,lm,om,ai_r111_read_cap(lv)); /* reading and failed interruptions on top (log-odds) */
+ sR111A[i][22]++;if(nr>=ai_r110_def_cap(lv))sR111A[i][2]++;if(lm>256)sR111A[i][3]++;if(lm>=512)sR111A[i][9]++;if(lm>=L->guard_learn_cap_q8&&lm>256)sR111A[i][10]++;
  if(lm>=512&&sR110Said[i]<6){sR110Said[i]++;fprintf(stderr,"bt3: cpu ladder: actor%d has read the repeated attack type %d (guard x%d.%02d)\n",i,type,lm/256,(lm%256)*100/256);}
  return r>pct?r:pct;}
 /* The reaction delay of the family: the step's (never slower than before); from step 4 no slips. */
 static int ct_r110_delay(int i,int fam,int d,int *miss){int lv=ct_r110_lv(i),t;if(lv<=1)return d;
- t=ai_r110_resolve_delay(d,ct_r110_tab(lv),(AiR110ReactFam)fam);if(t<d)d=t;if(lv>=4&&miss)*miss=0;return d;}
+ t=ai_r110_resolve_delay(d,ct_r110_tab(lv),(AiR110ReactFam)fam);if(t<d)d=t;if(lv>=4&&miss)*miss=0;
+ if(Port_Setting("cpu_reaction_humanize",1)>0){int f=ai_r111_react_floor(lv,fam<=2);if(d<f)d=f;} /* Round 111: never 0 ticks (it looked like reading the pad) */
+ if(fam<=2){sR111A[i][4]++;sR111A[i][5]+=d;}else{sR111A[i][16]++;sR111A[i][6]+=d;}if(d==0)sR111A[i][7]++;return d;}
 static void ct_r110_obs(int i,int kind){if(ct_r110_lv(i)<=1||i<0||i>=CT_N)return;sR110ObsK[i]=kind;sR110ObsAt[i]=ct_now()?ct_now():1;sR110ObsHp[i]=sR110LastOwn[i];sR110ObsEHp[i]=sR110LastEHp[i];}
 /* Own actions: a type that keeps failing is used less (x0.92 at 3, x0.76 at 4, x0.50 from 5 misses). */
 static int ct_r110_act_ok(int who,int act){int t,m;if(ct_r110_lv(who)<=1)return 1;t=ct_r110_type(act);if(t<0)return 1;
  m=ai_r110_action_mul(&sR110L[who],t,ct_r110_tab(ct_r110_lv(who)));return m>=256||ct_rand(who,0x110Au+(unsigned)t,256)<m;}
-static void ct_r110_note(int who,int act){int t;if(who<0||who>=CT_N||ct_r110_lv(who)<=1)return;t=ct_r110_type(act);if(t<0||sR110PendT[who])return;
- sR110PendT[who]=t+1;sR110PendAt[who]=ct_now()?ct_now():1;sR110PendHp[who]=sR110LastEHp[who];}
+static void ct_r110_note(int who,int act){int t;if(who<0||who>=CT_N||ct_r110_lv(who)<=1)return;t=ct_r110_type(act);if(t<0||sR111Hw[who].active||sR110LastEHp[who]<=0)return;
+ ai_r111_hitwin_start(&sR111Hw[who],who,t,sR110LastEHp[who],(uint32_t)ct_now(),40);} /* Round 111 */
 /* Ki charge punish (ChargeReaction*): the chance, the Dragon Dash entry and the mid-way cancel by step and range. */
 static int ct_r110_charge(int i,int pct,int *dash){AiR110ChargePlan p;int lv=ct_r110_lv(i);CtBrain *s=&sCtB[i];
  if(dash)*dash=0;if(lv<=1)return pct;
  p=ai_r110_charge_punish(s->d<=15.0f?AI_R110_RANGE_SHORT:s->d<=40.0f?AI_R110_RANGE_MEDIUM:AI_R110_RANGE_LONG,ct_r110_tab(lv),ct_rand(i,0x110Cu,100));
- if(dash)*dash=p.use_dragon_dash;sR110ChgCancel[i]=ct_chance(i,0x110Du,p.cancel_prob_pct);
+ if(dash)*dash=p.use_dragon_dash;sR110ChgCancel[i]=ct_chance(i,0x110Du,p.cancel_prob_pct);sR111A[i][13]++;if(p.use_dragon_dash)sR111A[i][15]++;
  return p.react_prob_pct>pct?p.react_prob_pct:pct;}
 /* Blast 2 tags (ESSAiBlastType): a rush super breaks guard and comes out fast; a beam can be met by a beam. */
 static int ct_r110_blast_sc(int who,int act){CtBrain *s;unsigned fl;int rush=act>=0x11B&&act<=0x120,oppKi=0,m;
@@ -419,23 +427,39 @@ static void ct_r110_tick(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int now=ct_now(),eh=0,lv,own=BtlAct_GetCurrent(c),landed,taken,blocked,max=ct_read(g,4);AiR110Plan pl;
  if(!sR110Init[i]){sR110Init[i]=1;sR110Lv[i]=ct_r110_step(i);ai_r110_learn_reset(&sR110L[i],ct_arch(i,m->chara)==2||(s->trait&CT_TR_ZONER));ai_r110_plan_reset(&sR110P[i]);
   sR110PendT[i]=sR110ObsK[i]=sR110ChgCancel[i]=sR110Said[i]=0;sR110LastOwn[i]=g->health;sR110LastEHp[i]=0;
+  ai_r111_open_reset(&sR111Op[i]);ai_r111_zero(&sR111Hw[i],sizeof(sR111Hw[i]));sR111CurType[i]=-1;sR111Plan[i]=0;sR111Uniq[i]=0;{int q;for(q=0;q<24;q++)sR111A[i][q]=0;}
   if(sR110Lv[i]>1)fprintf(stderr,"bt3: cpu ladder: actor%d plays at step %d (Sparking AI level %d)\n",i,sR110Lv[i],ct_r110_tab(sR110Lv[i])->ai_level);}
  lv=sR110Lv[i];if(lv<=1)return;
  if(s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;if(eg)eh=eg->health;}
  ai_r110_tick(&sR110L[i]);
- if(s->eAct!=s->eLastAct){int t=ct_r110_type(s->eAct);if(t>=0&&s->d<=60.0f)ai_r110_on_rival_attack(&sR110L[i],t);}
+ {int t=ct_r110_type(s->eAct),k=-1,e; /* Round 111: one learning step per opening, not per blow */
+  if(t==11||t==13)k=8;else if(t==9)k=9;else if(t==8)k=10+(s->eAct&3);else if(t==10)k=14;else if(t==12)k=15;
+  e=ai_r111_on_rival_action(&sR111Op[i],s->eAct,k,t>=0&&s->d<=60.0f,(uint32_t)now);
+  if(e>=0){ai_r110_on_rival_attack(&sR110L[i],e);sR111CurType[i]=e;sR111A[i][8]++;sR111Uniq[i]|=1<<e;}}
  landed=sR110LastEHp[i]>0&&eh>0&&eh<sR110LastEHp[i];taken=g->health<sR110LastOwn[i];
  blocked=ct_is_guard_act((uint16_t)own)&&ct_melee_act(s->eAct)&&s->eAct!=s->eLastAct;
  /* own action result 40 ticks on: did the rival lose health? */
- if(sR110PendT[i]&&now-sR110PendAt[i]>=40){ai_r110_on_own_result(&sR110L[i],sR110PendT[i]-1,eh<sR110PendHp[i]);sR110PendT[i]=0;}
+ if(sR111Hw[i].active){int who=Port_R111LastHitBy(s->tgt,now),r;if(who==-2)who=i; /* a hit the hook did not see (beams): counted as own, as before */
+  r=ai_r111_hitwin_sample(&sR111Hw[i],eh,who,(uint32_t)now,1);
+  if(r>=0){ai_r110_on_own_result(&sR110L[i],sR111Hw[i].action_slot,r==1);sR111A[i][17]++;if(r==1)sR111A[i][18]++;else if(sR111Hw[i].other_dmg>0)sR111A[i][19]++;}}
  /* interruption / defence result 30 ticks on: a defence held if we lost under 1 %, a punish if the rival lost health */
  if(sR110ObsK[i]&&now-sR110ObsAt[i]>=30){int ok=sR110ObsK[i]==3?eh<sR110ObsEHp[i]:(max<=0||(long long)(sR110ObsHp[i]-g->health)*100<max);
+  if(sR110ObsK[i]==3){sR111A[i][11]++;if(ok)sR111A[i][12]++;}else{sR111A[i][0]++;if(ok)sR111A[i][1]++;}
   ai_r110_on_obstruct_result(&sR110L[i],ok);sR110ObsK[i]=0;}
  /* the plan every 10 s (DefaultRepeatedInterval): attack / defend as a stance; watch leaves the brain as it is */
  pl=ai_r110_plan_tick(&sR110P[i],landed,taken,blocked);
- if(ct_due(s->stanceUntil)){if(pl==AI_R110_PLAN_ATTACK&&lv>=2)ct_stance_set(s,ST_PRESS,30,now);else if(pl==AI_R110_PLAN_DEFEND)ct_stance_set(s,ST_DEFEND,30,now);}
+ sR111Plan[i]=(int)pl;sR111A[i][(int)pl==0?20:(int)pl==1?21:23]++;if(!ct_due(s->stanceUntil))sR111A[i][14]++; /* Round 111: the plan is mixed in ct_stance_pct, never over the event stance */
  sR110LastEHp[i]=eh;sR110LastOwn[i]=g->health;}
-static void ct_r110_fight_start(void){int i;for(i=0;i<CT_N;i++)sR110Init[i]=0;sR110Ended=0;}
+static void ct_r110_fight_start(void){int i;for(i=0;i<CT_N;i++)sR110Init[i]=0;sR110Ended=0;sR111Reported=0;}
+/* Round 111: the audit, once per fight and CPU fighter on a step above 1 (Neon's 7 lines; thresholds in the notes). */
+static void ct_r111_report(void){int i,b;if(sR111Reported)return;sR111Reported=1;
+ for(i=0;i<CT_N&&i<BtlChar_GetCount();i++){int *a=sR111A[i],tk,u=0;if(!sR110Init[i]||sR110Lv[i]<=1)continue;tk=a[20]+a[21]+a[23];for(b=0;b<16;b++)u+=(sR111Uniq[i]>>b)&1;
+  fprintf(stderr,"bt3: cpu def_audit actor=%d step=%d tries=%d ok=%d decisions=%d at_cap_no_read=%d with_read=%d\n",i,sR110Lv[i],a[0],a[1],a[22],a[2],a[3]);
+  fprintf(stderr,"bt3: cpu react_audit actor=%d step=%d avg_def_t=%d avg_gen_t=%d zero_t=%d\n",i,sR110Lv[i],a[4]?a[5]/a[4]:-1,a[16]?a[6]/a[16]:-1,a[7]);
+  fprintf(stderr,"bt3: cpu learn_audit actor=%d openings=%d uniq=%d reads_x2=%d reads_max=%d\n",i,a[8],u,a[9],a[10]);
+  fprintf(stderr,"bt3: cpu punish_audit actor=%d open_try=%d open_hit=%d ki_try=%d zbd=%d\n",i,a[11],a[12],a[13],a[15]);
+  fprintf(stderr,"bt3: cpu hitwin_audit actor=%d wins=%d mine=%d ally_only=%d whiff=%d\n",i,a[17],a[18],a[19],a[17]-a[18]-a[19]);
+  fprintf(stderr,"bt3: cpu stance_audit actor=%d plan_atk=%d plan_def=%d plan_wat=%d ev_active_pct=%d\n",i,a[20],a[21],a[23],tk?a[14]*100/tk:0);}}
 /* The fight is over: the ladder moves (only fights with a person; never auto battles, net or replays). */
 static void ct_r110_end(void){int n=BtlChar_GetCount(),t,h=-1,alive=0,before;extern int Port_AutoBattleRunning(void);
  if(sR110Ended||n<2||Port_Setting("cpu_ladder",6)<=0||Port_AutoBattleRunning()||Port_NetActive()||BattleReplay_IsActive())return;
@@ -449,6 +473,8 @@ static void ct_r110_end(void){int n=BtlChar_GetCount(),t,h=-1,alive=0,before;ext
  ct_r110_load();before=sR110Lad.current_level;
  {int st=Port_Setting("cpu_ladder",6);sR110Lad.fixed_level=(st>=1&&st<=5)?st:0;}
  ai_r110_ladder_after_fight(&sR110Lad,!alive);ai_r110_ladder_save("bt3_cpu_ladder.txt",&sR110Lad);
+ {int b=-1;for(t=0;t<n&&t<CT_N;t++)if(t!=h&&Port_Team(t)!=Port_Team(h)){b=ct_band(t);break;}
+  fprintf(stderr,"bt3: cpu ladder_fight step=%d band=%d p_won=%d streak=%d fights=%d\n",before,b,alive,sR110Lad.player_win_streak-sR110Lad.cpu_win_streak,sR110Lad.total_fights);}
  fprintf(stderr,"bt3: cpu ladder: %s; step %d -> %d (%d fights)\n",alive?"the player won":"the CPU won",before,sR110Lad.current_level,sR110Lad.total_fights);}
 /* Clashes (Power / Blast / Speed Impact): the CPU's mash count in percent (100 = as before), btl_char_flag_clash.c. */
 int Port_R110ClashPct(int actor,int beam){const AiR110Lv *L;int lv,p,sp;
@@ -557,9 +583,11 @@ static int ct_r69_cls(int a){return ai_act_class(a,BtlAct_IsAttackId(a),ct_in_hi
    presses (routes more likely), a whiff covers (ki blasts), a hit taken defends. A Q8 factor on the chance of an
    intent (0 melee, 1 ki, 2 defence), from Hard up, offline only (the brain is). */
 static void ct_stance_set(CtBrain *s,int st,int ticks,int now){s->stance=st;s->stanceUntil=now+ticks;}
-static int ct_stance_pct(CtBrain *s,int pct,int intent){int left=s->stanceUntil-ct_now(),v;
+static int ct_stance_pct(CtBrain *s,int pct,int intent){int left=s->stanceUntil-ct_now(),v,who=(int)(s-sCtB),q;
  if(!Port_Setting("cpu_event_stance",1))return pct;
- v=pct*ai_stance_mult_q8(s->stance,left>0?left:0,intent)/256;return v>95?95:v<0?0:v;}
+ q=ai_stance_mult_q8(s->stance,left>0?left:0,intent);
+ if(who>=0&&who<CT_N&&ct_r110_lv(who)>1)q=ai_r111_combine_stance_plan_q8(sR111Plan[who],left>0?q:0,left,intent); /* Round 111: plan of 10 s + event stance */
+ v=pct*q/256;return v>95?95:v<0?0:v;}
 /* Round 86 (r83c: 51 routes landed, none followed up): after a route lands, a rival knocked away and still reeling
    is chased with a Dragon Dash into a rush, as players do; once per landed route. */
 static int sR86ChaseAt[CT_N],sR86Chases[CT_N],sR91FreeAt[CT_N];
@@ -1661,7 +1689,7 @@ static void ct_tactics_tick_body(void);
 void Port_CpuTacticsTick(void){unsigned long long t0=Port_NowNs?Port_NowNs():0;ct_tactics_tick_body();
  if(BtlSeq_GetState()==3){ct_r98_watch();ct_r101_track();} /* Round 98, 101 */
  /* Round 29 (I): the brain stops ticking at the KO (state 4+), so the end-of-fight report is printed from here */
- if(BtlSeq_GetState()>=4&&sR28Started&&!sR28Reported&&!Port_NetActive()&&!BattleReplay_IsActive()){ct_r110_end();ct_r28_report();}
+ if(BtlSeq_GetState()>=4&&sR28Started&&!sR28Reported&&!Port_NetActive()&&!BattleReplay_IsActive()){ct_r110_end();ct_r111_report();ct_r28_report();}
  if(Port_NowNs&&Port_ProfAdd)Port_ProfAdd(1,Port_NowNs()-t0);}
 static void ct_tactics_tick_body(void){
  int i,k,snap[CT_N][5];unsigned mask=0;
@@ -3423,7 +3451,7 @@ static void ct_brain_tick(void){
   for(t=0;t<n&&t<CT_N;t++){BtlActJChr *x=BtlChar_Get(t);BtlActJGauge *xg=x?BtlMember_GetActiveGauge(x):0;int tm;
    if(!x||BtlChar_IsDead(x)||!xg||xg->health<=0)continue;tm=Port_Team(t);
    for(j=0;j<teams;j++)if(seen[j]==tm)break;if(j==teams&&teams<CT_N)seen[teams++]=tm;}
-  if(teams<=1){if(++sR28EndTicks>=90){ct_r110_end();ct_r28_report();}}else sR28EndTicks=0;}
+  if(teams<=1){if(++sR28EndTicks>=90){ct_r110_end();ct_r111_report();ct_r28_report();}}else sR28EndTicks=0;}
  ct_fm_track(); /* Round 27am */
  ct_r29_siege_all(); /* Round 29 */
  for(i=0;i<n&&i<CT_N;i++){
