@@ -160,6 +160,39 @@ int main(void) {
     { AiR93Ts s = ai_r93_ts(2, 2, 1); CHECK(s.dur == 37 && s.blind == 0 && s.cd >= s.dur * 2 + 120, "T93_STRONG_RIVAL_HALF_NO_BLIND"); }
     CHECK(ai_r93_pp_tier(0) == 0 && ai_r93_pp_tier(3) == 1 && ai_r93_pp_tier(6) == 2 && ai_r93_pp_dmg_pct(2) == 30 && ai_r93_pp_dmg_pct(1) == 10, "T93_PURE_PROGRESS");
     CHECK(ai_r94_dy_speed_pct(1) == 140 && ai_r94_dy_speed_pct(2) == 180 && ai_r94_dy_power_pct(2) == 10 && ai_r94_dy_taken_pct(1) == 10 && ai_r94_dy_ki_per_s(2) == 600 && AI_R94_DY_MAX_TICKS == 450 && AI_R94_DY_COOLDOWN == 600, "T94_DYSPO");
+    { int16_t a[AI_R97_P] = { 256, 256, 256, 256, 256, 256 }, b[AI_R97_P]; uint32_t rng = 12345u; int k, p, ok = 1, moved = 1;
+      for (k = 0; k < 200; k++) { int m = 0; ai_r97_mutate(a, b, 256, &rng);
+        for (p = 0; p < AI_R97_P; p++) { if (b[p] < kR97Min[p] || b[p] > kR97Max[p] || b[p] % AI_R97_STEP) ok = 0; if (b[p] != a[p]) m = 1; }
+        if (!m) moved = 0; }
+      CHECK(ok && moved, "T97_MUTATE_IN_RANGE_AND_MOVES"); }
+    CHECK(ai_r97_score(300, 100, 1) == 650 && ai_r97_score(0, 2000, 0) == 0 && ai_r97_score(3000, 0, 1) == 1000, "T97_SCORE");
+    CHECK(ai_r97_decide(10, 6000, 3600000, 10, 5000, 2500000, 24, 120) == 0, "T97_DECIDE_WAITS");
+    { /* clearly better: 40 fights at 600 +-100 vs 40 at 500 +-100 */
+      int64_t cs = 0, cq = 0, bs = 0, bq = 0; int k;
+      for (k = 0; k < 40; k++) { int c = 600 + (k % 2 ? 100 : -100), b = 500 + (k % 2 ? 100 : -100); cs += c; cq += (int64_t)c * c; bs += b; bq += (int64_t)b * b; }
+      CHECK(ai_r97_decide(40, cs, cq, 40, bs, bq, 24, 120) == 1 && ai_r97_decide(40, bs, bq, 40, cs, cq, 24, 120) == -1, "T97_DECIDE_CLEAR");
+      CHECK(ai_r97_decide(120, cs * 3, cq * 3, 120, cs * 3, cq * 3, 24, 120) == -1 && ai_r97_decide(60, cs * 3 / 2, cq * 3 / 2, 60, cs * 3 / 2, cq * 3 / 2, 24, 120) == 0, "T97_DECIDE_TIE"); }
+    CHECK(ai_r97_sigma(256, 5, 2) > 256 && ai_r97_sigma(512, 5, 0) < 512 && ai_r97_sigma(1024, 5, 5) == 1024 && ai_r97_sigma(256, 5, 0) == 256, "T97_SIGMA");
+    { /* the whole loop on a noisy toy: the best is p0 = 384; it climbs there */
+      int16_t champ[AI_R97_P] = { 256, 256, 256, 256, 256, 256 }, cand[AI_R97_P]; uint32_t rng = 777u, nz = 99u; int32_t sigma = 256, tr = 0, ac = 0; int gen, k;
+      for (gen = 0; gen < 60; gen++) { int64_t cs = 0, cq = 0, bs = 0, bq = 0; int cn = 0, bn = 0, v = 0;
+        ai_r97_mutate(champ, cand, sigma, &rng);
+        while (!v) { int s1, s2; uint32_t r1 = ai_r97_rng(&nz) % 301u, r2 = ai_r97_rng(&nz) % 301u;
+          s1 = 300 + cand[0] / 2 - (cand[0] > 384 ? (cand[0] - 384) : 0) + (int)r1 - 150; s2 = 300 + champ[0] / 2 - (champ[0] > 384 ? (champ[0] - 384) : 0) + (int)r2 - 150;
+          cn++; cs += s1; cq += (int64_t)s1 * s1; bn++; bs += s2; bq += (int64_t)s2 * s2; v = ai_r97_decide(cn, cs, cq, bn, bs, bq, 24, 120); }
+        tr++; if (v > 0) { ac++; for (k = 0; k < AI_R97_P; k++) champ[k] = cand[k]; }
+        if (tr >= 5) { sigma = ai_r97_sigma(sigma, tr, ac); tr = ac = 0; } }
+      CHECK(champ[0] >= 336, "T97_ES_CLIMBS_UNDER_NOISE"); }
+    { uint16_t pb[AI_R98_PB] = { 0 }, u = 0, o = 0; int k;
+      CHECK(ai_r98_share_q8(pb, AI_R98_PB, 0) == -1, "T98_SHARE_NEEDS_DATA");
+      for (k = 0; k < 10; k++) ai_r98_bump(pb, AI_R98_PB, 0);
+      for (k = 0; k < 3; k++) ai_r98_bump(pb, AI_R98_PB, 2);
+      CHECK(ai_r98_share_q8(pb, AI_R98_PB, 0) > 128 && ai_r98_share_q8(pb, AI_R98_PB, 2) < 128, "T98_SHARE");
+      for (k = 0; k < 40; k++) ai_r98_bump(pb, AI_R98_PB, 3);
+      CHECK(ai_r98_share_q8(pb, AI_R98_PB, 3) > 200, "T98_FORGETS_OLD_HABIT");
+      CHECK(ai_r98_ratio_q8(0, 0, 64, 1024) == 64, "T98_PRIOR_ONLY");
+      for (k = 0; k < 30; k++) ai_r98_ratio(&u, &o, k % 4 != 0);
+      CHECK(ai_r98_ratio_q8(u, o, 64, 1024) >= 141, "T98_VANISHER"); }
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");

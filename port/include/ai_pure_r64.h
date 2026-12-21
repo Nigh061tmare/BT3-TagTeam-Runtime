@@ -277,6 +277,107 @@ static inline int ai_r89_route_bonus(int dmgPerMille) { return (dmgPerMille >= 8
 /* Round 89: a dropped route punished: 3% (30 per mille) or more lost within 60 ticks of the drop. */
 static inline int ai_r89_punished(int elapsed, int lossPerMille) { return (elapsed >= 0 && elapsed <= 60 && lossPerMille >= 30) ? 1 : 0; }
 
+/* ---- Round 97: the CPU tunes itself (amiibo-like): per archetype (0 rushdown, 1 balanced, 2 zoner, 3 giant) six
+   Q8 multipliers (256 = as written): 0 route start odds, 1 guard-grab wait, 2 chase window, 3 re-close odds,
+   4 charged ki volley odds, 5 approach dash odds. A (1+1)-ES: a mutated candidate plays against the champion in
+   the auto battles; each fight is scored on the net damage (continuous: far less noisy than win/loss) and the
+   candidate takes over only when it is better beyond two standard errors. Integers only. */
+#define AI_R97_P 6
+#define AI_R97_ARCH 4
+#define AI_R97_STEP 16
+static const int16_t kR97Min[AI_R97_P] = { 128, 128, 128, 0, 64, 64 };
+static const int16_t kR97Max[AI_R97_P] = { 384, 512, 448, 256, 512, 448 };
+static inline int16_t ai_r97_clamp(int p, int32_t v) {
+    if (p < 0 || p >= AI_R97_P) return 256;
+    if (v < kR97Min[p]) v = kR97Min[p];
+    if (v > kR97Max[p]) v = kR97Max[p];
+    v = ((v + AI_R97_STEP / 2) / AI_R97_STEP) * AI_R97_STEP;
+    if (v > kR97Max[p]) v -= AI_R97_STEP;
+    return (int16_t)v;
+}
+static inline uint32_t ai_r97_rng(uint32_t *st) {
+    uint32_t x = *st ? *st : 0x6D2B79F5u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    *st = x;
+    return x;
+}
+/* A child of the champion: each parameter moves with odds 1/2 by a triangular -3..+3 steps scaled by sigma (Q8);
+   at least one moves. */
+static inline void ai_r97_mutate(const int16_t *par, int16_t *out, int32_t sigmaQ8, uint32_t *rng) {
+    int p, moved = 0;
+    for (p = 0; p < AI_R97_P; p++) {
+        uint32_t r = ai_r97_rng(rng);
+        out[p] = par[p];
+        if ((r % 100u) < 50u) {
+            int32_t tri = (int32_t)((r >> 8) & 3u) - (int32_t)((r >> 10) & 3u), mag = tri < 0 ? -tri : tri;
+            int32_t n = (mag * sigmaQ8 + 128) >> 8;
+            if (n == 0 && tri != 0) n = 1;
+            out[p] = ai_r97_clamp(p, par[p] + (tri < 0 ? -n : n) * AI_R97_STEP);
+        }
+        if (out[p] != par[p]) moved = 1;
+    }
+    if (!moved) {
+        uint32_t r = ai_r97_rng(rng);
+        p = (int)(r % AI_R97_P);
+        out[p] = ai_r97_clamp(p, par[p] + ((r >> 8) & 1u ? AI_R97_STEP : -AI_R97_STEP));
+        if (out[p] == par[p]) out[p] = ai_r97_clamp(p, par[p] - ((r >> 8) & 1u ? AI_R97_STEP : -AI_R97_STEP));
+    }
+}
+/* A fight's score 0..1000 from the damage dealt and taken (per mille of a health bar) and whether it stood. */
+static inline int32_t ai_r97_score(int32_t dealtPm, int32_t takenPm, int alive) {
+    int32_t s = 500 + (dealtPm - takenPm) / 2 + (alive ? 50 : -50);
+    return s < 0 ? 0 : s > 1000 ? 1000 : s;
+}
+/* +1 the candidate takes over (better by over 2 standard errors), -1 dropped (worse by over 1, or maxN fights
+   without a verdict), 0 more fights. */
+static inline int ai_r97_decide(int32_t cn, int64_t csum, int64_t csq, int32_t bn, int64_t bsum, int64_t bsq, int32_t minN, int32_t maxN) {
+    int64_t mc, mb, vc, vb, d, lhs, rhs;
+    if (cn < minN || bn < minN || cn <= 0 || bn <= 0) return 0;
+    mc = csum * 10 / cn; mb = bsum * 10 / bn;                  /* means x10 */
+    vc = csq * 100 / cn - mc * mc; vb = bsq * 100 / bn - mb * mb; /* variances x100 */
+    if (vc < 1) vc = 1;
+    if (vb < 1) vb = 1;
+    d = mc - mb;
+    lhs = d * d * (int64_t)cn * bn;
+    rhs = vc * bn + vb * cn;
+    if (d > 0 && lhs > 4 * rhs) return 1;
+    if (d < 0 && lhs > rhs) return -1;
+    if (cn >= maxN) return -1;
+    return 0;
+}
+/* Rechenberg's 1/5 rule over a window of 5 verdicts: wider steps when it often finds better, narrower when not. */
+static inline int32_t ai_r97_sigma(int32_t sigmaQ8, int32_t trials, int32_t accepts) {
+    if (trials < 5) return sigmaQ8;
+    sigmaQ8 = (accepts * 5 >= trials) ? (sigmaQ8 * 294) >> 8 : (sigmaQ8 * 218) >> 8;
+    return sigmaQ8 < 256 ? 256 : sigmaQ8 > 1024 ? 1024 : sigmaQ8; /* (never under 1 step: with this much noise smaller steps cannot be told apart) */
+}
+
+/* ---- Round 98: the player's habits (amiibo-like), only what shows on screen (actions, distance), never the pad.
+   Histograms with integer exponential decay (x 248/256 per event: half-life ~22 events). */
+#define AI_R98_PB 5 /* after a guard: 0 strikes back, 1 grabs, 2 keeps guarding (1.5 s), 3 dashes / steps away, 4 technique */
+static inline void ai_r98_bump(uint16_t *arr, int n, int idx) {
+    int i;
+    for (i = 0; i < n; i++) arr[i] = (uint16_t)(((uint32_t)arr[i] * 248u) >> 8);
+    if (idx >= 0 && idx < n) { uint32_t v = (uint32_t)arr[idx] + 256u; arr[idx] = (uint16_t)(v > 65000u ? 65000u : v); }
+}
+/* the share of idx in Q8 (256 = all), -1 under ~4 events */
+static inline int ai_r98_share_q8(const uint16_t *arr, int n, int idx) {
+    uint32_t sum = 0; int i;
+    for (i = 0; i < n; i++) sum += arr[i];
+    if (sum < 1024u || idx < 0 || idx >= n) return -1;
+    return (int)((uint32_t)arr[idx] * 256u / sum);
+}
+static inline void ai_r98_ratio(uint16_t *used, uint16_t *opp, int did) {
+    *used = (uint16_t)(((uint32_t)*used * 248u) >> 8);
+    *opp = (uint16_t)(((uint32_t)*opp * 248u) >> 8);
+    if (*opp < 65000u) { *opp = (uint16_t)(*opp + 256u); if (did) *used = (uint16_t)(*used + 256u); }
+}
+/* smoothed odds in Q8 with a prior worth priorW/256 events */
+static inline int ai_r98_ratio_q8(uint16_t used, uint16_t opp, uint32_t priorQ8, uint32_t priorW) {
+    uint32_t num = (uint32_t)used * 256u + priorQ8 * priorW, den = (uint32_t)opp + priorW;
+    return den ? (int)(num / den) : (int)priorQ8;
+}
+
 /* Round 93: Hit's time, in game ticks (30 = 1 s). The anime's 0.1..0.5 s cannot be played in a fighting game: a
    punish here lands 27..44 ticks after its opening (r89 log) and a chase 6..45, so the times are those of a fight.
    mode 0 Salto Temporal (Manga): 1.0 s, the rival unaware the whole time, Hit at x2.

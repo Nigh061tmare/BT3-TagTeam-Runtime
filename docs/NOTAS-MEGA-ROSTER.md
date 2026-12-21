@@ -221,3 +221,34 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Durante la partida:** su SD se guarda en `textures_dump/recolor/`.
 - **Al cerrar el juego** (máximo 4 s y 300 archivos): se recolorea el HD de la otra paleta con la diferencia de color de cada grupo de píxeles. Se conservan el sombreado y los bordes, y el resultado va a `textures/AutoHD_recolor/` (`hd_recolor.h`, ajuste `hd_recolor`).
 - **Al abrirlo:** se carga con el resto del pack.
+
+## Ronda 96 — modo turbo de las peleas automáticas
+- **Ajuste `auto_battles_turbo`:** 0 = normal; de 2 a 64 veces. Está en el menú, en «Peleas automáticas → Modo turbo».
+- **Cómo funciona:** durante una pelea automática se dibuja 1 fotograma de cada N y no se espera al refresco. El resto corre como los fotogramas que el *rollback* online vuelve a ejecutar (`gPortResim`): la misma lógica, sin imagen y sin sonido. Por eso el resultado debería ser el mismo que a velocidad normal.
+- **Dónde actúa:** solo en las peleas. Los menús y las cargas entre peleas van a velocidad normal.
+- **Pendiente:**
+  - medir la velocidad real en el PC del usuario;
+  - varias instancias a la vez, lo que necesita una carpeta de datos por instancia, porque logs y archivos de aprendizaje irían a parar al mismo sitio;
+  - un test de determinismo normal contra turbo.
+
+## Ronda 97 — la CPU se entrena sola (por arquetipo)
+- **Qué ajusta:** 6 multiplicadores Q8 por arquetipo (rush, equilibrado, zoner, gigante): probabilidad de empezar ruta, espera para agarrar una guardia, ventana de persecución, reacercamiento, ráfaga de ki cargada y Dragon Dash de aproximación.
+- **Método, (1+1)-ES:**
+  - en las peleas automáticas, la mitad de los luchadores de cada arquetipo usa el candidato y la otra mitad el campeón;
+  - nota continua por pelea: `500 + (daño hecho − recibido)/2 ± 50` según si sigue en pie;
+  - el candidato gana si su media supera a la del campeón en más de 2 errores estándar; se descarta si es peor por 1 error estándar o tras 120 peleas sin veredicto;
+  - regla de 1/5 para el tamaño de los pasos, con un mínimo de un paso porque con tanto ruido los pasos más pequeños no se distinguen.
+- **Persistencia:** el campeón se guarda en `bt3_cpu_tune.txt` y se usa en todas las peleas (`cpu_tuned_params`), también contra el jugador. Se entrena solo con `cpu_autotune` y peleas automáticas. Log: `cpu tune:`.
+- **Simulación con ruido (test `T97_ES_CLIMBS_UNDER_NOISE`):** llega al óptimo en 8 de 8 semillas con unas 8 000–9 000 peleas por arquetipo.
+
+## Ronda 98 — la CPU aprende tus costumbres (estilo amiibo)
+- **Qué observa:** solo lo que se ve en pantalla, nunca el mando:
+  - qué haces tras bloquear (contraatacas, agarras, sigues cubriéndote 1,5 s, te apartas, técnica);
+  - cuánto usas el vanish frente a los golpes que recibes;
+  - a qué distancia lanzas tus Blast 2.
+- **Cómo lo guarda:** histogramas con decaimiento (vida media de unos 22 eventos), por asiento, en `bt3_player_profile.txt`.
+- **Respuestas de la CPU:**
+  - si te quedas en la guardia, te agarra antes;
+  - si contraatacas justo tras bloquear, deja de presionar y se cubre;
+  - si haces mucho vanish y tienes 2 barras, no termina con una Blast 2 que puedas esquivar.
+- **Ajuste:** `cpu_learn_player`. Log: `cpu learn: ... reads the player`.
