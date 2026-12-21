@@ -295,3 +295,8 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - **Síntoma:** dos cuelgues de 15 s (21-12, a las 15:33 y a las 16:28), con la misma pila: `BtlFx_UpdateGroundFx` → `Port_GroundChargeTouch` → `EftGndDust_SpawnBurst` → `EftGndDust_SpawnBodyDust`, donde el hilo se quedaba parado.
 - **Causa:** el polvo que sale del cuerpo pone una nube cada cuarto de la altura del luchador a lo largo de 6 tramos entre nodos del modelo (`len / h + 1` nubes por tramo). En un modelo con un nodo muy lejos o que no es un número (Androides 14 y 15, 748), salían millones de nubes en un solo fotograma. La función de `eft_aa.c` se ejecuta traducida del ensamblador (su C está en `#if 0`), así que la guarda va en el llamador.
 - **Guarda:** `EftGndDust_SpawnBurst` comprueba antes los 6 tramos. Si alguno mide más de 64 veces el paso, o no es un número, no pone el polvo del cuerpo en esa ráfaga y lo apunta en el log (`ground dust: ... not body-sized`).
+
+## Ronda 105 — crash al subir texturas a la GPU
+- **Síntoma:** crash del 21-12 a las 17:04, con un acceso inválido en `SDL3.dll` (leyendo `0xFFFFFFFFFFFFFFFF`) desde `upload_pending_group`, durante `vk_frame_end` (`GsGpu_FrameEnd`).
+- **Causa:** `tex_destroy` liberaba una textura cuyos píxeles aún esperaban en la cola de subida (`sPending`); en el siguiente fin de fotograma se escribía en la textura ya liberada. Con el turbo, los fotogramas sin dibujo hacen que la cola viva más, así que una textura podía crearse y liberarse antes de subirse.
+- **Arreglo:** al liberar una textura se quitan de la cola sus subidas pendientes y se liberan sus píxeles. Además, `tex_upload` rechaza una textura que no se llegó a crear.

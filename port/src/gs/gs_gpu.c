@@ -162,7 +162,7 @@ static GsTex tex_create(uint32_t w, uint32_t h, int format, int levels) {
 /* Queues a level's pixels for the copy pass (which frees them). Takes ownership of `px`; 0 = dropped. */
 static int tex_upload(GsTex handle, int level, uint32_t w, uint32_t h, int format, const void *px, uint32_t bytes) {
     (void)format; /* a Vulkan texture is made with its format; the pixels arrive as they are */
-    if (sPendingCount == MAX_PENDING) {
+    if (!handle || sPendingCount == MAX_PENDING) { /* (Round 105: no upload into a texture that was not made) */
         free((void *)px);
         return 0;
     }
@@ -177,6 +177,18 @@ static int tex_upload(GsTex handle, int level, uint32_t w, uint32_t h, int forma
 }
 
 static void tex_destroy(GsTex tex) {
+    /* Round 105 (crash 21-12 17:04 in SDL_UploadToGPUTexture from upload_pending_group, reading 0xFFFF...): a texture
+       let go while its pixels still waited for the copy pass was then written to. With turbo auto battles the
+       frames without a picture let the queue live longer, so a texture was made and dropped before its upload.
+       Its waiting uploads go with it. */
+    int i, n = 0;
+    if (!tex) return;
+    for (i = 0; i < sPendingCount; i++) {
+        if (sPending[i].tex == (SDL_GPUTexture *)(uintptr_t)tex) { free(sPending[i].px); continue; }
+        if (n != i) sPending[n] = sPending[i];
+        n++;
+    }
+    sPendingCount = n;
     SDL_ReleaseGPUTexture(sDev, (SDL_GPUTexture *)(uintptr_t)tex);
 }
 
