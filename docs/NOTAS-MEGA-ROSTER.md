@@ -319,3 +319,9 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 ## Round 109
 - Crash en BObjChainA_Build (desde EftRushShot_CreateModels): BObjFile_GetEntry deja fuera una entrada a 32 MB o mas aunque el archivo no tenga tamano conocido.
 - Hit y Dyspo con persona: el Kaioken leia el combo L2+Cuadrado de todos los luchadores y lo consumia; ahora el resultado del frame se guarda (sKkComboNow) y Hit/Dyspo lo reutilizan.
+
+## Round 110: escalera de dificultad con los valores medidos de la IA de Sparking! ZERO
+- `port/include/ai_r110.h` (cabecera pura de Neon; curvas del informe de solo lectura hecho con UE4SS). Ajuste `cpu_ladder`: 0 apagada, 1..5 fija, 6 automatica (por defecto; empieza en 1 = CPU de siempre, sube tras 2 victorias seguidas del jugador y baja tras 2 derrotas; `bt3_cpu_ladder.txt`). `cpu_ladder_auto_battles` (1).
+- Integrado en `mod_cpu_tactics_native.inc` (`ct_r110_*`): retraso por familia (guardia, ki, esquiva, contra, agarre, combo, rush), probabilidad de defensa x nivel con tope 85 % (95 % en el 5) que nunca baja una ya mayor, aprendizaje dentro de la pelea (guardia de lo repetido hasta x4, menos lo que falla, mas interrupciones si fallan), castigo de carga de ki con Dragon Dash y cancelacion, plan cada 10 s como postura, etiquetas de Blast 2, +10 de castigo bajo el 50 % de vida desde el 3, escape de combo mas rapido.
+- Choques: `Port_R110ClashPct` en `btl_char_flag_clash.c` (Power/Speed Impact en forcejeo cuerpo a cuerpo, Blast Impact en rayos).
+- Menu: «Escalera de dificultad de la CPU». Test `port/tests/r110/test_ai_r110.c` (33/33; corregido el acumulador de Speed Impact de Neon, daba 11 pulsaciones en vez de 12).

@@ -405,7 +405,8 @@ static int port_clash_power(BtlFlagChr*c,int n){extern long long Port_ActorEffec
  f=ai_r92_clash_factor_q8(Port_ActorEffectivePower(c->player),Port_ActorEffectivePower(o),w);
  return (int)(((long long)n*f+128)>>8);}
 static int port_clash_count(BtlFlagChr*c,int n,int beam){int x;if(Port_NetActive()||BattleReplay_IsActive())return n;
- if(BtlCharApi_IsInputInjected(c->objId)){x=Port_Setting(beam?"beam_struggle_cpu_power_percent":"dash_struggle_cpu_power_percent",100);if(x<25)x=25;if(x>200)x=200;n=(int)((long long)n*x/100);}
+ if(BtlCharApi_IsInputInjected(c->objId)){x=Port_Setting(beam?"beam_struggle_cpu_power_percent":"dash_struggle_cpu_power_percent",100);if(x<25)x=25;if(x>200)x=200;n=(int)((long long)n*x/100);
+  {extern int Port_R110ClashPct(int,int);n=(int)((long long)n*Port_R110ClashPct(c->player,beam)/100);}} /* Round 110: Power / Blast / Speed Impact by ladder step */
  n=port_clash_power(c,n);
  return Port_AssistScore(c->player,n,beam);
 }
