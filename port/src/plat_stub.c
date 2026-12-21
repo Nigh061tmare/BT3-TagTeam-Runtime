@@ -304,10 +304,11 @@ void Port_VBlank(void) {
                others run like the online rollback's re-run blanks (gPortResim: the same logic, no picture, no sound),
                so the result is the one the fight would have had at normal speed. Setting auto_battles_turbo (0 off,
                2..64), only in a fight of the auto battles. */
-            extern int Port_AutoBattleRunning(void), BtlSeq_GetState(void);
+            extern int Port_AutoBattleRunning(void), BtlSeq_GetState(void), Port_BtlSeqLive(void);
             int tf = Port_Setting("auto_battles_turbo", 0);
             if (tf > 64) tf = 64;
-            if (tf >= 2 && Port_AutoBattleRunning() && BtlSeq_GetState() == 3) {
+            int bs = BtlSeq_GetState(); /* Round 99: the stage fly-over, the talk, the finish and the winner scene too */
+            if (tf >= 2 && Port_AutoBattleRunning() && Port_BtlSeqLive() && bs >= 0 && bs <= 5) {
                 gPortResim = (++sTurboN % (unsigned)tf) != 0;
                 if (!sTurboOn) fprintf(stderr, "bt3: turbo: the fight runs %dx, showing 1 picture in %d\n", tf, tf);
                 sTurboOn = 1;

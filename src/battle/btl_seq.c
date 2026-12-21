@@ -730,6 +730,15 @@ s32 BtlSeq_Reset(void) {
         gBtlSeq->table = gBtlSeqTblDefault;
         break;
     }
+#ifdef PORT
+    { /* Round 99: turbo auto battles go straight to the fight: the modes 5-7 sequence (no stage fly-over, no talk,
+         no winner scene). Setting auto_battles_skip_scenes (1 by default, only with the turbo on). */
+        extern int Port_AutoBattleRunning(void);
+        extern int Port_Setting(const char *, int);
+        if (Port_AutoBattleRunning() && Port_Setting("auto_battles_turbo", 0) >= 2 && Port_Setting("auto_battles_skip_scenes", 1))
+            gBtlSeq->table = gBtlSeqTblMode5to7;
+    }
+#endif
     gBtlSeq->state = BtlSeq_FirstState(gBtlSeq->table);
     Voice_Stop(0);
     Voice_Stop(1);
@@ -801,6 +810,12 @@ s32 BtlSeq_GetState(void) {
     return gBtlSeq->state;
 }
 
+#ifdef PORT
+/* Round 99: a battle sequence exists (BtlSeq_GetState says 0 also when there is none). */
+s32 Port_BtlSeqLive(void) {
+    return gBtlSeq != NULL;
+}
+#endif
 /* True while the fight itself is running (state 3). */
 s32 BtlSeq_IsFighting(void) {
     return BtlSeq_GetState() == BTL_SEQ_FIGHT;

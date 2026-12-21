@@ -3010,6 +3010,22 @@ void Port_CpuCreditDamage(int owner,int victim,int amount,int maxHp){
  k=BtlAct_IsTechniqueId(a)?2:ct_melee_act(a)?0:(sCtB[owner].supAt&&ct_now()-sCtB[owner].supAt<90?2:1); /* Round 80c: melee hits during supAt stay melee */
  src=Port_DmgSrcGet?Port_DmgSrcGet():-1;k=ai_r84_dmg_kind(src,k); /* Round 84: the hit's own source first */
  sCtDmgK[owner][k]+=pm;if(victim>=0&&victim<CT_N)sCtTakenK[victim][k]+=pm;}
+/* ---------------- Round 99: an auto battle where nothing happens any more ----------------
+   Called once a fight frame with that frame's number (0 = a new fight). 1 = stalled: nobody has lost or gained
+   health for auto_battles_stall_sec seconds of fight (120 by default), or no fighter has moved for a quarter of
+   that (frozen). Game time, so it works the same in turbo. */
+int Port_AutoBattleStalled(int frame){static int hpAt,mvAt,lastHp;static float lp[CT_N][3];int i,n=BtlChar_GetCount(),hp=0,moved=0,lim;
+ lim=Port_Setting("auto_battles_stall_sec",120);if(lim<=0)return 0;if(lim<20)lim=20;lim*=60;
+ if(frame<=1){hpAt=mvAt=0;lastHp=-1;for(i=0;i<CT_N;i++)lp[i][0]=lp[i][1]=lp[i][2]=0;}
+ if(frame%30)return 0;
+ for(i=0;i<n&&i<CT_N;i++){BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;float *p=c?(float*)BtlChar_GetPos(c):0;
+  if(g)hp+=g->health;
+  if(p){float d=(p[0]-lp[i][0])*(p[0]-lp[i][0])+(p[1]-lp[i][1])*(p[1]-lp[i][1])+(p[2]-lp[i][2])*(p[2]-lp[i][2]);if(d>0.04f)moved=1;lp[i][0]=p[0];lp[i][1]=p[1];lp[i][2]=p[2];}}
+ if(hp!=lastHp){lastHp=hp;hpAt=frame;}
+ if(moved)mvAt=frame;
+ if(frame-hpAt>=lim){fprintf(stderr,"bt3: auto battle: no damage for %d s of fight: next fight\n",lim/60);return 1;}
+ if(frame-mvAt>=lim/4){fprintf(stderr,"bt3: auto battle: nobody moved for %d s (frozen): next fight\n",lim/240);return 1;}
+ return 0;}
 /* ---------------- Round 97: self-tuning per archetype ---------------- */
 typedef struct{int16_t champ[AI_R97_P],cand[AI_R97_P];int32_t sigma,gen,trials,accepts,cn,bn,toggle;int64_t csum,csq,bsum,bsq;}CtR97;
 static CtR97 sR97[AI_R97_ARCH];

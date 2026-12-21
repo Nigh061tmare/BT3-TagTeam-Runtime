@@ -252,3 +252,8 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
   - si contraatacas justo tras bloquear, deja de presionar y se cubre;
   - si haces mucho vanish y tienes 2 barras, no termina con una Blast 2 que puedas esquivar.
 - **Ajuste:** `cpu_learn_player`. Log: `cpu learn: ... reads the player`.
+
+## Ronda 99 — turbo completo y peleas paradas
+- **Turbo en toda la batalla:** ahora acelera también la vista del escenario, la presentación, el final y la escena del ganador (estados 0–5 de la secuencia). Solo actúa mientras existe una batalla (`Port_BtlSeqLive`), nunca en menús ni cargas.
+- **`auto_battles_skip_scenes`** (activado por defecto; solo con el turbo puesto): las peleas automáticas usan la secuencia de los modos 5–7, que ya trae el juego: sin presentación, sin charla y sin escena del ganador.
+- **`auto_battles_stall_sec`** (120 por defecto; 0 = nunca): si nadie hace daño durante esos segundos de combate, o nadie se mueve durante la cuarta parte (congelados), la pelea se da por abandonada y se sortean luchadores nuevos. Cuenta en tiempo de juego, así que en turbo funciona igual. Log: `auto battle: ... next fight`.

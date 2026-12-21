@@ -154,6 +154,13 @@ void Port_AutoBattleBegin(const char *lineup) {
 }
 int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
     if (!sAbPending || sAbStuck) return 0;
+    { /* Round 99: stalled or frozen (mod_cpu_tactics_native.inc) */
+        extern int Port_AutoBattleStalled(int frame);
+        if (Port_AutoBattleStalled(sAbFrames + 1)) {
+            sAbStuck = 1;
+            return 1;
+        }
+    }
     if (++sAbFrames >= 60 * 60 * 15) {
         sAbStuck = 1;
         fprintf(stderr, "bt3: auto battle %d: no end after 15 minutes: stopped\n", sAbNum);
