@@ -2,6 +2,9 @@
 #include "battle/eft_y.h"
 #include "sys/math3d.h"
 #include "sys/gfx_ot.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 
 /*
  * Line helpers (effect pack part kind 16), 0x195038..0x195EE8, written as the tail of eft_y.c (the declarations down to
@@ -1099,6 +1102,33 @@ void EftGndDust_SetDash(s32 objId, s32 stop, f32 bright) {
 /* Fighter request 0x34 (and 0x35 when the ground point is under water): one burst at the fighter. */
 void EftGndDust_SpawnBurst(s32 objId, f32 scale, f32 bright) {
     EftGndDustArg arg;
+#ifdef PORT
+    { /* Round 104 (hangs of 21-12 15:33 and 16:28, the game thread stuck in EftGndDust_SpawnBodyDust from
+         Port_GroundChargeTouch): the body dust lays one puff per quarter body height along six node-to-node
+         segments (len / h + 1 of them). A model whose node sits far off, or is not a number (Androids 14 & 15, 748),
+         gave millions of puffs in one frame. A burst whose segments are not body-sized is not laid. */
+        extern f32 BtlCharApi_GetHeight(s32 objId);
+        extern void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out);
+        static const s8 seg[6][2] = { { 0xB, 8 }, { 0xF, 0xC }, { 0x12, 0x15 }, { 0x20, 0x23 }, { 8, 0x12 }, { 0xC, 0x20 } };
+        static int sSaid;
+        f32 h = BtlCharApi_GetHeight(objId) * 0.25f, lim;
+        s32 k;
+        if (!(h >= 6.0f)) h = 6.0f;
+        lim = h * 64.0f;
+        for (k = 0; k < 6; k++) {
+            Vec4 a, b;
+            f32 dx, dy, dz, d2;
+            BtlCharApi_GetNodePos(objId, seg[k][0], &a);
+            BtlCharApi_GetNodePos(objId, seg[k][1], &b);
+            dx = b.x - a.x; dy = b.y - a.y; dz = b.z - a.z;
+            d2 = dx * dx + dy * dy + dz * dz;
+            if (!(d2 <= lim * lim)) {
+                if (sSaid++ < 8) fprintf(stderr, "bt3: ground dust: actor%d nodes %d-%d are not body-sized (height %d): no body dust\n", (int)objId, seg[k][0], seg[k][1], (int)(h * 4.0f));
+                return;
+            }
+        }
+    }
+#endif
 
     if (gEftGndDust != NULL) {
         memset(&arg, 0, sizeof(arg));

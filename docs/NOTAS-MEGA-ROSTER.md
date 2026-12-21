@@ -290,3 +290,8 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - cada luchador da una diferencia de nota, la de con tácticas menos la de sin ellas;
   - a partir de 30 pares por arquetipo, el apagado lo decide la media de esas diferencias con 2 errores estándar (`ai_r103_paired`); antes, la prueba sin emparejar de la r101;
   - el escenario y la música sí cambian entre las dos peleas.
+
+## Ronda 104 — cuelgue del polvo del suelo
+- **Síntoma:** dos cuelgues de 15 s (21-12, a las 15:33 y a las 16:28), con la misma pila: `BtlFx_UpdateGroundFx` → `Port_GroundChargeTouch` → `EftGndDust_SpawnBurst` → `EftGndDust_SpawnBodyDust`, donde el hilo se quedaba parado.
+- **Causa:** el polvo que sale del cuerpo pone una nube cada cuarto de la altura del luchador a lo largo de 6 tramos entre nodos del modelo (`len / h + 1` nubes por tramo). En un modelo con un nodo muy lejos o que no es un número (Androides 14 y 15, 748), salían millones de nubes en un solo fotograma. La función de `eft_aa.c` se ejecuta traducida del ensamblador (su C está en `#if 0`), así que la guarda va en el llamador.
+- **Guarda:** `EftGndDust_SpawnBurst` comprueba antes los 6 tramos. Si alguno mide más de 64 veces el paso, o no es un número, no pone el polvo del cuerpo en esa ráfaga y lo apunta en el log (`ground dust: ... not body-sized`).
