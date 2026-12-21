@@ -66,7 +66,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 558,  11, 8, "Android Yamcha (U.9) Potencia Máxima",       "100MM",  400000, 100000, 100000, 7, 490 }, /* round 30: base x20 */
     { 559,  14, 8, "Tenshinhan (U.9) Kaioken Trascendental",     "7.5MM",    245000,  90000, 100000, 6, 491 }, /* round 49: base 150M x100 (x150/x200 on low health) */
     { 560,   3, 6, "Goku (Fin) Kaioken x20 al Límite",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
-    { 561,  21, 5, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
+    { 561,  21, 6, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
     { 562,  46, 7, "Goten (U.16/18) Super Saiyajin 2",           "4.5MM",  255000,  95000, 100000, 6, 482 },
     { 563,  44, 7, "Trunks (U.16/18) Super Saiyajin 2",          "4.5MM",  255000,  95000, 100000, 6, 484 },
     { 564,  19, 5, "Gohan (Adulto) Super Saiyajin 3",            "40MM",   350000, 100000, 100000, 7,  17 },

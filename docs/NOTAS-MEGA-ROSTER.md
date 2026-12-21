@@ -134,3 +134,10 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **B2 de reserva en MAX POWER:** solo a distancia 45 o menos (`ai_r84_b2_reach_ok`); más lejos se acerca con Dragon Dash.
 - **HD:** si una imagen ya tiene HD en otra paleta, no se vuelcan más variantes (`hd_dump_variants=1` lo restaura).
 - **Tests:** `T84_DMG_SRC`, `T84_MP_B2_REACH` (87 comprobaciones).
+
+## Ronda 84b — Gohan del Futuro, traje 6
+- **Causa:** el Potencial Desbloqueado (561) tenía 5 trajes. `Port_Beta8TransformCostume` reducía el traje 6 (índice 5) a 0, y esa forma no admite el traje 0, así que la cadena se quedaba en el SSJ3.
+- **Arreglo:** el 561 pasa a tener 6 trajes. El modelo es el mismo, porque `sx_file_id` usa el archivo 0 a partir del índice 4.
+- **Base:** `cv_find` ahora incluye el 159, de modo que la base del traje 6 tiene los 85M y las 150 000 de vida del traje 5.
+- **Kaioken hasta x20 en la base y en el 561 del traje 6:** ya existía (`mod_exhaustion_native.inc`).
+- **Test nuevo:** `port/tests/r84/test_costumes.c`.

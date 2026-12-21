@@ -176,7 +176,8 @@ static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
     if ((chara == 445 || chara == 446) && costume >= 4 && costume <= 6) {
         costume = (costume == 4) ? 0 : (costume == 5) ? 2 : 3;
     }
-    if ((chara == 160 || chara == 163 || chara == 281) && costume >= 4 && costume <= 6) {
+    /* Round 84b: the base (159) too, so Traje 6 has Traje 5's power and health in every form */
+    if ((chara == 159 || chara == 160 || chara == 163 || chara == 281) && costume >= 4 && costume <= 6) {
         costume = 4;
     }
     if ((chara == 483) && costume == 6) {
