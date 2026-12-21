@@ -328,6 +328,17 @@ static inline int32_t ai_r97_score(int32_t dealtPm, int32_t takenPm, int alive) 
     int32_t s = 500 + (dealtPm - takenPm) / 2 + (alive ? 50 : -50);
     return s < 0 ? 0 : s > 1000 ? 1000 : s;
 }
+/* Round 100: the draw of fighters weighs far more than 6 small multipliers (r99 logs: 623 vs 265 after 24 fights).
+   The part of the score a power gap explains is taken out: each doubling of power over the rivals' mean is worth
+   +150 (at most +-300). */
+static inline int32_t ai_r92_ilog2_q8(uint64_t x);
+static inline int32_t ai_r100_power_adj(int64_t own, int64_t rivals) {
+    int32_t d, a;
+    if (own <= 0 || rivals <= 0) return 0;
+    d = ai_r92_ilog2_q8((uint64_t)own) - ai_r92_ilog2_q8((uint64_t)rivals);
+    a = d * 150 / 256;
+    return a < -300 ? -300 : a > 300 ? 300 : a;
+}
 /* +1 the candidate takes over (better by over 2 standard errors), -1 dropped (worse by over 1, or maxN fights
    without a verdict), 0 more fights. */
 static inline int ai_r97_decide(int32_t cn, int64_t csum, int64_t csq, int32_t bn, int64_t bsum, int64_t bsq, int32_t minN, int32_t maxN) {

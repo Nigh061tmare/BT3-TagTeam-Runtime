@@ -157,7 +157,7 @@ int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
     { /* Round 99: stalled or frozen (mod_cpu_tactics_native.inc) */
         extern int Port_AutoBattleStalled(int frame);
         if (Port_AutoBattleStalled(sAbFrames + 1)) {
-            sAbStuck = 1;
+            sAbStuck = 2;
             return 1;
         }
     }
@@ -230,7 +230,7 @@ static void ab_finish(void) {
     else if (BattleResult_IsAborted()) winner = -2;
     else if (Port_ModSelectMulti()) winner = Port_ModSelectWinningTeam();
     else winner = BattleResult_HasWinner() ? BattleResult_GetWinnerSide() : -1;
-    if (winner == -3) snprintf(result, sizeof(result), "ATASCADA (15 min sin acabar, parada)");
+    if (winner == -3) snprintf(result, sizeof(result), "%s", sAbStuck == 2 ? "PARADA (nadie hacia dano o estaban congelados)" : "ATASCADA (15 min sin acabar, parada)");
     else if (winner == -2) snprintf(result, sizeof(result), "abandonada");
     else if (winner < 0) snprintf(result, sizeof(result), secs < 45 ? "empate (saltada o sin resultado)" : "empate");
     else snprintf(result, sizeof(result), "gana el equipo %d%s", winner + 1,

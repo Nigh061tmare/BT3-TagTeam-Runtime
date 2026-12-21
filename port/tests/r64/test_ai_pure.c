@@ -193,6 +193,8 @@ int main(void) {
       CHECK(ai_r98_ratio_q8(0, 0, 64, 1024) == 64, "T98_PRIOR_ONLY");
       for (k = 0; k < 30; k++) ai_r98_ratio(&u, &o, k % 4 != 0);
       CHECK(ai_r98_ratio_q8(u, o, 64, 1024) >= 141, "T98_VANISHER"); }
+    CHECK(ai_r100_power_adj(2000, 1000) >= 145 && ai_r100_power_adj(2000, 1000) <= 150 && ai_r100_power_adj(1000, 1000) == 0
+          && ai_r100_power_adj(1, 1000000) == -300 && ai_r100_power_adj(0, 5) == 0, "T100_POWER_ADJ");
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");

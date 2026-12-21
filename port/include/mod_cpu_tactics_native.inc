@@ -3072,9 +3072,12 @@ static void ct_r97_finish(void){int i,a,any=0;
  for(i=0;i<CT_N&&i<BtlChar_GetCount();i++){CtBrain *s=&sCtB[i];BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;int tk,sc,v;
   if(!sR97Set[i]||!s->r28At||!g)continue;
   tk=sCtTakenK[i][0]+sCtTakenK[i][1]+sCtTakenK[i][2];sc=ai_r97_score(s->stDealt,tk,g->health>0);a=sR97Arch[i];
+  {int j,m=0;long long own=Port_ActorEffectivePower(i),sum=0; /* Round 100: luck of the draw out */
+   for(j=0;j<BtlChar_GetCount()&&j<CT_N;j++)if(j!=i){long long p=Port_ActorEffectivePower(j);if(p>0){sum+=p;m++;}}
+   if(m){sc-=ai_r100_power_adj(own,sum/m);if(sc<0)sc=0;if(sc>1000)sc=1000;}}
   if(sR97Cand[i]){sR97[a].cn++;sR97[a].csum+=sc;sR97[a].csq+=(long long)sc*sc;}else{sR97[a].bn++;sR97[a].bsum+=sc;sR97[a].bsq+=(long long)sc*sc;}
   any=1;sR97Set[i]=0;
-  v=ai_r97_decide(sR97[a].cn,sR97[a].csum,sR97[a].csq,sR97[a].bn,sR97[a].bsum,sR97[a].bsq,24,120);
+  v=ai_r97_decide(sR97[a].cn,sR97[a].csum,sR97[a].csq,sR97[a].bn,sR97[a].bsum,sR97[a].bsq,40,160); /* Round 100: 40 a side */
   if(v){int p;sR97[a].trials++;
    if(v>0){sR97[a].accepts++;sR97[a].gen++;for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=sR97[a].cand[p];}
    fprintf(stderr,"bt3: cpu tune: archetype %d candidate %s after %d fights (mean %lld vs %lld): %d %d %d %d %d %d, generation %d\n",a,v>0?"TAKES OVER":"dropped",sR97[a].cn,

@@ -257,3 +257,9 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Turbo en toda la batalla:** ahora acelera también la vista del escenario, la presentación, el final y la escena del ganador (estados 0–5 de la secuencia). Solo actúa mientras existe una batalla (`Port_BtlSeqLive`), nunca en menús ni cargas.
 - **`auto_battles_skip_scenes`** (activado por defecto; solo con el turbo puesto): las peleas automáticas usan la secuencia de los modos 5–7, que ya trae el juego: sin presentación, sin charla y sin escena del ganador.
 - **`auto_battles_stall_sec`** (120 por defecto; 0 = nunca): si nadie hace daño durante esos segundos de combate, o nadie se mueve durante la cuarta parte (congelados), la pelea se da por abandonada y se sortean luchadores nuevos. Cuenta en tiempo de juego, así que en turbo funciona igual. Log: `auto battle: ... next fight`.
+
+## Ronda 100 — que el entrenamiento no aprenda de la suerte del sorteo
+- **El problema:** en los logs de r99, el arquetipo equilibrado aceptó su primer candidato tras 24 peleas con una media de 623 frente a 265. Una diferencia así es mucho mayor de lo que pueden dar 6 multiplicadores de ±12 %: casi seguro que la explica el sorteo, porque al candidato le tocaron luchadores más fuertes.
+- **Nota ajustada por poder:** a la nota se le resta lo que explica la diferencia de poder (`ai_r100_power_adj`): cada vez que el poder efectivo propio duplica la media de los rivales vale +150, con un máximo de ±300.
+- **Más peleas por veredicto:** el mínimo sube a 40 peleas por bando y el límite a 160.
+- **Log:** las peleas cortadas por estar paradas se apuntan como «PARADA», no como «ATASCADA (15 min)».
