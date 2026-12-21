@@ -1817,6 +1817,24 @@ void Port_KaiokenLook(s32 actor, s32 on, s32 burst) {
         Port_KaiokenWave(actor, st);
     }
 }
+/* Round 93/94: Hit's time and Dyspo's light speed, Kaioken-like but with no red: the (purple) aura bursts, the
+   powered-up sound, a shake and the wave at each start or step up; a small flare while it lasts. */
+void Port_SpeedStateLook(s32 actor, s32 burst, s32 level) {
+    extern BtlMemberChr *BtlChar_Get(s32);
+    extern void Port_KaiokenWave(int, int);
+    FxChr *chr = (FxChr *)BtlChar_Get(actor);
+    if (chr == NULL || BtlChar_GetObj(chr) == NULL) return;
+    EftAura_Command(chr->objId, 2);
+    if (burst) {
+        BtlChar_SetFxBit(chr, 0x15);
+        BtlCharSnd_PlayCommon(chr, 0x17);
+        if (level >= 2) BtlCharSnd_PlayCommon(chr, 0x14);
+        ChrCam_AddShake(chr, level >= 4 ? 4.5f : level >= 3 ? 3.5f : level >= 2 ? 2.8f : 2.0f, level >= 3 ? 0.40f : 0.25f);
+        Port_KaiokenWave(actor, level >= 4 ? 40 : level >= 3 ? 20 : 10);
+    } else {
+        ChrCam_AddShake(chr, 1.0f, 0.12f);
+    }
+}
 /* Round 39: x10 and up, every 6 s: the red aura flares and the body strains (a smaller burst, no sound). */
 void Port_KaiokenPulse(s32 actor) {
     extern BtlMemberChr *BtlChar_Get(s32);

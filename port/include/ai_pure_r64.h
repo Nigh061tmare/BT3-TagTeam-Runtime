@@ -277,6 +277,38 @@ static inline int ai_r89_route_bonus(int dmgPerMille) { return (dmgPerMille >= 8
 /* Round 89: a dropped route punished: 3% (30 per mille) or more lost within 60 ticks of the drop. */
 static inline int ai_r89_punished(int elapsed, int lossPerMille) { return (elapsed >= 0 && elapsed <= 60 && lossPerMille >= 30) ? 1 : 0; }
 
+/* Round 93: Hit's time, in game ticks (30 = 1 s). The anime's 0.1..0.5 s cannot be played in a fighting game: a
+   punish here lands 27..44 ticks after its opening (r89 log) and a chase 6..45, so the times are those of a fight.
+   mode 0 Salto Temporal (Manga): 1.0 s, the rival unaware the whole time, Hit at x2.
+   mode 1 Retraso del Tiempo (Manga): 1.5 s, the rival at 50% (75% if he has over twice Hit's power).
+   mode 2 Salto Temporal (Anime) by Pure Progress tier: 1.0 / 1.5 / 2.5 s, unaware 0.6 / 0.8 / 1.2 s.
+   Cooldown 12 / 10 / 9 / 9 s, never under twice the time plus 4 s. A rival over twice Hit's power: half the time
+   and he notices (no unaware part). */
+typedef struct { int32_t dur, blind, cd, rivalRatePct, selfRatePct; } AiR93Ts;
+static inline AiR93Ts ai_r93_ts(int mode, int tier, int strong) {
+    AiR93Ts t;
+    t.dur = 30; t.blind = 30; t.cd = 360; t.rivalRatePct = 100; t.selfRatePct = 200;
+    if (mode == 1) { t.dur = 45; t.blind = 0; t.rivalRatePct = strong ? 75 : 50; t.selfRatePct = 100; return t; }
+    if (mode == 2) {
+        if (tier >= 2) { t.dur = 75; t.blind = 36; t.cd = 270; }
+        else if (tier == 1) { t.dur = 45; t.blind = 24; t.cd = 270; }
+        else { t.dur = 30; t.blind = 18; t.cd = 300; }
+    }
+    if (strong) { t.dur /= 2; t.blind = 0; }
+    if (t.cd < t.dur * 2 + 120) t.cd = t.dur * 2 + 120;
+    return t;
+}
+/* Pure Progress: every Time Skip that lands is a stack; 3 stacks tier 1 (+10% damage), 6 tier 2 (+30%). */
+static inline int ai_r93_pp_tier(int stacks) { return stacks >= 6 ? 2 : stacks >= 3 ? 1 : 0; }
+static inline int ai_r93_pp_dmg_pct(int tier) { return tier >= 2 ? 30 : tier == 1 ? 10 : 0; }
+/* Round 94: Dyspo's Velocidad de la Luz Maxima by step (1, 2): speed, power, damage taken, ki per second. */
+static inline int ai_r94_dy_speed_pct(int tier) { return tier >= 2 ? 180 : tier == 1 ? 140 : 100; }
+static inline int ai_r94_dy_power_pct(int tier) { return tier >= 2 ? 10 : tier == 1 ? 5 : 0; }
+static inline int ai_r94_dy_taken_pct(int tier) { return tier >= 2 ? 20 : tier == 1 ? 10 : 0; }
+static inline int ai_r94_dy_ki_per_s(int tier) { return tier >= 2 ? 600 : tier == 1 ? 300 : 0; }
+#define AI_R94_DY_MAX_TICKS 450
+#define AI_R94_DY_COOLDOWN 600
+
 /* Round 92: power level in clashes. log2 in Q8 (integers only; x >= 1 so __builtin_clzll never sees 0). */
 static inline int32_t ai_r92_ilog2_q8(uint64_t x) {
     int msb; uint64_t frac;

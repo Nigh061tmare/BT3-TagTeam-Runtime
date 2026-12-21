@@ -45,6 +45,7 @@ static int sCpuChain[CT_N];
 /* Round-4 CPU refinements; each is gated by its own Port_Setting toggle (cpu_stamina_care, cpu_moro73_smart,
    cpu_ego_zenkai_press, cpu_skill_smart). The getters live in mod_exhaustion_native.inc (included later). */
 extern long long Port_ActorEffectivePower(int);
+extern int Port_HitTimeSkipStart(int,int);static int sR93CpuSaid[CT_N];
 extern int Port_FormStaminaOf(int),Port_FormDrainActive(int),Port_ActorEgo(int),Port_ActorZenkai(int),Port_ActorBrolyFury(int),Port_ActorMoroStacks(int),Port_HitTimeSkipReady(int);
 extern int Port_CpuSkillRegenWant(int),Port_CpuGohanRageWant(int),Port_ActorNeedsGrabCopy(int);
 /* btl_char_flag_clash.c: 1 while the actor is in, or about to enter, a clash (0xFA..0xFC, beam struggle). Nothing
@@ -1171,9 +1172,12 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int tgt=Port_CamTarget(i);BtlActJChr *en=(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt))?BtlChar_Get(tgt):0;
    if(!en||BtlChar_IsDead(en)){sCpuHitFollow[i]=0;continue;}
    int act=BtlAct_GetCurrent(c),eAct=BtlAct_GetCurrent(en);
-   int idle=((act==0||act==10||act==11||act==12||act==13)&&ct_read(c,0x94c)==-1&&BtlChar_IsFree(c)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c));
+   /* Round 93 (r89: 0 time skips in 38 fights, 3 of them with Hit): the old trigger wanted Hit standing idle within
+      30 at the very tick an attack began. Now: free (not attacking, not reeling) within 45 as the rival's attack or
+      dash starts (a beam or a rush: the Retraso del Tiempo for the Manga Hit), and on the offence up close. */
+   int idle=(BtlChar_IsFree(c)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!BtlAct_IsAttackId(act)&&!BtlAct_IsTechniqueId(act)&&!ct_in_hitstun(act)&&!ct_is_down(act));
    int prevE=sCpuHitLastEAct[i];
-   int eStart=(eAct!=prevE)&&(BtlAct_IsAttackId(eAct)||eAct==0x34);
+   int eStart=(eAct!=prevE)&&(BtlAct_IsAttackId(eAct)||eAct==0x34||BtlAct_IsTechniqueId(eAct));
    sCpuHitLastEAct[i]=eAct;
    float *p1=(float*)BtlChar_GetPos(c),*p2=(float*)BtlChar_GetPos(en),d2=999999.0f;
    if(p1&&p2){float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];d2=dx*dx+dy*dy+dz*dz;}
@@ -1182,26 +1186,25 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     if(idle&&d2<=42.0f*42.0f){sCpuHitFollow[i]=0;ct_attack(c,i,d2);fprintf(stderr,"bt3: cpu hit: actor%d time-skip punish\n",i);}
     continue;
    }
-   if(sCtB[i].hitDue){ /* the scheduled time-skip: still an attack coming? */
-    if(!ct_due(sCtB[i].hitDue))continue;
-    sCtB[i].hitDue=0;
-    if(idle&&(BtlAct_IsAttackId(eAct)||eAct==0x34)&&sCpuHitTsCd[i]==0&&d2<=30.0f*30.0f&&Port_HitTimeSkipReady(i)){
-     sCpuHitTsCd[i]=240;sCpuHitFollow[i]=120;BtlAct_SetQueue(c,0,36);ct_note(i,36);
-     fprintf(stderr,"bt3: cpu hit: actor%d vanishes behind actor%d (action%d)\n",i,tgt,eAct);}
-    continue;
-   }
-   if(idle&&eStart&&sCpuHitTsCd[i]==0&&d2<=30.0f*30.0f&&Port_HitTimeSkipReady(i)&&Port_Setting("cpu_reaction_humanize",1)>0){
-    sCtB[i].hitDue=ct_now()+4+ct_rand(i,0x4171u,5); /* 4..8 ticks even at max difficulty */
-    continue;
-   }
-   if(idle&&sCpuHitTsCd[i]==0&&d2<=30.0f*30.0f&&Port_HitTimeSkipReady(i)&&Port_Setting("cpu_character_ai",1)&&BtlAct_IsTechniqueId(prevE)&&!BtlAct_IsTechniqueId(eAct)&&ct_chance(i,0x4172u,20)){
-    sCpuHitTsCd[i]=240;sCpuHitFollow[i]=120;BtlAct_SetQueue(c,0,36);ct_note(i,36); /* counter as a technique ends */
-    fprintf(stderr,"bt3: cpu hit: actor%d counters the end of actor%d's technique\n",i,tgt);continue;
-   }
-   if(idle&&eStart&&sCpuHitTsCd[i]==0&&d2<=30.0f*30.0f&&Port_HitTimeSkipReady(i)){
-    sCpuHitTsCd[i]=240;sCpuHitFollow[i]=120;
-    BtlAct_SetQueue(c,0,36); /* 0x24: BtlAct_VanishBehindHandler */
-    fprintf(stderr,"bt3: cpu hit: actor%d vanishes behind actor%d (action%d)\n",i,tgt,eAct);
+   {BtlActJMember *hm=BtlMember_GetActive(c);int anime=hm&&hm->costume==4,ready=Port_HitTimeSkipReady(i);
+    if(sCtB[i].hitDue){ /* the scheduled reaction: still coming? */
+     if(!ct_due(sCtB[i].hitDue))continue;
+     sCtB[i].hitDue=0;
+     if(ready&&d2<=45.0f*45.0f&&(BtlAct_IsAttackId(eAct)||eAct==0x34||BtlAct_IsTechniqueId(eAct))){
+      int lag=!anime&&(BtlAct_IsTechniqueId(eAct)||eAct==0x34);
+      if(Port_HitTimeSkipStart(i,lag)){sCpuHitTsCd[i]=60;sCpuHitFollow[i]=lag?60:90;
+       if(!lag){BtlAct_SetQueue(c,0,36);ct_note(i,36);}
+       fprintf(stderr,"bt3: cpu hit: actor%d %s against actor%d (action 0x%X, d=%d)\n",i,lag?"slows time":"skips time",tgt,eAct,(int)ct_sqrtf(d2));}}
+     else if(sR93CpuSaid[i]++<6)fprintf(stderr,"bt3: cpu hit: actor%d lets it go: %s (d=%d, rival action 0x%X)\n",i,!ready?"his time is cooling":d2>45.0f*45.0f?"too far":"the attack is over",(int)ct_sqrtf(d2),eAct);
+     continue;
+    }
+    if(eStart&&sCpuHitTsCd[i]==0&&d2<=45.0f*45.0f&&ready){
+     if(idle){sCtB[i].hitDue=ct_now()+(Port_Setting("cpu_reaction_humanize",1)>0?3+ct_rand(i,0x4171u,4):1);continue;}
+     if(sR93CpuSaid[i]++<6)fprintf(stderr,"bt3: cpu hit: actor%d cannot answer actor%d's attack: busy (action 0x%X)\n",i,tgt,act);
+    }
+    /* on the offence: a rival up close and not attacking, now and then (more often the stronger his Pure Progress) */
+    if(idle&&ready&&sCpuHitTsCd[i]==0&&d2<=18.0f*18.0f&&!BtlAct_IsAttackId(eAct)&&ct_chance(i,0x4173u,anime?5:3)){
+     if(Port_HitTimeSkipStart(i,0)){sCpuHitTsCd[i]=60;ct_attack(c,i,d2);fprintf(stderr,"bt3: cpu hit: actor%d skips time on the offence (d=%d)\n",i,(int)ct_sqrtf(d2));}}
    }
   }
  }

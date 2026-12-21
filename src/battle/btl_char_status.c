@@ -377,7 +377,12 @@ f32 BtlStat_GetScale7(BtlStatChr *chr) {
 
 /* Curve row 8 at level 3. */
 f32 BtlStat_GetSpeedScale(BtlStatChr *chr) {
+#ifdef PORT
+    {extern float Port_ActorTimeRate(int); /* Round 93/94: Hit's time and Dyspo's light speed reach the dash too */
+     return PORT_STAT_ROW(chr, 8, BtlStat_EvalCurve(BtlStat_GetLevel3(chr), 8)) * Port_ActorTimeRate(*(const s32 *)(chr));}
+#else
     return PORT_STAT_ROW(chr, 8, BtlStat_EvalCurve(BtlStat_GetLevel3(chr), 8));
+#endif
 }
 
 /* Curve row 9 at level 5. */

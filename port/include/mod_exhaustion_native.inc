@@ -41,6 +41,11 @@ static int sSkillRegenLeft[EXH_N], sSkillRegenPerTick[EXH_N], sSkillRegenAcc[EXH
 static int sSkillRegenUses[EXH_N]; /* round 53: regenerations used this fight (the CPU: at most 2) */
 static int sGohanRageTicks[EXH_N], sGohanRageAtkPct[EXH_N], sGohanRageSuperPct[EXH_N], sGohanRageKi[EXH_N];
 static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
+/* Round 93/94: Hit's time (skip: his own clock at x2 and the rival unaware; lag: the rival's clock slowed), Pure
+   Progress stacks, Dyspo's light speed step. */
+static int sTsLeft[EXH_N], sTsBlind[EXH_N], sTsRate[EXH_N], sTsLanded[EXH_N], sLagLeft[EXH_N], sLagRate[EXH_N];
+static int sPpStacks[EXH_N], sR93PrevAct[EXH_N], sR93Said[EXH_N];
+static int sDyTier[EXH_N], sDyTicks[EXH_N], sDyCd[EXH_N];
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
 static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form burns per second (0: none) */
 static int sZeroStamina[EXH_N];     /* Round 48: frames spent in a draining form with no stamina left */
@@ -929,6 +934,7 @@ long long Port_ActorEffectivePower(int actor) {
             p += (m->chara == 357) ? ((p * z * 11) / 1800) : ((p * z) / 200);
         }
     }
+    if (m->chara == 544 && sDyTier[actor] > 0) p += (p / 100) * ai_r94_dy_power_pct(sDyTier[actor]); /* round 94 */
     return p;
 }
 
@@ -981,6 +987,104 @@ int Port_ActorBrolyFury(int actor) {
 static int sBrolyPeak[EXH_N];
 int Port_ActorBrolyFuryPeak(int actor) { return (actor >= 0 && actor < EXH_N) ? sBrolyPeak[actor] : 0; } /* round 90: the fight report */
 
+/* ---------------- Round 93/94: Hit's time and Dyspo's light speed ---------------- */
+static int r93_rival(int actor) {
+    extern int Port_CamTarget(int); extern int Port_IsEnemy(int, int);
+    int t = Port_CamTarget(actor);
+    return (t >= 0 && t < BtlChar_GetCount() && t != actor && Port_IsEnemy(actor, t)) ? t : -1;
+}
+/* Hit starts his time: wantLag 1 = the Retraso del Tiempo (Manga only). 1 if it started. */
+int Port_HitTimeSkipStart(int actor, int wantLag) {
+    extern int Port_ClashActorBusy(int);
+    extern void Port_SpeedStateLook(int, int, int);
+    BtlActJChr *c; BtlActJMember *m; int riv, strong = 0, mode, tier = 0; AiR93Ts t;
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive() || !Port_HitTimeSkipReady(actor)) return 0;
+    c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m || Port_ClashActorBusy(actor)) return 0; /* (frozen and scene checks: the callers) */
+    riv = r93_rival(actor);
+    if (riv >= 0) { long long a = Port_ActorEffectivePower(actor), b = Port_ActorEffectivePower(riv); strong = (a > 0 && b / 2 > a) ? 1 : 0; }
+    mode = (m->costume == 4) ? 2 : (wantLag ? 1 : 0);
+    if (mode == 1 && riv < 0) mode = 0;
+    if (mode == 2) tier = ai_r93_pp_tier(sPpStacks[actor]);
+    t = ai_r93_ts(mode, tier, strong);
+    sHitTimeSkipCd[actor] = t.cd;
+    if (mode == 1) { sLagLeft[riv] = t.dur; sLagRate[riv] = t.rivalRatePct; }
+    else { sTsLeft[actor] = t.dur; sTsBlind[actor] = t.blind; sTsRate[actor] = t.selfRatePct; sTsLanded[actor] = 0; }
+    Port_SpeedStateLook(actor, 1, mode == 2 ? 2 + tier : 1);
+    battle_log("HIT-TIME actor=%d mode=%s tier=%d ticks=%d unaware=%d strong=%d rival=%d", actor, mode == 1 ? "lag" : mode == 2 ? "anime-skip" : "skip", tier, t.dur, t.blind, strong, riv);
+    if (sR93Said[actor]++ < 12)
+        fprintf(stderr, "bt3: hit: actor%d %s: %d ticks, the rival unaware %d, cooldown %d%s\n", actor,
+                mode == 1 ? "Retraso del Tiempo (the rival's clock slows)" : "Salto Temporal (his own clock at x2)", t.dur, t.blind, t.cd, strong ? " (a rival over twice his power: halved)" : "");
+    return 1;
+}
+/* The rival does not see Hit inside the unaware part: no guard, no vanish, no Z-Counter against his blows. */
+int Port_TimeBlind(int att, int def) {
+    extern int Port_IsEnemy(int, int);
+    if (att < 0 || att >= EXH_N || def < 0 || def >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    return (sTsBlind[att] > 0 && Port_IsEnemy(att, def)) ? 1 : 0;
+}
+/* The fighter's own clock: animations (btl_char_mgr.c) and the movement speed row (btl_char_status.c). */
+float Port_ActorTimeRate(int actor) {
+    float r = 1.0f;
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 1.0f;
+    if (sTsLeft[actor] > 0) r *= (float)sTsRate[actor] / 100.0f;
+    if (sDyTier[actor] > 0) r *= (float)ai_r94_dy_speed_pct(sDyTier[actor]) / 100.0f;
+    if (sLagLeft[actor] > 0) r *= (float)sLagRate[actor] / 100.0f;
+    return r;
+}
+static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJChr *chr) {
+    extern void Port_SpeedStateLook(int, int, int);
+    int act = BtlAct_GetCurrent(chr), prev = sR93PrevAct[i], combo;
+    sR93PrevAct[i] = act;
+    if (sTsLeft[i] > 0) {
+        if (sTsBlind[i] > 0) sTsBlind[i]--;
+        if (--sTsLeft[i] == 0) battle_log("HIT-TIME-END actor=%d landed=%d", i, sTsLanded[i]);
+        else if (sTsLeft[i] % 10 == 0) Port_SpeedStateLook(i, 0, 1);
+    }
+    if (sLagLeft[i] > 0) sLagLeft[i]--;
+    if (sDyCd[i] > 0) sDyCd[i]--;
+    if (cid != 428) { sTsLeft[i] = sTsBlind[i] = 0; }
+    if (cid == 428 && Port_Setting("hit_time_skip", 1)) {
+        combo = kk_human_combo(i, chr); /* a person: L2 + Square = Salto Temporal, L2 + Square + Down = Retraso del Tiempo */
+        if (combo == 1 || combo == 2) Port_HitTimeSkipStart(i, combo == 2);
+        else if (act >= 0x20 && act <= 0x24 && !(prev >= 0x20 && prev <= 0x24)) Port_HitTimeSkipStart(i, 0); /* a vanish opens his time (CPU and person) */
+    }
+    if (m && m->chara == 544 && m->costume == 2 && Port_Setting("dyspo_light_speed", 1)) {
+        int want = sDyTier[i], ki = ct_read(g, 12), mx = ct_read(g, 4);
+        combo = kk_human_combo(i, chr); /* a person: L2 + Square up, L2 + Square + Down down, held 1 s off */
+        if (combo >= 0) {
+            if (combo == 1) want = want < 2 ? want + 1 : 2;
+            else if (combo == 2) want = want > 0 ? want - 1 : 0;
+            else if (combo == 3) want = 0;
+        } else if (BtlChar_FrameMod(15) == 0) { /* the CPU: by need, never automatic for a person */
+            int riv = r93_rival(i), hpLow = (mx > 0 && (long long)g->health * 100 / mx < 50);
+            if (want == 0 && riv >= 0 && ki >= 30000) want = (hpLow && ki >= 50000) ? 2 : 1;
+            else if (want == 1 && hpLow && ki >= 50000) want = 2;
+            if (want > 0 && ki < 8000) want = 0;
+        }
+        if (want > 0 && sDyTier[i] == 0 && sDyCd[i] > 0) want = 0; /* still cooling */
+        if (want != sDyTier[i]) {
+            if (want > sDyTier[i]) Port_SpeedStateLook(i, 1, want + 1);
+            if (want == 0) { sDyCd[i] = AI_R94_DY_COOLDOWN; sDyTicks[i] = 0; }
+            battle_log("DYSPO-LIGHT actor=%d step %d -> %d by=%s", i, sDyTier[i], want, combo >= 0 ? "human" : "cpu");
+            if (sR93Said[i]++ < 12) fprintf(stderr, "bt3: dyspo: actor%d light speed step %d -> %d (speed x%d.%d, ki %d/s)\n", i, sDyTier[i], want, ai_r94_dy_speed_pct(want) / 100, (ai_r94_dy_speed_pct(want) % 100) / 10, ai_r94_dy_ki_per_s(want));
+            sDyTier[i] = want;
+        }
+        if (sDyTier[i] > 0) {
+            if (++sDyTicks[i] % 30 == 0) {
+                int nk = ki - ai_r94_dy_ki_per_s(sDyTier[i]);
+                *(int *)((unsigned char *)g + 12) = nk > 0 ? nk : 0;
+                Port_SpeedStateLook(i, 0, sDyTier[i] + 1);
+                if (nk <= 0) sDyTicks[i] = AI_R94_DY_MAX_TICKS;
+            }
+            if (sDyTicks[i] >= AI_R94_DY_MAX_TICKS) {
+                battle_log("DYSPO-LIGHT actor=%d spent (%d ticks)", i, sDyTicks[i]);
+                sDyTier[i] = 0; sDyTicks[i] = 0; sDyCd[i] = AI_R94_DY_COOLDOWN;
+            }
+        }
+    } else if (sDyTier[i]) { sDyTier[i] = 0; sDyTicks[i] = 0; }
+}
+
 int Port_ActorMoroStacks(int actor) {
     return (actor >= 0 && actor < EXH_N) ? sMoroAbsorbed[actor] : 0;
 }
@@ -1021,7 +1125,7 @@ int Port_HitTimeSkipReady(int actor) {
     if (actor < 0 || actor >= EXH_N) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
-    return (m && m->chara == 428 && sHitTimeSkipCd[actor] == 0) ? 1 : 0;
+    return (m && m->chara == 428 && sHitTimeSkipCd[actor] == 0 && sTsLeft[actor] == 0 && Port_Setting("hit_time_skip", 1)) ? 1 : 0;
 }
 
 int Port_IsFormExhausted(int targetChara) {
@@ -1141,6 +1245,9 @@ void Port_FormExhaustionReset(void) {
         sHitCleanHits[i] = 0;
         sHitVanishTicks[i] = 0;
         sHitTimeSkipCd[i] = 0;
+        sTsLeft[i] = sTsBlind[i] = sTsLanded[i] = sLagLeft[i] = 0; sTsRate[i] = sLagRate[i] = 100; /* round 93 */
+        sPpStacks[i] = 0; sR93PrevAct[i] = -1; sR93Said[i] = 0;
+        sDyTier[i] = sDyTicks[i] = sDyCd[i] = 0;
         sFormDrainActive[i] = 0;
         sZeroStamina[i] = 0;
         sCopiedPower[i] = 0;
@@ -1878,14 +1985,31 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (hitIdx >= 0 && hitIdx < EXH_N && hitIdx != defSide) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
-        if (am && am->chara == 428 && (sHitCleanHits[hitIdx] >= 6 || sHitVanishTicks[hitIdx] > 0) && sHitTimeSkipCd[hitIdx] == 0) {
+        /* Round 93: the blows struck inside Hit's skipped time (was: one blow after 6 clean hits or a vanish) */
+        if (am && am->chara == 428 && sTsLeft[hitIdx] > 0) {
             hitTimeSkip = 1;
-            sHitCleanHits[hitIdx] = 0;
-            sHitVanishTicks[hitIdx] = 0;
-            sHitTimeSkipCd[hitIdx] = 180;
             amount = (int)((long long)amount * 115 / 100);
+            if (!sTsLanded[hitIdx]) {
+                sTsLanded[hitIdx] = 1;
+                if (am->costume == 4 && sPpStacks[hitIdx] < 99) {
+                    int t0 = ai_r93_pp_tier(sPpStacks[hitIdx]);
+                    sPpStacks[hitIdx]++;
+                    if (ai_r93_pp_tier(sPpStacks[hitIdx]) != t0) {
+                        extern void Port_SpeedStateLook(int, int, int);
+                        Port_SpeedStateLook(hitIdx, 1, 2 + ai_r93_pp_tier(sPpStacks[hitIdx]));
+                        battle_log("HIT-PURE-PROGRESS actor=%d stacks=%d tier=%d", hitIdx, sPpStacks[hitIdx], ai_r93_pp_tier(sPpStacks[hitIdx]));
+                        fprintf(stderr, "bt3: hit: actor%d Pure Progress tier %d (%d stacks): +%d%% damage, longer time skip\n", hitIdx, ai_r93_pp_tier(sPpStacks[hitIdx]), sPpStacks[hitIdx], ai_r93_pp_dmg_pct(ai_r93_pp_tier(sPpStacks[hitIdx])));
+                    }
+                }
+            }
+        }
+        if (am && am->chara == 428 && am->costume == 4) { /* Pure Progress: he keeps adapting */
+            int pp = ai_r93_pp_dmg_pct(ai_r93_pp_tier(sPpStacks[hitIdx]));
+            if (pp > 0) amount = (int)((long long)amount * (100 + pp) / 100);
         }
     }
+    if (defSide >= 0 && defSide < EXH_N && sDyTier[defSide] > 0) /* round 94: light speed burns his body */
+        amount = (int)((long long)amount * (100 + ai_r94_dy_taken_pct(sDyTier[defSide])) / 100);
     int preDefAmount = amount;
     if (dm && copy_grab_chara(dm->chara) && (sCopiedPower[defSide] > 0 || sCopiedBonus[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
@@ -2749,6 +2873,7 @@ void Port_FormExhaustionTick(void) {
         }
         if (g->health <= 0) continue;
         if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30f: the Estado Kaioken by need, Android Yamcha's reactor */
+        if (!Port_NetActive() && !BattleReplay_IsActive()) r93_tick(i, cid, m, g, chr); /* round 93/94: Hit's time, Dyspo's light speed */
         /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */
         if (sExhaustedActor[i]) {
             if (sExhaustedLanded[i] < 0) { if (cid != sExhaustedFrom[i]) sExhaustedLanded[i] = cid; }

@@ -1562,7 +1562,8 @@ void BtlChar_UpdateMotion(BtlMgrChr *chr) {
        the native warp pass below still applies this frame's authored placement. */
     { u64 at[2];int held=Port_StoryHeld(chr->side);
       if(held)memcpy(at,BtlChar_GetPos(chr),sizeof(at));
-      {extern float Port_StoryAnimRate(int);float r=Port_StoryAnimRate(chr->side);if(r>0){BtlAnim_SetObjRate(chr,r); /* +0x988 is also body scale: slow only the object animation. */}}
+      {extern float Port_StoryAnimRate(int);float r=Port_StoryAnimRate(chr->side);if(r>0){BtlAnim_SetObjRate(chr,r); /* +0x988 is also body scale: slow only the object animation. */}
+       else{extern float Port_ActorTimeRate(int);float tr=Port_ActorTimeRate(chr->side);if(tr!=1.0f)BtlAnim_SetObjRate(chr,tr);}} /* Round 93/94: Hit's time, Dyspo's light speed */
       BtlMove_UpdateAction(chr);
       if(held)memcpy(BtlChar_GetPos(chr),at,sizeof(at));
       {static int trace=-1,tick[16];extern char*getenv(const char*);extern void Port_Dbg3(const char*,int,int,int,int);extern float BtlAnim_GetProgress(BtlMgrChr*);

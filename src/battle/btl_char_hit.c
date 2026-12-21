@@ -713,8 +713,9 @@ s32 BtlHit_CheckDodge(HitChr *atk, HitChr *def) {
         paid = 0;
 #ifdef PORT
         /* Round 27ak: a CPU defender may read this attack and vanish (the window a guard press opens). */
-        {extern int Port_CpuHitDefense(int,int,int);
-         if (def->unk1068 <= 0 && (flags & 1) && BtlHit_GetHitNo(atk) == 0 &&
+        {extern int Port_CpuHitDefense(int,int,int),Port_TimeBlind(int,int);
+         if (Port_TimeBlind(atk->player, def->player)) def->unk1068 = 0; /* Round 93: he never saw Hit coming */
+         else if (def->unk1068 <= 0 && (flags & 1) && BtlHit_GetHitNo(atk) == 0 &&
              Port_CpuHitDefense(def->player, atk->player, BtlHit_IsFromBehind(atk, def) ? 0x10 : 0)) {
              def->unk1068 = 2;
          }}
@@ -858,6 +859,10 @@ s32 BtlHit_CheckGuard(HitChr *atk, HitChr *def, s32 *full) {
     s32 res;
 
     *full = 1;
+#ifdef PORT
+    {extern int Port_TimeBlind(int,int); /* Round 93: inside Hit's skipped time there is no guard and no Z-Counter */
+     if (Port_TimeBlind(atk->player, def->player)) { def->unk1070 = 0; return 0; }}
+#endif
     if (!BtlChar_IsFree(def)) {
         return 0;
     }

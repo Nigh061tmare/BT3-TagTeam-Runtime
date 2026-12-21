@@ -567,6 +567,12 @@ void EftAura_Setup(EftAuraWork *aura, s32 objId) {
     aura->scale *= Port_Beta8AuraMultiplier(BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
     {extern int Port_StoryExecutionAura(int);if(Port_StoryExecutionAura(objId))aura->scale*=.40f;}
     {extern int Port_StoryRescueAura(int);if(Port_StoryRescueAura(objId))aura->scale*=.55f;}
+    /* Round 93/94: Hit and Dyspo burn purple. The type's own colours keep their strength, in purple. */
+    {extern int Port_Setting(const char*,int);int ch=BtlCharApi_GetChara(objId);
+     if((ch==428||ch==544)&&Port_Setting("hit_dyspo_purple_aura",1)){int q;Vec4 *v[14];v[0]=&aura->colorStart;v[1]=&aura->colorEnd;
+      for(q=0;q<4;q++){v[2+q]=&aura->colorAlt[q];v[6+q]=&aura->sparkColor[q];v[10+q]=&aura->sparkColorAlt[q];}
+      for(q=0;q<14;q++){float l=v[q]->x;if(v[q]->y>l)l=v[q]->y;if(v[q]->z>l)l=v[q]->z;
+       if(q>=6){v[q]->x=l*.88f;v[q]->y=l*.62f;v[q]->z=l;}else{v[q]->x=l*.66f;v[q]->y=l*.24f;v[q]->z=l;}}}}
 #endif
 }
 

@@ -153,6 +153,13 @@ int main(void) {
     { int n = ai_r90_dud_step(0, 0, 0); n = ai_r90_dud_step(n, 0, 0); CHECK(n == 2 && !ai_r90_dud_broken(n), "T90_DUD_2_NOT_BROKEN");
       n = ai_r90_dud_step(n, 0, 0); CHECK(ai_r90_dud_broken(n), "T90_DUD_3"); CHECK(ai_r90_dud_step(2, 1, 0) == 0, "T90_DUD_RESET_ON_HIT"); }
     CHECK(!ai_r90_mp_ok(100000, 100000, 49997) && ai_r90_mp_ok(100000, 40000, 49997) && ai_r90_mp_ok(100000, 100000, 0), "T90_MP_FIT");
+    { AiR93Ts t = ai_r93_ts(0, 0, 0); CHECK(t.dur == 30 && t.blind == 30 && t.cd == 360 && t.selfRatePct == 200, "T93_MANGA_SKIP"); }
+    { AiR93Ts t = ai_r93_ts(1, 0, 0), u = ai_r93_ts(1, 0, 1); CHECK(t.dur == 45 && t.blind == 0 && t.rivalRatePct == 50 && u.rivalRatePct == 75 && u.dur == 45, "T93_MANGA_LAG"); }
+    { AiR93Ts a = ai_r93_ts(2, 0, 0), b = ai_r93_ts(2, 1, 0), c = ai_r93_ts(2, 2, 0);
+      CHECK(a.dur == 30 && a.blind == 18 && a.cd == 300 && b.dur == 45 && b.blind == 24 && b.cd == 270 && c.dur == 75 && c.blind == 36 && c.cd == 270, "T93_ANIME_TIERS"); }
+    { AiR93Ts s = ai_r93_ts(2, 2, 1); CHECK(s.dur == 37 && s.blind == 0 && s.cd >= s.dur * 2 + 120, "T93_STRONG_RIVAL_HALF_NO_BLIND"); }
+    CHECK(ai_r93_pp_tier(0) == 0 && ai_r93_pp_tier(3) == 1 && ai_r93_pp_tier(6) == 2 && ai_r93_pp_dmg_pct(2) == 30 && ai_r93_pp_dmg_pct(1) == 10, "T93_PURE_PROGRESS");
+    CHECK(ai_r94_dy_speed_pct(1) == 140 && ai_r94_dy_speed_pct(2) == 180 && ai_r94_dy_power_pct(2) == 10 && ai_r94_dy_taken_pct(1) == 10 && ai_r94_dy_ki_per_s(2) == 600 && AI_R94_DY_MAX_TICKS == 450 && AI_R94_DY_COOLDOWN == 600, "T94_DYSPO");
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");
