@@ -97,6 +97,20 @@ static void mh_target(ImDrawList *d,ImVec2 c,float r){
   d->AddLine(b,e,IM_COL32(255,219,120,210),1.1f*k);
  }
 }
+/* Round 114: a state bar over the head (Hit / Dyspo / form wear): a framed, rounded bar with a two-tone fill, quarter
+   marks, a white trail of what was just lost and a pulsing glow when critical. */
+static void mh_state_bar(ImDrawList *d,float cx,float y,float k,float f,ImU32 c0,ImU32 c1,float *trail,bool crit,float t,float alpha){
+ const float W=58*k,H=4.2f*k,R=2.1f*k;ImVec2 lo(cx-W*.5f,y),hi(cx+W*.5f,y+H);int A=(int)(255*alpha);
+ f=mh_clamp(f);
+ if(trail){if(*trail<f||*trail>1.f)*trail=f;else *trail+=(f-*trail)*.035f;}
+ if(crit){float p=.5f+.5f*sinf(t*9);d->AddRect(ImVec2(lo.x-1.6f*k,lo.y-1.6f*k),ImVec2(hi.x+1.6f*k,hi.y+1.6f*k),IM_COL32(255,40,40,(int)(A*(.25f+.45f*p))),R+1.6f*k,0,1.6f*k);}
+ d->AddRectFilled(ImVec2(lo.x-1*k,lo.y-1*k),ImVec2(hi.x+1*k,hi.y+1*k),IM_COL32(8,6,12,(int)(A*.82f)),R+1*k);
+ if(trail&&*trail>f+.002f)d->AddRectFilled(ImVec2(lo.x+W*f,lo.y),ImVec2(lo.x+W**trail,hi.y),IM_COL32(255,250,240,(int)(A*.75f)),R);
+ if(f>0){ImVec2 fe(lo.x+W*f,hi.y);d->AddRectFilledMultiColor(lo,fe,c0,c1,c1,c0);
+  d->AddRectFilled(lo,ImVec2(fe.x,lo.y+H*.38f),IM_COL32(255,255,255,(int)(A*.22f)));} /* the shine on top */
+ for(int q=1;q<4;q++){float x=lo.x+W*q*.25f;d->AddLine(ImVec2(x,lo.y+.6f*k),ImVec2(x,hi.y-.6f*k),IM_COL32(0,0,0,(int)(A*.55f)),1.f*k);}
+ d->AddRect(ImVec2(lo.x-1*k,lo.y-1*k),ImVec2(hi.x+1*k,hi.y+1*k),IM_COL32(255,235,200,(int)(A*.35f)),R+1*k,0,1.f*k);
+}
 static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bool layered,float t,bool effects,bool label,int actor){
  float hp=layered?(a.hp>0?(float)((a.hp-1)%10000+1)/10000:0):a.hpMax>0?(float)a.hp/a.hpMax:0;
  int layers=a.hp>0?(a.hp-1)/10000:0;float ki=a.kiMax>0?(float)a.ki/a.kiMax:0;
@@ -193,15 +207,24 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
    else if(a.speedKind==2){snprintf(sb,sizeof(sb),"%s",es?"TIEMPO RALENTIZADO":"TIME SLOWED");col=IM_COL32(130,150,255,250);bc=IM_COL32(110,130,255,235);}
    else{snprintf(sb,sizeof(sb),es?"VELOCIDAD DE LA LUZ %d/%d":"LIGHT SPEED %d/%d",a.speedLv,a.speedLvMax);col=a.speedLv>=3?IM_COL32(110,(int)(235*pulse),255,255):IM_COL32(235,(int)(100*pulse),255,255);bc=a.speedLv>=3?IM_COL32(90,230,255,240):IM_COL32(225,80,255,240);}
    mh_text(d,ImVec2(c.x,y),(a.speedLv>=3?8.5f:7.5f)*k,col,sb,true,170*k);
-   {ImVec2 lo(c.x-24*k,y+9*k);d->AddRectFilled(lo,ImVec2(lo.x+48*k,lo.y+2.5f*k),IM_COL32(20,10,35,190));d->AddRectFilled(lo,ImVec2(lo.x+48*k*f,lo.y+2.5f*k),f<.15f?IM_COL32(255,245,255,250):bc);}
+   {static float trS[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;ImU32 c0=(bc&0x00FFFFFFu)|0xF0000000u,c1=IM_COL32(255,240,255,245);
+    mh_state_bar(d,c.x,y+9*k,k,f,c0,f<.15f?IM_COL32(255,250,255,255):c1,&trS[ai],f<.15f,t,1.f);}
    if(a.speedKind==1&&a.speedBlind)mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(235,205,255,240),es?"El rival no le ve":"The rival cannot see him",true,120*k);
    else if(a.speedKind==3&&f<.12f&&fmodf(t,.4f)<.2f)mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(255,200,255,240),es?"KI BAJO":"LOW KI",true,90*k);
    y-=12*k;}
   else if(a.speedKind==4||a.speedKind==5){snprintf(sb,sizeof(sb),a.speedKind==4?(es?"Tiempo listo en %ds":"Time ready in %ds"):(es?"Velocidad lista en %ds":"Speed ready in %ds"),a.speedCd);
    mh_text(d,ImVec2(c.x,y),6*k,IM_COL32(190,160,230,220),sb,true,130*k);y-=10*k;}
-  if(a.wearBar>=0){float f=mh_clamp(a.wearBar/1000.f);bool blink=a.wearWarn==2&&fmodf(t,.4f)<.2f;ImU32 bc=a.wearWarn==2?IM_COL32(255,40,50,blink?120:250):a.wearWarn==1?IM_COL32(255,95,35,245):f<.5f?IM_COL32(255,145,0,235):IM_COL32(255,180,0,225);
-   ImVec2 lo(c.x-24*k,y+9*k);d->AddRectFilled(lo,ImVec2(lo.x+48*k,lo.y+2*k),IM_COL32(30,20,10,170));d->AddRectFilled(lo,ImVec2(lo.x+48*k*f,lo.y+2*k),bc);
-   if(a.wearWarn)mh_text(d,ImVec2(c.x,y+1*k),6*k,a.wearWarn==2?IM_COL32(255,90,90,blink?140:255):IM_COL32(255,150,70,240),es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT",true,120*k);}
+  if(a.wearBar>=0){ /* round 114: amber -> orange -> red, softer while the form is fresh, a trail of what was just lost */
+   static float trW[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.wearBar/1000.f),al=f>.6f?.62f:1.f;bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
+   ImU32 c0,c1;
+   if(a.wearWarn==2){c0=IM_COL32(170,10,25,blink?150:255);c1=IM_COL32(255,70,60,blink?150:255);}
+   else if(a.wearWarn==1){c0=IM_COL32(220,70,10,250);c1=IM_COL32(255,150,60,250);}
+   else if(f<.5f){c0=IM_COL32(230,110,0,(int)(240*al));c1=IM_COL32(255,175,40,(int)(240*al));}
+   else{c0=IM_COL32(235,150,0,(int)(235*al));c1=IM_COL32(255,215,90,(int)(235*al));}
+   mh_state_bar(d,c.x,y+10*k,k,f,c0,c1,&trW[ai],a.wearWarn==2,t,al);
+   if(a.wearWarn){float p=a.wearWarn==2?(.55f+.45f*sinf(t*9)):1.f;
+    mh_text(d,ImVec2(c.x,y+1*k),(a.wearWarn==2?6.6f:6.f)*k,a.wearWarn==2?IM_COL32(255,(int)(90*p),(int)(90*p),255):IM_COL32(255,165,80,245),
+     a.wearWarn==2?(es?"¡FORMA AL LÍMITE!":"FORM GIVING WAY!"):(es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT"),true,130*k);}}
  }
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}

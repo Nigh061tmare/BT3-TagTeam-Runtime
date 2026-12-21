@@ -2223,6 +2223,13 @@ static void mod_training_settings(){
  bool exhaustion=Port_Setting("form_exhaustion_enabled",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Form exhaustion and Ki fatigue"),&exhaustion)){Port_SettingSave("form_exhaustion_enabled",exhaustion);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Hyper-tension forms (SSJ3, 100% Power, Super Trunks, etc.) passively drain Ki. When Ki reaches 0, suffering a hard knockdown collapses the form to lower tiers or Base with a 10s recovery cooldown."));
+ {bool es0=Port_Setting("mod_language",1)==1,wb=Port_Setting("hud_form_wear_bar",1)!=0,wf=Port_Setting("form_wear_fatigue",1)!=0; /* round 114 */
+  if(!exhaustion)ImGui::BeginDisabled();
+  if(ImGui::Checkbox(es0?"Barra de desgaste de la forma (sobre la cabeza)":"Form wear bar (over the head)",&wb)){Port_SettingSave("hud_form_wear_bar",wb);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es0?"En toda forma que se desgasta: ámbar llena, naranja a la mitad, «FORMA AL LÍMITE» al 25 % y rojo parpadeante al 10 %. La parte blanca es lo que acabas de perder.":"On every form that wears: amber when full, orange at half, \"FORM AT ITS LIMIT\" at 25 % and blinking red at 10 %. The white part is what you just lost.");
+  if(ImGui::Checkbox(es0?"Fatiga al volver a transformarse":"Fatigue when transforming again",&wf)){Port_SettingSave("form_wear_fatigue",wf);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es0?"Si bajas de una forma que se desgasta y vuelves a subir, la nueva empieza al 75 % (cada vez menos, mínimo 37,5 %). Se recupera en unos 30 s en forma base.":"Stepping down from a wearing form and going up again starts the new one at 75 % (less each time, at least 37.5 %). It comes back in about 30 s in base form.");
+  if(!exhaustion)ImGui::EndDisabled();}
  {bool es=Port_Setting("mod_language",1)==1;
  ImGui::SeparatorText(es?"Cerebro de combate de la CPU":"CPU combat brain");
  auto cpuToggle=[&](const char *key,int def,const char *en,const char *esl){bool v=Port_Setting(key,def)!=0;if(ImGui::Checkbox(es?esl:en,&v)){Port_SettingSave(key,v);Port_SettingsWrite();}};

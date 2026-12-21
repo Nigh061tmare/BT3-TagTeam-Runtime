@@ -1899,8 +1899,31 @@ void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
     extern void Port_BattleAttackLog(int kind, int actor, int a, int b, int c);
     BtlSuperData *s = (BtlSuperData *)super_ptr;
     const BtlSuperData *u20 = (const BtlSuperData *)sU20UltimateMasenko;
+    extern int Port_Setting(const char *, int);
     u8 *su = (u8 *)s;
     int i;
+    /* Round 114: Goku Super's family (418..421, God 332, Blue 344, Blue Kaioken 363/364) only. Its techniques go to
+       the battle log when they load (SUPER-DATA / SUPER-KI), so a slot that never fires can be told from a slot that
+       cannot start. Blue (344)'s ultimate 0x2C6 begins and never fires (log: BEAM-INIT, then the watchdog 157 frames
+       later, 2 of 2): it takes the family's own working ultimate (Goku Super base 418's 0x2E8, which fired and hit 4
+       times in the same log), else U.20's, keeping its own ki cost and damage. */
+    if (s && (chara == 418 || chara == 419 || chara == 420 || chara == 421 || chara == 332 || chara == 344 || chara == 363 || chara == 364)) {
+        static BtlSuperData sGkUlt;
+        static int sGkUltOk;
+        Port_BattleAttackLog(13, chara, s->id[0], s->id[1], s->id[2]);
+        Port_BattleAttackLog(14, chara, s->ki[0], s->ki[1], s->ki[2]);
+        Port_BattleAttackLog(15, chara, s->type[0], s->type[1], s->type[2]);
+        if (chara == 418 && s->id[2] == 0x2E8) { sGkUlt = *s; sGkUltOk = 1; }
+        if (chara == 344 && s->id[2] == 0x2C6 && Port_Setting("goku_super_blue_ult_fix", 1)) {
+            int oldId = s->id[2], ki = s->ki[2], dmg = s->damage[2], gdmg = s->guardDamage[2];
+            port_copy_super_slot(s, 2, sGkUltOk ? &sGkUlt : u20, 2);
+            if (ki > 0) s->ki[2] = ki;
+            if (dmg > 0) { s->damage[2] = dmg; s->guardDamage[2] = gdmg; }
+            Port_BattleAttackLog(10, chara, 4, oldId, s->id[2]);
+        }
+        /* a ki cost no gauge can pay (over 7 bars or negative) blocks the technique for good: the family's slot cost */
+        for (i = 0; i < 3; i++) if (s->ki[i] < 0 || s->ki[i] > 70000) { int old = s->ki[i]; s->ki[i] = i == 2 ? 50000 : 25000; Port_BattleAttackLog(16, chara, i + 2, old, s->ki[i]); }
+    }
     /* Round 41: Jaco (526): his Blast 2 0x187 (the non-hitting type 1 shot above) and 0x1B7 (begun, never fired: 2 of 2,
        frozen 8..11 s) become the two that work in the logs (0x1D2, 0x1B3). */
     if (s && chara == 526) {

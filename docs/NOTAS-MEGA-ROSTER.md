@@ -347,3 +347,9 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - Barra de desgaste de forma (ambar a rojo) sobre la cabeza en toda forma que se desgasta; «FORMA AL LIMITE» al 25% y parpadeo al 10% (`hud_form_wear_bar`). Fatiga: bajar de una forma que se desgasta deja la siguiente subida a x0,75 (suelo 37,5%), se recupera en ~30 s (`form_wear_fatigue`).
 - Blue: Goku Super y Vegeta Super traje 3 (Resurreccion de F) no dominado (desgaste 5, como SSJ3); el resto de Blue sigue desgastandose a 4 (entre God 2 y el no dominado).
 - Auditoria de la CPU: `bt3_cpu_audit.tsv` (una linea por luchador CPU y pelea, escalon 2+) y `bt3_cpu_audit_summary.txt` (por escalon: peleas, % victorias del jugador, defensa, lecturas, castigos y veredicto). Test r113 27/27.
+
+## Round 114: Ultimate de Goku Super Blue, registro de tecnicas de la familia Goku Super, barra de desgaste mejorada
+- Solo la familia Goku Super (418-421, God 332, Blue 344, Blue Kaioken 363/364): sus tecnicas se escriben al cargar (SUPER-DATA / SUPER-KI / SUPER-TYPE en bt3_battle_events.log).
+- Blue (344): su Ultimate 0x2C6 empezaba y no disparaba nunca (BEAM-INIT y el vigilante a los 157 frames, 2 de 2). Usa el Ultimate de Goku Super base (0x2E8, que disparo y acerto en el mismo log) o, si no se ha cargado, el de U.20; conserva su coste de ki y su dano (`goku_super_blue_ult_fix`).
+- Un coste de ki imposible (mas de 7 barras o negativo) en esa familia se corrige (SUPER-KI-FIX). SSJ3 (421) no lanzo ningun disparo en 2 peleas; el log nuevo dira que tiene.
+- Barra de desgaste: interruptores en el menu (Barra de desgaste de la forma, Fatiga al volver a transformarse; desactivados si el desgaste esta apagado). Barra enmarcada y redondeada, degradado ambar/naranja/rojo, marcas de cuartos, estela blanca de lo que acabas de perder, brillo rojo pulsante al 10%, mas tenue cuando la forma esta fresca. Las barras de Hit/Dyspo usan el mismo estilo.

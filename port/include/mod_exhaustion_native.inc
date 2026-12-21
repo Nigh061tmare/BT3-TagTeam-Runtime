@@ -343,6 +343,14 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
         battle_log("GRAB-DASH actor=%d action=0x%X", actor, a);
     } else if (kind == 12) {
         battle_log("GRAB-HIT actor=%d opp=%d status=%d detail=%d", actor, a, b, c);
+    } else if (kind == 13) { /* round 114 */
+        battle_log("SUPER-DATA chara=%d ids=0x%X,0x%X,0x%X", actor, a, b, c);
+    } else if (kind == 14) {
+        battle_log("SUPER-KI chara=%d ki=%d,%d,%d", actor, a, b, c);
+    } else if (kind == 15) {
+        battle_log("SUPER-TYPE chara=%d types=%d,%d,%d", actor, a, b, c);
+    } else if (kind == 16) {
+        battle_log("SUPER-KI-FIX chara=%d slot=%d ki=%d -> %d", actor, a, b, c);
     }
 }
 
