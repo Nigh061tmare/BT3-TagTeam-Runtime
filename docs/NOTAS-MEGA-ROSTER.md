@@ -310,3 +310,8 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - **Síntoma:** crash del 21-12 a las 17:18 (r105), leyendo la dirección 6 en `BtlObjAnim_ZeroRootAxes`, llamada desde `BtlAnim_EnableHandle` dentro de `BtlAct_ClashLostHandler`.
 - **Causa:** un luchador del roster ampliado sin animación en esa capa no tiene `handle`. `BtlAnim_ApplyTableFlags` ya lo comprobaba, pero `BtlAnim_EnableHandle` no.
 - **Arreglo:** en el port, `BtlAnim_EnableHandle` no hace nada si no hay `handle`.
+
+## Ronda 108 — crash al cargar los efectos de una técnica
+- **Síntoma:** crash del 21-12 a las 18:16 en `EftEmit_LoadSet` (desde `EftBlastMgr_Init` / `EftShot_CreateSlotTask`), leyendo muy fuera de la memoria.
+- **Causa:** el paquete de efectos de un luchador tenía en su tabla un desplazamiento disparatado; `BtlScene_GetPackEntry` solo rechazaba los negativos.
+- **Arreglo:** una entrada a 32 MB o más se deja fuera (esa técnica se queda sin efecto visual) y se apunta en el log como `pack entry N points ... away`.

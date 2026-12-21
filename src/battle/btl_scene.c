@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "battle/eft_owner.h"
 #include "battle/battle.h"
 #include "battle/battle_setup.h"
@@ -295,6 +298,16 @@ s32 *BtlScene_GetPackEntry(s32 *base, s32 idx) {
     if (off >= 0x80000000u) {
         return NULL;
     }
+#ifdef PORT
+    /* Round 108 (crash 21-12 18:16 in EftEmit_LoadSet from EftBlastMgr_Init / EftShot_CreateSlotTask, reading far
+       past the heap): a pack of the larger roster whose offset table points hundreds of MB away. No pack comes near
+       32 MB; such an entry is left out (that technique without its effect set). */
+    if (off >= 0x2000000u) {
+        static int sSaid;
+        if (sSaid++ < 8) fprintf(stderr, "bt3: pack entry %d points %u bytes away: left out\n", (int)idx, (unsigned)off);
+        return NULL;
+    }
+#endif
     return (s32 *)((u8 *)base + ((off >> 2) << 2));
 }
 
