@@ -446,8 +446,22 @@ static void ct_r86_chase(int who,CtBrain *s,BtlActJChr *c,int now){
  if(ct_queue(c,who,0x34)){ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0x86Cu,3),8);sR86Chases[who]++;
   if(sR86Chases[who]<=12)fprintf(stderr,"bt3: cpu combo: actor%d r86 chases the route (d=%d, rival action 0x%X)\n",who,(int)s->d,s->eAct);}
 }
+/* Round 89 (learning v2): a route is judged by what it really did. A landing that took 8% of the rival's health or
+   more counts double; a drop that the rival punished (3% or more of this fighter's health within 2 s) counts as a
+   second failure. Both feed the UCB1 route weights (cbOk / cbTry), so each fighter keeps what works for it. */
+static int sR89DropAt[CT_N],sR89DropHp[CT_N],sR89DropMax[CT_N],sR89DropRoute[CT_N],sR89Said[CT_N],sR89StartHp[CT_N];
+static void ct_r89_punish_check(int who,CtBrain *s,BtlActJGauge *g,int now){
+ int at=sR89DropAt[who],loss;
+ if(!at||!g||sR89DropMax[who]<=0)return;
+ if(now-at>60){sR89DropAt[who]=0;return;}
+ loss=(int)((long long)(sR89DropHp[who]-g->health)*1000/sR89DropMax[who]);
+ if(!ai_r89_punished(now-at,loss))return;
+ sR89DropAt[who]=0;if(s->cbTry[sR89DropRoute[who]&7]<60000)s->cbTry[sR89DropRoute[who]&7]++;
+ if(sR89Said[who]++<8)fprintf(stderr,"bt3: cpu learn: actor%d r89 %s was punished (%d.%d%% in %d ticks): weighs less\n",who,kCbName[sR89DropRoute[who]&7],loss/10,loss%10,now-at);
+}
 static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int now,int n){
  int k;BtlActJChr *fe;
+ if(who>=0&&who<CT_N)ct_r89_punish_check(who,s,g,now);
  if(who>=0&&who<CT_N&&s->cbStep>=s->cbN)ct_r86_chase(who,s,c,now);
  if(s->cbStep>=s->cbN||s->holdButtons||s->press)return;
  k=s->cbStep;
@@ -468,6 +482,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
     s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;ct_stance_set(s,ST_DEFEND,30,now);return;}
    ct_stance_set(s,ST_COVER,35,now); /* round 67: a whiff covers */
    fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm, d=%d, rival action 0x%X)\n",who,kCbName[s->cbRoute&7],k,s->sensed?(int)s->d:-1,s->eAct);s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;
+   if(who>=0&&who<CT_N&&g){sR89DropAt[who]=now?now:1;sR89DropHp[who]=g->health;sR89DropMax[who]=ct_read(g,4);sR89DropRoute[who]=s->cbRoute&7;} /* Round 89 */
    /* Round 73 (competitive play): adapt when step 1 hits a frontal guard (grab 0xB5, low Ground Slash, or side-step). */
    if(s->sensed&&ct_is_guard_act((uint16_t)s->eAct)){int mx=ai_blocked_step1_mix(ct_band(who),(int)s->d,s->backSeen,(unsigned)ct_rand(who,0x73A1u,100));
     if(mx==1){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
@@ -489,6 +504,10 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
  if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;ct_stance_set(s,ST_PRESS,50,now); /* round 67 */
   if(s->lrBucket>0){sLrOk[s->lrBucket-1]++;s->lrBucket=0;}
   if(who>=0&&who<CT_N&&Port_Setting("cpu_route_chase",1))sR86ChaseAt[who]=now?now:1; /* Round 86 */
+  {BtlActJChr *fe2=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;BtlActJGauge *fg2=fe2?BtlMember_GetActiveGauge(fe2):0;int mx=fg2?ct_read(fg2,4):0; /* Round 89 */
+   if(fg2&&mx>0&&who>=0&&who<CT_N&&sR89StartHp[who]>0){int dpm=(int)((long long)(sR89StartHp[who]-fg2->health)*1000/mx); /* from the route's start (cbHp moves each step) */
+    if(ai_r89_route_bonus(dpm)){int r=s->cbRoute&7;if(s->cbOk[r]<60000)s->cbOk[r]++;if(s->cbTry[r]<60000)s->cbTry[r]++;
+     if(who>=0&&who<CT_N&&sR89Said[who]++<8)fprintf(stderr,"bt3: cpu learn: actor%d r89 %s took %d.%d%%: counts double\n",who,kCbName[r],dpm/10,dpm%10);}}}
   fprintf(stderr,"bt3: cpu combo: actor%d lands %s\n",who,kCbName[s->cbRoute&7]);}
 }
 /* Round 27an (logs: one combo route in two fights; they only ran in punish windows): when the game's own AI starts a
@@ -662,7 +681,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  }
  s->cbRoute=k;s->cbLast=k;if(s->cbTry[k]<60000)s->cbTry[k]++;
  ct_r29_learn_start(who);
- {BtlActJChr *fe=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;s->cbHp=fg?fg->health:0;}
+ {BtlActJChr *fe=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;s->cbHp=fg?fg->health:0;if(who>=0&&who<CT_N)sR89StartHp[who]=s->cbHp;} /* Round 89 */
  ct_note(who,0x70);
  fprintf(stderr,"bt3: cpu combo: actor%d starts %s (d=%d, rival action 0x%X)\n",who,kCbName[k],s->sensed?(int)s->d:-1,s->eAct);
  return 1;

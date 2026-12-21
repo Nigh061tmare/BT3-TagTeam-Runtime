@@ -165,3 +165,10 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Casillas seleccionables:** las nuevas se pueden elegir.
 - **Modelo:** `b8_model_costume_premap`. **Poder y vida:** `costume_power_override`, `chara_power_value`, `chara_power_format` y `Port_CostumeHealthMax`.
 - **Test:** `test_costumes.c` (10 comprobaciones).
+
+## Ronda 89 — aprendizaje v2
+- **Recompensa con el daño real:** una ruta que conecta y quita el 8 % o más de la vida del rival, medido desde el inicio de la ruta, cuenta doble en `cbOk`/`cbTry` (`ai_r89_route_bonus`).
+- **Castigo tras fallo:** si a una ruta fallida le sigue una pérdida del 3 % o más de la vida propia en 60 ticks, cuenta como un segundo fallo (`ai_r89_punished`).
+- **Efecto:** los pesos UCB1 de cada luchador favorecen lo que de verdad le funciona.
+- **Log:** `cpu learn: ... r89`.
+- **Tests:** `T89_ROUTE_BONUS`, `T89_PUNISHED` (91 comprobaciones).

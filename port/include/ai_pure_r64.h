@@ -272,6 +272,11 @@ static inline int ai_r87_fuse_weight(int timesPicked) {
     return 100 / (1 + timesPicked);
 }
 
+/* Round 89: a landed route that took 8% (80 per mille) of the rival's health or more counts double. */
+static inline int ai_r89_route_bonus(int dmgPerMille) { return (dmgPerMille >= 80 && dmgPerMille <= 1000) ? 1 : 0; }
+/* Round 89: a dropped route punished: 3% (30 per mille) or more lost within 60 ticks of the drop. */
+static inline int ai_r89_punished(int elapsed, int lossPerMille) { return (elapsed >= 0 && elapsed <= 60 && lossPerMille >= 30) ? 1 : 0; }
+
 /* Round 72: extend beam clash answer reach to 150 on Hard/Very Hard when ki >= 60000 for more beam struggles. */
 static inline int ai_beam_clash_reach(int band, int32_t ki) {
     return (band >= 3 && ki >= 60000) ? 150 : 90;

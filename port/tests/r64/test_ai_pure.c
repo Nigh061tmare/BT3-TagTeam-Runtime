@@ -147,6 +147,8 @@ int main(void) {
     CHECK(ai_r84_b2_reach_ok(30) && ai_r84_b2_reach_ok(45) && !ai_r84_b2_reach_ok(145) && !ai_r84_b2_reach_ok(1310) && !ai_r84_b2_reach_ok(-1), "T84_MP_B2_REACH");
     CHECK(ai_r86_chase_ok(10, 30, 1) && !ai_r86_chase_ok(3, 30, 1) && !ai_r86_chase_ok(50, 30, 1) && !ai_r86_chase_ok(10, 12, 1) && !ai_r86_chase_ok(10, 90, 1) && !ai_r86_chase_ok(10, 30, 0), "T86_CHASE");
     CHECK(ai_r87_fuse_weight(0) == 100 && ai_r87_fuse_weight(3) == 25 && ai_r87_fuse_weight(50) == 10 && ai_r87_fuse_weight(-4) == 100, "T87_FUSE_WEIGHT");
+    CHECK(ai_r89_route_bonus(80) && ai_r89_route_bonus(300) && !ai_r89_route_bonus(79) && !ai_r89_route_bonus(5000), "T89_ROUTE_BONUS");
+    CHECK(ai_r89_punished(20, 30) && !ai_r89_punished(61, 200) && !ai_r89_punished(20, 29) && !ai_r89_punished(-1, 100), "T89_PUNISHED");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }
