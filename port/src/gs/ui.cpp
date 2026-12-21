@@ -2290,6 +2290,7 @@ static void mod_struggle_settings(){
  int bp=Port_Setting("beam_struggle_cpu_power_percent",100),rp=Port_Setting("dash_struggle_cpu_power_percent",100);
  if(ImGui::SliderInt(mod_l10n("CPU beam strength"),&bp,25,200,"%d%%")){Port_SettingSave("beam_struggle_cpu_power_percent",bp);Port_SettingsWrite();}
  if(ImGui::SliderInt(mod_l10n("CPU rush strength"),&rp,25,200,"%d%%")){Port_SettingSave("dash_struggle_cpu_power_percent",rp);Port_SettingsWrite();}
+ {int pw=Port_Setting("clash_power_weight",64);if(ImGui::SliderInt((Port_Setting("mod_language",1)==1?"Peso del nivel de poder en choques":"Power level weight in clashes"),&pw,0,128,"%d")){Port_SettingSave("clash_power_weight",pw);Port_SettingsWrite();}} /* Round 92: 64 = +25% per doubling */
  bool buttons=Port_Setting("mod_clash_buttons",0)!=0;if(ImGui::Checkbox((Port_Setting("mod_language",1)==1?"Usar botones en los choques":"Use buttons in clashes"),&buttons)){Port_SettingSave("mod_clash_buttons",buttons);Port_SettingsWrite();}
  ImGui::TextWrapped(mod_l10n("Local fights only. CPU strength changes CPU scoring, never a human player's inputs. Online and recorded replays keep their original rules."));
  ImGui::SeparatorText(mod_l10n("Team assists"));

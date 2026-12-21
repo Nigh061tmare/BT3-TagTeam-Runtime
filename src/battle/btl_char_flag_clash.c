@@ -396,8 +396,17 @@ int Port_ClashCpuPoint(int actor,int frame,int beam){
 }
 static int port_clash_scale(int beam){int x;if(Port_NetActive()||BattleReplay_IsActive())return 1;x=Port_Setting(beam?"beam_struggle_length":"dash_struggle_length",0);return x==1?2:x==2?4:1;}
 extern int Port_AssistScore(int,int,int);
+#include "ai_pure_r64.h"
+/* Round 92: a clash weighs the fighters' power levels too (1v1 and with allies helping: the allies' share in
+   Port_AssistScore is added after). Setting clash_power_weight (0 off, 64 = +25% per doubling of power). */
+static int port_clash_power(BtlFlagChr*c,int n){extern long long Port_ActorEffectivePower(int);int w,o,f;
+ w=Port_Setting("clash_power_weight",64);if(w<=0||n<=0)return n;
+ o=(c->player==CLASH_P0)?CLASH_P1:CLASH_P0;if(o<0||o>=BtlChar_GetCount()||o==c->player)return n;
+ f=ai_r92_clash_factor_q8(Port_ActorEffectivePower(c->player),Port_ActorEffectivePower(o),w);
+ return (int)(((long long)n*f+128)>>8);}
 static int port_clash_count(BtlFlagChr*c,int n,int beam){int x;if(Port_NetActive()||BattleReplay_IsActive())return n;
  if(BtlCharApi_IsInputInjected(c->objId)){x=Port_Setting(beam?"beam_struggle_cpu_power_percent":"dash_struggle_cpu_power_percent",100);if(x<25)x=25;if(x>200)x=200;n=(int)((long long)n*x/100);}
+ n=port_clash_power(c,n);
  return Port_AssistScore(c->player,n,beam);
 }
 #else
