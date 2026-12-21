@@ -137,6 +137,10 @@ int Port_AutoBattleResume(void) {
     return v != NULL && v[0] == '1' && Port_AutoBattleOn();
 }
 int Port_AutoBattleDone(void) { return sAbNum; }
+/* Round 103: paired fights (mod_select_game.inc repeats a draw once): 0 alone, 1 the first, 2 its repeat. */
+static int sAbPair;
+void Port_AutoBattlePairSet(int phase) { sAbPair = phase; }
+int Port_AutoBattlePairPhase(void) { return sAbPending ? sAbPair : 0; }
 static void ab_pending_flush(void); static void ab_pending_write(const char *line); /* round 40 */
 void Port_AutoBattleBegin(const char *lineup) {
     sAbPending = 1;

@@ -160,7 +160,7 @@ int main(void) {
     { AiR93Ts s = ai_r93_ts(2, 2, 1); CHECK(s.dur == 37 && s.blind == 0 && s.cd >= s.dur * 2 + 120, "T93_STRONG_RIVAL_HALF_NO_BLIND"); }
     CHECK(ai_r93_pp_tier(0) == 0 && ai_r93_pp_tier(3) == 1 && ai_r93_pp_tier(6) == 2 && ai_r93_pp_dmg_pct(2) == 30 && ai_r93_pp_dmg_pct(1) == 10, "T93_PURE_PROGRESS");
     CHECK(ai_r94_dy_speed_pct(1) == 140 && ai_r94_dy_speed_pct(2) == 180 && ai_r94_dy_power_pct(2) == 10 && ai_r94_dy_taken_pct(1) == 10 && ai_r94_dy_ki_per_s(2) == 600 && AI_R94_DY_MAX_TICKS == 450 && AI_R94_DY_COOLDOWN == 600, "T94_DYSPO");
-    { int16_t a[AI_R97_P] = { 256, 256, 256, 256, 256, 256 }, b[AI_R97_P]; uint32_t rng = 12345u; int k, p, ok = 1, moved = 1;
+    { int16_t a[AI_R97_P] = { 256, 256, 256, 256, 256, 256, 256, 256, 256, 256 }, b[AI_R97_P]; uint32_t rng = 12345u; int k, p, ok = 1, moved = 1;
       for (k = 0; k < 200; k++) { int m = 0; ai_r97_mutate(a, b, 256, &rng);
         for (p = 0; p < AI_R97_P; p++) { if (b[p] < kR97Min[p] || b[p] > kR97Max[p] || b[p] % AI_R97_STEP) ok = 0; if (b[p] != a[p]) m = 1; }
         if (!m) moved = 0; }
@@ -174,7 +174,7 @@ int main(void) {
       CHECK(ai_r97_decide(120, cs * 3, cq * 3, 120, cs * 3, cq * 3, 24, 120) == -1 && ai_r97_decide(60, cs * 3 / 2, cq * 3 / 2, 60, cs * 3 / 2, cq * 3 / 2, 24, 120) == 0, "T97_DECIDE_TIE"); }
     CHECK(ai_r97_sigma(256, 5, 2) > 256 && ai_r97_sigma(512, 5, 0) < 512 && ai_r97_sigma(1024, 5, 5) == 1024 && ai_r97_sigma(256, 5, 0) == 256, "T97_SIGMA");
     { /* the whole loop on a noisy toy: the best is p0 = 384; it climbs there */
-      int16_t champ[AI_R97_P] = { 256, 256, 256, 256, 256, 256 }, cand[AI_R97_P]; uint32_t rng = 777u, nz = 99u; int32_t sigma = 256, tr = 0, ac = 0; int gen, k;
+      int16_t champ[AI_R97_P] = { 256, 256, 256, 256, 256, 256, 256, 256, 256, 256 }, cand[AI_R97_P]; uint32_t rng = 777u, nz = 99u; int32_t sigma = 256, tr = 0, ac = 0; int gen, k;
       for (gen = 0; gen < 60; gen++) { int64_t cs = 0, cq = 0, bs = 0, bq = 0; int cn = 0, bn = 0, v = 0;
         ai_r97_mutate(champ, cand, sigma, &rng);
         while (!v) { int s1, s2; uint32_t r1 = ai_r97_rng(&nz) % 301u, r2 = ai_r97_rng(&nz) % 301u;
@@ -232,6 +232,11 @@ int main(void) {
     CHECK(ai_r102_guard_wait(4) == 18 && ai_r102_back_pct(1) == 0 && ai_r102_back_pct(9) == 50, "T102_BACK_TABLES");
     CHECK(ai_r102_char_off(20, 2, 50, 150) == 1 && ai_r102_char_off(19, 0, 0, 500) == 0 && ai_r102_char_off(30, 5, 50, 150) == 0
           && ai_r102_char_off(30, 2, 100, 150) == 0, "T102_CHAR_OFF");
+    { int64_t s = 0, q = 0; int k; for (k = 0; k < 40; k++) { int d = 30 + (k % 2 ? 60 : -60); s += d; q += (int64_t)d * d; }
+      CHECK(ai_r103_paired(40, s, q, 30) == 1 && ai_r103_paired(40, -s, q, 30) == -1 && ai_r103_paired(20, s, q, 30) == 0, "T103_PAIRED");
+      s = 0; q = 0; for (k = 0; k < 40; k++) { int d = 5 + (k % 2 ? 200 : -200); s += d; q += (int64_t)d * d; }
+      CHECK(ai_r103_paired(40, s, q, 30) == 0, "T103_PAIRED_NOISE"); }
+    CHECK(kR97Min[9] == 64 && kR97Max[6] == 304 && ai_r97_clamp(7, 1000) == 352, "T103_PARAMS");
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");

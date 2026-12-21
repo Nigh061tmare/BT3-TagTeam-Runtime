@@ -403,9 +403,19 @@ static int ms_auto_pick_near(MsView *v,int slot,long long ref){
  v->pick[slot].chara=bc;v->pick[slot].costume=bk;memcpy(v->pick[slot].items,bi,sizeof(bi));return 1;
 }
 /* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
+/* Round 103: the paired A/B of the CPU tactics: a draw is fought twice in a row (cpu_paired_ab, on by default). */
+static MsView sMsPairV;static int sMsPairWant,sMsPairTeams,sMsPairSizes[4],sMsPairFair;
 static int ms_auto_draft(MsView *v){
- extern void Port_AutoBattleBegin(const char*);extern const char *Port_CharaName(int);
- int kind=Rand_Range(100),sizes[4],teams,t,i,k,total=0,at;char line[480];
+ extern void Port_AutoBattleBegin(const char*);extern const char *Port_CharaName(int);extern void Port_AutoBattlePairSet(int);
+ int kind=Rand_Range(100),sizes[4],teams,t,i,k,total=0,at,repeat=0;char line[480];
+ if(sMsPairWant&&Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_r101_tactics",1)){
+  sMsPairWant=0;teams=sMsPairTeams;for(t=0;t<4;t++)sizes[t]=sMsPairSizes[t];kind=sMsPairFair;
+  for(t=0;t<teams;t++)total+=sizes[t];
+  v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
+  memcpy(v->pick,sMsPairV.pick,sizeof(v->pick));repeat=1;
+  if(ms_commit_draft(v)){Port_AutoBattlePairSet(2);goto drawn;}
+  total=0;repeat=0;kind=Rand_Range(100);}
+ sMsPairWant=0;
  if(kind<50){teams=2;sizes[0]=sizes[1]=1;}
  else if(kind<75){teams=2;do{sizes[0]=1+Rand_Range(3);sizes[1]=1+Rand_Range(3);}while(sizes[0]+sizes[1]<3);}
  else{teams=3+Rand_Range(2);for(t=0;t<teams;t++)sizes[t]=1;}
@@ -422,9 +432,13 @@ static int ms_auto_draft(MsView *v){
   kind=fair;}
  if(!ms_commit_draft(v))return 0;
  ms_ab_recent_add(v); /* round 56 */
+ if(Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_r101_tactics",1)){ /* Round 103: kept for its repeat */
+  memcpy(sMsPairV.pick,v->pick,sizeof(v->pick));sMsPairTeams=teams;for(t=0;t<4;t++)sMsPairSizes[t]=t<teams?sizes[t]:0;sMsPairFair=kind;sMsPairWant=1;Port_AutoBattlePairSet(1);}
+ else Port_AutoBattlePairSet(0);
+ drawn:
  if(teams>2)at=snprintf(line,sizeof(line),"todos contra todos (%d)",teams);
  else at=snprintf(line,sizeof(line),"%d vs %d",sizes[0],sizes[1]);
- if(at<(int)sizeof(line)-1)at+=snprintf(line+at,sizeof(line)-at,"%s",kind?" (igualada)":" (al azar)");
+ if(at<(int)sizeof(line)-1)at+=snprintf(line+at,sizeof(line)-at,"%s%s",kind?" (igualada)":" (al azar)",repeat?" (repetida: tacticas al reves)":"");
  for(t=0;t<teams&&at<(int)sizeof(line)-1;t++){
   at+=snprintf(line+at,sizeof(line)-at," | equipo %d:",t+1);
   for(i=0;i<total&&at<(int)sizeof(line)-1;i++)if(v->pick[i].team==t){

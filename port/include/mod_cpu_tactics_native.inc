@@ -482,7 +482,7 @@ static void ct_r86_chase(int who,CtBrain *s,BtlActJChr *c,int now){
    for(k=2;k<4;k++)if(BtlAct_CanUseTechnique(c,k)){int a=BtlAct_GetTechniqueAction(c,k),kc=BtlSuper_GetKiCost(c,k);if(a>0&&!(a>=0x11B&&a<=0x120)&&kc>0&&(!cost||kc<cost)){cost=kc;fast=1;}}
    in.dist_q8=(int32_t)(s->d*256.0f);in.ticks_since_knockback=(uint16_t)(now-at>60000?60000:now-at);in.my_ki=mg?ct_read(mg,12):0;in.b2_cost=cost;
    in.opp_hp_pct=s->eHpPct;in.opp_in_knockback=(uint8_t)ct_in_hitstun(s->eAct);in.opp_recovered=(uint8_t)!ct_in_hitstun(s->eAct);in.b2_is_fast=(uint8_t)fast;
-   in.diff=(uint8_t)ct_band(who);in.p_min_ki_homing_q8=77;in.p_chase_max_ticks_q8=52*256;in.p_b2_finish_bias_q8=128;in.rng=ct_r101_rng(who,0x101Cu);
+   in.diff=(uint8_t)ct_band(who);in.p_min_ki_homing_q8=77;in.p_chase_max_ticks_q8=52*256;in.p_b2_finish_bias_q8=ct_r97_q(who,9,128);if(in.p_b2_finish_bias_q8>250)in.p_b2_finish_bias_q8=250;in.rng=ct_r101_rng(who,0x101Cu);
    stage=ai_r101_multistage_decide(&in);
    if(stage==AI_R101_STAGE2_FINISH_B2&&ct_super(c,who,0)){sR86ChaseAt[who]=0;sR91FreeAt[who]=0;ct_r101_begin(who,2);
     if(sR101Tries[who][2]<=6)fprintf(stderr,"bt3: cpu r101: actor%d finishes the knocked-away rival with a Blast 2 (d=%d, rival %d%%)\n",who,(int)s->d,s->eHpPct);return;}}
@@ -2064,7 +2064,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
   for(k=2;k<4;k++)if(BtlAct_CanUseTechnique(c,k)){int kc=BtlSuper_GetKiCost(c,k);if(kc>0&&(!cost||kc<cost))cost=kc;}
   in.dist_q8=(int32_t)(s->d*256.0f);in.diff=(uint8_t)ct_band(i);in.ticks_in_recov=(uint16_t)ai_r101_diff_delay_60(in.diff);in.est_recov_total=(uint16_t)(in.ticks_in_recov+40);
   in.my_ki=mg?ct_read(mg,12):0;in.b2_cost=cost;in.kind=AI_R101_PUNISH_WHIFF_B2;in.my_hitstun=(uint8_t)ct_in_hitstun(BtlAct_GetCurrent(c));in.opp_guard=(uint8_t)ct_is_guard_act((uint16_t)ea);
-  in.p_dash_max_dist_q8=36*256;in.p_win_margin_q8=256;in.p_commit_prob_q8=218;in.rng=ct_r101_rng(i,0x101Au);
+  in.p_dash_max_dist_q8=ct_r97_q(i,7,36*256);in.p_win_margin_q8=256;in.p_commit_prob_q8=ct_r97_q(i,6,218);if(in.p_commit_prob_q8>250)in.p_commit_prob_q8=250; /* Round 103: tuned */in.rng=ct_r101_rng(i,0x101Au);
   r=ai_r101_punish_decide(&in);
   if(r==AI_R101_PACT_FAST_B2&&ct_free(c,i)&&ct_super(c,i,0)){ct_r101_begin(i,0);s->punishCd=ct_now()+ct_jit(i,0x9A2u,20);
    if(sR101Tries[i][0]<=6)fprintf(stderr,"bt3: cpu r101: actor%d answers actor%d's whiffed super with a Blast 2 (d=%d)\n",i,s->tgt,(int)s->d);return;}
@@ -2083,7 +2083,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
    in.dist_q8=(int32_t)(s->d*256.0f);in.opp_ki=ct_read(eg,12);in.opp_rush_b2_cost=rc;in.my_ki=ct_read(mg,12);
    in.ticks_in_band=(uint16_t)(sR101BandAt[i]&&ct_now()-sR101BandAt[i]>jit?ct_now()-sR101BandAt[i]-jit:0);
    in.opp_has_rush_b2=1;in.opp_facing_me=(uint8_t)!Port_ActorBackTurnedTo(s->tgt,i);in.my_hitstun=(uint8_t)ct_in_hitstun(BtlAct_GetCurrent(c));in.diff=(uint8_t)ct_band(i);
-   in.p_band_tol_q8=tol*256;in.p_anticip_prob_q8=154;in.p_vanish_ki_q8=90;in.rng=ct_r101_rng(i,0x101Bu);
+   in.p_band_tol_q8=tol*256;in.p_anticip_prob_q8=ct_r97_q(i,8,154);in.p_vanish_ki_q8=90;in.rng=ct_r101_rng(i,0x101Bu);
    if(in.ticks_in_band>=12){r=ai_r101_rush_b2_read(&in);sR101BandAt[i]=0;
     if(r!=AI_R101_RUSH_NONE){s->beamSide^=1;
      if(ct_queue(c,i,s->beamSide?0x1C:0x1D)){ct_r101_begin(i,1);
@@ -3115,14 +3115,14 @@ static void ct_r97_load(void){FILE *f;int a,p;char tag[16];
  if(sR97Loaded)return;sR97Loaded=1;
  for(a=0;a<AI_R97_ARCH;a++){for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=256;sR97[a].sigma=256;sR97[a].gen=sR97[a].trials=sR97[a].accepts=sR97[a].toggle=0;}
  f=fopen("bt3_cpu_tune.txt","r");
- if(f){int ver=0;if(fscanf(f," BT3_TUNE v%d",&ver)==1&&ver==1){
+ if(f){int ver=0;if(fscanf(f," BT3_TUNE v%d",&ver)==1&&(ver==1||ver==2)){int np=ver==2?AI_R97_P:6; /* Round 103 */
    while(fscanf(f," %15s",tag)==1){int v[AI_R97_P];long long cs,cq,bs,bq;int cn,bn,g,sg,tr,ac;
     if(strcmp(tag,"arch")!=0||fscanf(f,"%d",&a)!=1||a<0||a>=AI_R97_ARCH)break;
     if(fscanf(f," gen %d sigma %d trials %d accepts %d",&g,&sg,&tr,&ac)!=4)break;
     sR97[a].gen=g;sR97[a].sigma=sg<128?128:sg>1024?1024:sg;sR97[a].trials=tr;sR97[a].accepts=ac;
-    if(fscanf(f," champ %d %d %d %d %d %d",&v[0],&v[1],&v[2],&v[3],&v[4],&v[5])!=6)break;
+    {char t2[16];int ok=fscanf(f," %15s",t2)==1&&!strcmp(t2,"champ");for(p=0;p<np&&ok;p++)ok=fscanf(f,"%d",&v[p])==1;if(!ok)break;for(p=np;p<AI_R97_P;p++)v[p]=256;}
     for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=ai_r97_clamp(p,v[p]);
-    if(fscanf(f," cand %d %d %d %d %d %d",&v[0],&v[1],&v[2],&v[3],&v[4],&v[5])!=6)break;
+    {char t2[16];int ok=fscanf(f," %15s",t2)==1&&!strcmp(t2,"cand");for(p=0;p<np&&ok;p++)ok=fscanf(f,"%d",&v[p])==1;if(!ok)break;for(p=np;p<AI_R97_P;p++)v[p]=256;}
     for(p=0;p<AI_R97_P;p++)sR97[a].cand[p]=ai_r97_clamp(p,v[p]);
     if(fscanf(f," stats %d %lld %lld %d %lld %lld",&cn,&cs,&cq,&bn,&bs,&bq)!=6)break;
     sR97[a].cn=cn;sR97[a].csum=cs;sR97[a].csq=cq;sR97[a].bn=bn;sR97[a].bsum=bs;sR97[a].bsq=bq;}}
@@ -3131,7 +3131,7 @@ static void ct_r97_load(void){FILE *f;int a,p;char tag[16];
   {int zero=1;for(p=0;p<AI_R97_P;p++)if(sR97[a].cand[p])zero=0;if(zero||same)ct_r97_new_cand(a);}}
  sR97Rng^=(uint32_t)ct_now()*2654435761u^(uint32_t)(sR97[0].gen*7919+sR97[1].gen*104729+sR97[2].cn*31+sR97[3].bn);}
 static void ct_r97_save(void){FILE *f=fopen("bt3_cpu_tune.txt.tmp","w");int a,p;
- if(!f)return;fprintf(f,"BT3_TUNE v1\n# Round 97: per archetype (0 rushdown, 1 balanced, 2 zoner, 3 giant): route odds, guard-grab wait, chase window, re-close, ki volley, approach dash (Q8, 256 = as written)\n");
+ if(!f)return;fprintf(f,"BT3_TUNE v2\n# Round 97/103: per archetype (0 rushdown, 1 balanced, 2 zoner, 3 giant): route odds, guard-grab wait, chase window, re-close, ki volley, approach dash, punish odds, punish dash reach, rush read odds, Blast 2 finish odds (Q8, 256 = as written)\n");
  for(a=0;a<AI_R97_ARCH;a++){fprintf(f,"arch %d gen %d sigma %d trials %d accepts %d\n champ",a,sR97[a].gen,sR97[a].sigma,sR97[a].trials,sR97[a].accepts);
   for(p=0;p<AI_R97_P;p++)fprintf(f," %d",sR97[a].champ[p]);fprintf(f,"\n cand");for(p=0;p<AI_R97_P;p++)fprintf(f," %d",sR97[a].cand[p]);
   fprintf(f,"\n stats %d %lld %lld %d %lld %lld\n",sR97[a].cn,(long long)sR97[a].csum,(long long)sR97[a].csq,sR97[a].bn,(long long)sR97[a].bsum,(long long)sR97[a].bsq);}
@@ -3166,7 +3166,8 @@ static void ct_r97_finish(void){int i,a,any=0;
    ct_r97_new_cand(a);}}
  if(any)ct_r97_save();}
 /* ---------------- Round 101: the tactics' A/B test and their tally ---------------- */
-typedef struct{int onN,offN,disabled;long long onS,onQ,offS,offQ;}CtR101Gate;
+typedef struct{int onN,offN,disabled,pN;long long onS,onQ,offS,offQ,pS,pQ;}CtR101Gate;
+static int sR103PairOn[CT_N],sR103PairHave[CT_N],sR103PairSc[CT_N],sR103PairScOk[CT_N],sR103PairArch[CT_N];
 static CtR101Gate sR101G[AI_R97_ARCH];
 static long long sR101Tot[5][4]; /* per tactic: tries, hits, dealt, taken (per mille), over all runs */
 static int sR101Loaded,sR101Toggle[AI_R97_ARCH];
@@ -3174,7 +3175,8 @@ static void ct_r101_load(void){FILE *f;int a,k;
  if(sR101Loaded)return;sR101Loaded=1;f=fopen("bt3_cpu_r101.txt","r");if(!f)return;
  {int ver=0;if(fscanf(f," BT3_R101 v%d",&ver)==1&&ver==1){
   for(a=0;a<AI_R97_ARCH;a++){int aa;CtR101Gate *G=&sR101G[a];if(fscanf(f," arch %d on %d %lld %lld off %d %lld %lld disabled %d",&aa,&G->onN,&G->onS,&G->onQ,&G->offN,&G->offS,&G->offQ,&G->disabled)!=8)break;}
-  for(k=0;k<5;k++){int kk;if(fscanf(f," tactic %d %lld %lld %lld %lld",&kk,&sR101Tot[k][0],&sR101Tot[k][1],&sR101Tot[k][2],&sR101Tot[k][3])!=5)break;}}}
+  for(k=0;k<5;k++){int kk;if(fscanf(f," tactic %d %lld %lld %lld %lld",&kk,&sR101Tot[k][0],&sR101Tot[k][1],&sR101Tot[k][2],&sR101Tot[k][3])!=5)break;}
+  {char t3[16];int aa,pn;long long ps,pq;while(fscanf(f," %15s %d %d %lld %lld",t3,&aa,&pn,&ps,&pq)==5)if(!strcmp(t3,"paired")&&aa>=0&&aa<AI_R97_ARCH){sR101G[aa].pN=pn;sR101G[aa].pS=ps;sR101G[aa].pQ=pq;}}}}
  fclose(f);
  f=fopen("bt3_cpu_r101_chars.txt","r"); /* Round 102 */
  if(f){int ver=0,ch,kk,v[4];if(fscanf(f," BT3_R101C v%d",&ver)==1&&ver==1)
@@ -3184,6 +3186,7 @@ static void ct_r101_save(void){FILE *f=fopen("bt3_cpu_r101.txt.tmp","w");int a,k
  if(!f)return;fprintf(f,"BT3_R101 v1\n# Round 101: tactics A/B per archetype (fights, score sum, sum of squares) and per tactic (A punish, B rush read, C extension): tries hits dealt taken\n");
  for(a=0;a<AI_R97_ARCH;a++){CtR101Gate *G=&sR101G[a];fprintf(f,"arch %d on %d %lld %lld off %d %lld %lld disabled %d\n",a,G->onN,G->onS,G->onQ,G->offN,G->offS,G->offQ,G->disabled);}
  for(k=0;k<5;k++)fprintf(f,"tactic %d %lld %lld %lld %lld\n",k,sR101Tot[k][0],sR101Tot[k][1],sR101Tot[k][2],sR101Tot[k][3]);
+ for(a=0;a<AI_R97_ARCH;a++)fprintf(f,"paired %d %d %lld %lld\n",a,sR101G[a].pN,sR101G[a].pS,sR101G[a].pQ); /* Round 103 */
  if(fclose(f)==0){remove("bt3_cpu_r101.txt");rename("bt3_cpu_r101.txt.tmp","bt3_cpu_r101.txt");}
  f=fopen("bt3_cpu_r101_chars.txt.tmp","w"); /* Round 102: per fighter and tactic (3 back in 1 v 1, 4 rush Blast 2 prediction) */
  if(f){int ch;fprintf(f,"BT3_R101C v1\n# chara tactic tries landed dealt taken (per mille)\n");
@@ -3194,7 +3197,11 @@ static void ct_r101_assign(int i){int a,k;CtBrain *s;
  for(k=0;k<5;k++)sR101Tries[i][k]=sR101Hits[i][k]=0;sR102GuardAt[i]=0;
  if(!Port_Setting("cpu_r101_tactics",1)||Port_NetActive()||BattleReplay_IsActive()||Port_TargetHuman(i))return;
  ct_r101_load();s=&sCtB[i];a=Port_ActorIsGiant(i)?3:(s->trait&CT_TR_ZONER)?2:(s->trait&CT_TR_RELENTLESS)?0:1;sR101Arch[i]=a;
- if(ct_r97_tuning()){sR101Toggle[a]^=1;sR101On[i]=sR101Toggle[a];sR101Ab[i]=1;}
+ if(ct_r97_tuning()){extern int Port_AutoBattlePairPhase(void);int ph=Port_AutoBattlePairPhase();
+  if(ph==2&&sR103PairHave[i]&&sR103PairArch[i]==a)sR101On[i]=!sR103PairOn[i]; /* Round 103: the repeat, switched the other way */
+  else{sR101Toggle[a]^=1;sR101On[i]=sR101Toggle[a];}
+  sR101Ab[i]=1;
+  if(ph==1){sR103PairOn[i]=sR101On[i];sR103PairHave[i]=1;sR103PairArch[i]=a;sR103PairScOk[i]=0;}else if(ph!=2)sR103PairHave[i]=0;}
  else sR101On[i]=!sR101G[a].disabled;}
 static void ct_r101_begin(int i,int k){int tk;
  if(i<0||i>=CT_N||k<0||k>4)return;sR101Tries[i][k]++;if(sR101TrAt[i])return;sR101TrChara[i]=ct_r102_chara(i);
@@ -3218,7 +3225,12 @@ static void ct_r101_finish(void){int i,any=0;
   if(m){sc-=ai_r100_power_adj(own,sum/m);if(sc<0)sc=0;if(sc>1000)sc=1000;}
   a=sR101Arch[i];G=&sR101G[a];sR101Ab[i]=0;any=1;
   if(sR101On[i]){G->onN++;G->onS+=sc;G->onQ+=(long long)sc*sc;}else{G->offN++;G->offS+=sc;G->offQ+=(long long)sc*sc;}
-  was=G->disabled;G->disabled=ai_r97_decide(G->offN,G->offS,G->offQ,G->onN,G->onS,G->onQ,60,1<<30)==1; /* off better by 2 SE */
+  {extern int Port_AutoBattlePairPhase(void);int ph=Port_AutoBattlePairPhase(); /* Round 103: paired differences */
+   if(ph==1&&sR103PairHave[i]){sR103PairSc[i]=sc;sR103PairScOk[i]=1;}
+   else if(ph==2&&sR103PairHave[i]&&sR103PairScOk[i]&&sR103PairArch[i]==a){long long df=sR101On[i]?sc-sR103PairSc[i]:sR103PairSc[i]-sc;G->pN++;G->pS+=df;G->pQ+=df*df;sR103PairHave[i]=sR103PairScOk[i]=0;}}
+  was=G->disabled;
+  if(G->pN>=30)G->disabled=ai_r103_paired(G->pN,G->pS,G->pQ,30)<0; /* the paired test once it has 30 pairs */
+  else G->disabled=ai_r97_decide(G->offN,G->offS,G->offQ,G->onN,G->onS,G->onQ,60,1<<30)==1; /* off better by 2 SE */
   if(was!=G->disabled)fprintf(stderr,"bt3: cpu r101: archetype %d tactics %s (on %lld over %d fights, off %lld over %d)\n",a,G->disabled?"SWITCHED OFF: they do worse":"back on",
      G->onN?G->onS/G->onN:0,G->onN,G->offN?G->offS/G->offN:0,G->offN);}
  if(any)ct_r101_save();}

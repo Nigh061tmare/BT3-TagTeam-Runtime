@@ -276,3 +276,17 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - llevar los 9 parámetros de las tácticas al auto-ajuste de la r97, cuando el A/B confirme que suman;
   - el A/B emparejado (la misma pareja de luchadores con las tácticas encendidas y apagadas), que necesita poder repetir sorteos;
   - el apagado por personaje.
+
+## Ronda 102 — rush apuntado, espalda en 1 contra 1, apagado por personaje
+- **E, Blast 2 de rush propia:** la CPU la lanza contando dónde estará el rival al arrancar el super (12 ticks), no dónde está ahora. Usa la velocidad de acercamiento y el alcance de 18 unidades, sin pasar nunca del doble de ese alcance. Un rival aturdido o en el suelo no se mueve; contra uno que está haciendo paso lateral o vanish, no la lanza. La regla antigua de «solo a 18 o menos» queda para cuando las tácticas están apagadas.
+- **D, espalda en 1 contra 1:** si el rival lleva un rato cubriéndose de frente a 14 unidades o menos (30, 24 o 18 ticks según la dificultad), la CPU lo rodea con la espiral del flanqueo de grupo, con un 30, 40 o 50 % de probabilidad. Si consigue verle la espalda, lanza la ruta forzada. Cuando hay más de dos luchadores, este trabajo lo sigue haciendo `ct_group`.
+- **Apagado por personaje:** hay un recuento por luchador y táctica en `bt3_cpu_r101_chars.txt`. Con 20 intentos o más, si la táctica acierta menos del 15 % y cuesta más del doble de lo que da, se apaga para ese luchador. En las peleas automáticas se sigue probando 1 de cada 4 veces, para ver si la cosa cambia.
+
+## Ronda 103 — parámetros de las tácticas en el auto-ajuste y prueba emparejada
+- **Auto-ajuste:** pasa a 10 multiplicadores por arquetipo. Los 4 nuevos son la probabilidad de castigar, el alcance del Dragon Dash de castigo, la probabilidad de leer el rush y la probabilidad de rematar con Blast 2. El archivo pasa a `BT3_TUNE v2`; uno v1 se sigue leyendo y los nuevos valores empiezan en 256.
+- **Prueba emparejada (`cpu_paired_ab`, activada por defecto):**
+  - cada sorteo de las peleas automáticas se pelea dos veces seguidas con los mismos luchadores, trajes y equipos;
+  - en la segunda, cada luchador lleva las tácticas al revés que en la primera, y en el log aparece como «(repetida: tacticas al reves)»;
+  - cada luchador da una diferencia de nota, la de con tácticas menos la de sin ellas;
+  - a partir de 30 pares por arquetipo, el apagado lo decide la media de esas diferencias con 2 errores estándar (`ai_r103_paired`); antes, la prueba sin emparejar de la r101;
+  - el escenario y la música sí cambian entre las dos peleas.

@@ -282,11 +282,11 @@ static inline int ai_r89_punished(int elapsed, int lossPerMille) { return (elaps
    4 charged ki volley odds, 5 approach dash odds. A (1+1)-ES: a mutated candidate plays against the champion in
    the auto battles; each fight is scored on the net damage (continuous: far less noisy than win/loss) and the
    candidate takes over only when it is better beyond two standard errors. Integers only. */
-#define AI_R97_P 6
+#define AI_R97_P 10 /* Round 103: + 6 punish odds, 7 punish dash reach, 8 rush read odds, 9 Blast 2 finish odds */
 #define AI_R97_ARCH 4
 #define AI_R97_STEP 16
-static const int16_t kR97Min[AI_R97_P] = { 128, 128, 128, 0, 64, 64 };
-static const int16_t kR97Max[AI_R97_P] = { 384, 512, 448, 256, 512, 448 };
+static const int16_t kR97Min[AI_R97_P] = { 128, 128, 128, 0, 64, 64, 128, 160, 128, 64 };
+static const int16_t kR97Max[AI_R97_P] = { 384, 512, 448, 256, 512, 448, 304, 352, 384, 448 };
 static inline int16_t ai_r97_clamp(int p, int32_t v) {
     if (p < 0 || p >= AI_R97_P) return 256;
     if (v < kR97Min[p]) v = kR97Min[p];
@@ -431,6 +431,18 @@ static inline int ai_r102_back_pct(int band) { static const int p[5] = { 0, 0, 3
 /* Per fighter and tactic: switched off when, over 20+ tries, it lands under 15% and costs over twice what it deals. */
 static inline int ai_r102_char_off(int32_t tries, int32_t hits, int32_t dealt, int32_t taken) {
     return tries >= 20 && hits * 100 < tries * 15 && taken > 2 * dealt;
+}
+
+/* ---- Round 103: the paired A/B. The same fight (fighters, costumes, teams) is run twice, every fighter's tactics
+   switched the other way the second time; each fighter gives one difference (score on - score off), from which the
+   fighters drawn cancel out. +1 on better beyond 2 standard errors, -1 worse, 0 not yet (minN pairs). */
+static inline int ai_r103_paired(int32_t n, int64_t sum, int64_t sq, int32_t minN) {
+    int64_t m, v;
+    if (n < minN || n <= 0) return 0;
+    m = sum * 10 / n; v = sq * 100 / n - m * m;
+    if (v < 1) v = 1;
+    if (m * m * n <= 4 * v) return 0;
+    return m > 0 ? 1 : -1;
 }
 
 /* Round 100: the draw of fighters weighs far more than 6 small multipliers (r99 logs: 623 vs 265 after 24 fights).
