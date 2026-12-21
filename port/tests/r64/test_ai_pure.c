@@ -237,6 +237,12 @@ int main(void) {
       s = 0; q = 0; for (k = 0; k < 40; k++) { int d = 5 + (k % 2 ? 200 : -200); s += d; q += (int64_t)d * d; }
       CHECK(ai_r103_paired(40, s, q, 30) == 0, "T103_PAIRED_NOISE"); }
     CHECK(kR97Min[9] == 64 && kR97Max[6] == 304 && ai_r97_clamp(7, 1000) == 352, "T103_PARAMS");
+    { /* Round 106: a learning file as the game writes it, read back past its comment line */
+      FILE *f = tmpfile(); int ver = 0, a = -1, g = -1; char tag[16] = { 0 };
+      if (f) { fputs("BT3_TUNE v2\n# Round 97/103: per archetype ...\n\n# another\narch 2 gen 5\n", f); rewind(f);
+        if (fscanf(f, " BT3_TUNE v%d", &ver) == 1) { ai_skip_hash_lines(f); if (fscanf(f, " %15s %d gen %d", tag, &a, &g) != 3) a = -1; }
+        fclose(f); }
+      CHECK(ver == 2 && !strcmp(tag, "arch") && a == 2 && g == 5, "T106_COMMENT_LINES_SKIPPED"); }
     CHECK(ai_r92_ilog2_q8(1) == 0 && ai_r92_ilog2_q8(0) == 0 && ai_r92_ilog2_q8(2) == 256 && ai_r92_ilog2_q8(1024) == 2560 && ai_r92_ilog2_q8(3) == 384, "T92_ILOG2");
     CHECK(ai_r92_clash_factor_q8(1000, 1000, 64) == 256 && ai_r92_clash_factor_q8(2000, 1000, 64) == 320 && ai_r92_clash_factor_q8(1000, 2000, 64) == 192, "T92_FACTOR_DOUBLING");
     CHECK(ai_r92_clash_factor_q8(1LL << 40, 1, 64) == 448 && ai_r92_clash_factor_q8(1, 1LL << 40, 64) == 128 && ai_r92_clash_factor_q8(0, 0, 64) == 256 && ai_r92_clash_factor_q8(5, 1, 0) == 256, "T92_FACTOR_CLAMP");

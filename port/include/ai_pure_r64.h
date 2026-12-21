@@ -4,6 +4,7 @@
 #ifndef AI_PURE_R64_H
 #define AI_PURE_R64_H
 #include <stdint.h>
+#include <stdio.h>
 
 /* ---- Round 64: aura flames. The count comes from the distance to a bone; a garbage bone position (a model just
    swapped, a node the new model lacks) made it millions (log: 15 s hang in EftAura_SpawnFlames, Majin Bra). */
@@ -443,6 +444,18 @@ static inline int ai_r103_paired(int32_t n, int64_t sum, int64_t sq, int32_t min
     if (v < 1) v = 1;
     if (m * m * n <= 4 * v) return 0;
     return m > 0 ? 1 : -1;
+}
+
+/* ---- Round 106: the learning files (r97 tune, r98 player, r101 tactics, r102 per fighter) carry a "# ..." line
+   under their header, and every loader stopped at it: what was learnt was dropped at each start of the game. Skips
+   blank space and whole lines that begin with '#', up to the next data. */
+static inline void ai_skip_hash_lines(FILE *f) {
+    int ch;
+    for (;;) {
+        do ch = fgetc(f); while (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t');
+        if (ch != '#') { if (ch != EOF) ungetc(ch, f); return; }
+        do ch = fgetc(f); while (ch != '\n' && ch != EOF);
+    }
 }
 
 /* Round 100: the draw of fighters weighs far more than 6 small multipliers (r99 logs: 623 vs 265 after 24 fights).

@@ -300,3 +300,8 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - **Síntoma:** crash del 21-12 a las 17:04, con un acceso inválido en `SDL3.dll` (leyendo `0xFFFFFFFFFFFFFFFF`) desde `upload_pending_group`, durante `vk_frame_end` (`GsGpu_FrameEnd`).
 - **Causa:** `tex_destroy` liberaba una textura cuyos píxeles aún esperaban en la cola de subida (`sPending`); en el siguiente fin de fotograma se escribía en la textura ya liberada. Con el turbo, los fotogramas sin dibujo hacen que la cola viva más, así que una textura podía crearse y liberarse antes de subirse.
 - **Arreglo:** al liberar una textura se quitan de la cola sus subidas pendientes y se liberan sus píxeles. Además, `tex_upload` rechaza una textura que no se llegó a crear.
+
+## Ronda 106 — el aprendizaje se perdía al cerrar el juego
+- **Fallo:** los archivos de aprendizaje de r97, r98, r101 y r102 (`bt3_cpu_tune.txt`, `bt3_player_profile.txt`, `bt3_cpu_r101.txt`, `bt3_cpu_r101_chars.txt`) llevan una línea `# ...` bajo la cabecera, y cada cargador se paraba en ella. Al arrancar, todo empezaba desde cero: solo se aprendía mientras el juego seguía abierto. El test de entonces no escribía esa línea, por eso no lo detectó.
+- **Arreglo:** `ai_skip_hash_lines` se salta los espacios y las líneas que empiezan por `#`, y la usan los cuatro cargadores. El test `T106_COMMENT_LINES_SKIPPED` lee un archivo escrito como lo escribe el juego. Comprobado también con copias de los archivos reales: se leen los 4 arquetipos de cada uno.
+- **Lo ya perdido no se recupera.** Por ejemplo, la generación 1 del arquetipo equilibrado de la tarde del 21-12 ya no está.

@@ -3116,7 +3116,7 @@ static void ct_r97_load(void){FILE *f;int a,p;char tag[16];
  for(a=0;a<AI_R97_ARCH;a++){for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=256;sR97[a].sigma=256;sR97[a].gen=sR97[a].trials=sR97[a].accepts=sR97[a].toggle=0;}
  f=fopen("bt3_cpu_tune.txt","r");
  if(f){int ver=0;if(fscanf(f," BT3_TUNE v%d",&ver)==1&&(ver==1||ver==2)){int np=ver==2?AI_R97_P:6; /* Round 103 */
-   while(fscanf(f," %15s",tag)==1){int v[AI_R97_P];long long cs,cq,bs,bq;int cn,bn,g,sg,tr,ac;
+   while((ai_skip_hash_lines(f),fscanf(f," %15s",tag))==1){int v[AI_R97_P];long long cs,cq,bs,bq;int cn,bn,g,sg,tr,ac; /* Round 106 */
     if(strcmp(tag,"arch")!=0||fscanf(f,"%d",&a)!=1||a<0||a>=AI_R97_ARCH)break;
     if(fscanf(f," gen %d sigma %d trials %d accepts %d",&g,&sg,&tr,&ac)!=4)break;
     sR97[a].gen=g;sR97[a].sigma=sg<128?128:sg>1024?1024:sg;sR97[a].trials=tr;sR97[a].accepts=ac;
@@ -3173,13 +3173,13 @@ static long long sR101Tot[5][4]; /* per tactic: tries, hits, dealt, taken (per m
 static int sR101Loaded,sR101Toggle[AI_R97_ARCH];
 static void ct_r101_load(void){FILE *f;int a,k;
  if(sR101Loaded)return;sR101Loaded=1;f=fopen("bt3_cpu_r101.txt","r");if(!f)return;
- {int ver=0;if(fscanf(f," BT3_R101 v%d",&ver)==1&&ver==1){
+ {int ver=0;if(fscanf(f," BT3_R101 v%d",&ver)==1&&ver==1){ai_skip_hash_lines(f); /* Round 106 */
   for(a=0;a<AI_R97_ARCH;a++){int aa;CtR101Gate *G=&sR101G[a];if(fscanf(f," arch %d on %d %lld %lld off %d %lld %lld disabled %d",&aa,&G->onN,&G->onS,&G->onQ,&G->offN,&G->offS,&G->offQ,&G->disabled)!=8)break;}
   for(k=0;k<5;k++){int kk;if(fscanf(f," tactic %d %lld %lld %lld %lld",&kk,&sR101Tot[k][0],&sR101Tot[k][1],&sR101Tot[k][2],&sR101Tot[k][3])!=5)break;}
   {char t3[16];int aa,pn;long long ps,pq;while(fscanf(f," %15s %d %d %lld %lld",t3,&aa,&pn,&ps,&pq)==5)if(!strcmp(t3,"paired")&&aa>=0&&aa<AI_R97_ARCH){sR101G[aa].pN=pn;sR101G[aa].pS=ps;sR101G[aa].pQ=pq;}}}}
  fclose(f);
  f=fopen("bt3_cpu_r101_chars.txt","r"); /* Round 102 */
- if(f){int ver=0,ch,kk,v[4];if(fscanf(f," BT3_R101C v%d",&ver)==1&&ver==1)
+ if(f){int ver=0,ch,kk,v[4];if(fscanf(f," BT3_R101C v%d",&ver)==1&&ver==1&&(ai_skip_hash_lines(f),1))
   while(fscanf(f," %d %d %d %d %d %d",&ch,&kk,&v[0],&v[1],&v[2],&v[3])==6)if(ch>=0&&ch<CT_R102_CH&&kk>=0&&kk<5){int q;for(q=0;q<4;q++)sR102Tal[ch][kk][q]=v[q];}
   fclose(f);}}
 static void ct_r101_save(void){FILE *f=fopen("bt3_cpu_r101.txt.tmp","w");int a,k;
@@ -3240,7 +3240,7 @@ static int ct_r98_human(int i){extern int Port_ActorHumanDriven(int);extern int 
 static void ct_r98_load(int slot){FILE *f;char tag[16];int sl;
  if(slot<0||slot>=4||sR98[slot].loaded)return;sR98[slot].loaded=1;
  f=fopen("bt3_player_profile.txt","r");if(!f)return;
- {int ver=0;if(fscanf(f," BT3_PLAYER v%d",&ver)==1&&ver==1)
+ {int ver=0;if(fscanf(f," BT3_PLAYER v%d",&ver)==1&&ver==1&&(ai_skip_hash_lines(f),1))
   while(fscanf(f," %15s %d",tag,&sl)==2&&!strcmp(tag,"slot")){unsigned v[13];int q;
    if(fscanf(f,"%u %u %u %u %u %u %u %u %u %u %u %u %u",&v[0],&v[1],&v[2],&v[3],&v[4],&v[5],&v[6],&v[7],&v[8],&v[9],&v[10],&v[11],&v[12])!=13)break;
    if(sl==slot){for(q=0;q<AI_R98_PB;q++)sR98[slot].pb[q]=(uint16_t)(v[q]>65000u?65000u:v[q]);sR98[slot].vanU=(uint16_t)v[5];sR98[slot].vanO=(uint16_t)v[6];
