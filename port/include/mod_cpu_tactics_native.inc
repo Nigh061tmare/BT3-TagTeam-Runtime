@@ -3045,6 +3045,9 @@ static int Port_CpuFormAllowed(BtlActJChr*c,int slot){
 #ifdef PORT
 /* All native/custom pairs use their authored recipes and the ordinary fusion commit. Never
    steal a human partner; strength pressure uses native HP/ki and form tiers. */
+/* Round 87: how many times each fusion result was picked this session (variety), and the switch (cpu_fuse_variety). */
+static int sR87FusePicks[1024];
+static int Port_SettingFuseVariety(void){return Port_Setting("cpu_fuse_variety",1)!=0;}
 static int Port_CpuTryFusion(BtlActJChr*c){
  extern int Port_FusionPartnerActor(int,int),Port_FusionConsumedActor(int),Port_FormPresentationOwner(void);
  int who=c->player,cid,action,target,k,slot,start,member,partner,ef,et,family,tier,score;BtlActJChr*enemy,*ally;BtlActJGauge*g,*eg;
@@ -3079,6 +3082,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  if(!isEmergency&&fuThreat>0&&ct_can_reach_power(c,fuThreat))return 0;
  if(!isEmergency&&Port_Setting("cpu_transform_windows",1)&&!ct_safe_window(who,target)){if(++sCtB[who].fuWait<15)return 0;}
  sCtB[who].fuWait=0;
+ /* (Round 87: see below, the weighted pick among the matching results) */
  /* Round 18: every recipe is weighed instead of rotating through the slots (which made the first listed fusion,
     usually Gogeta, the habitual pick): the weakest result that still matches the foe, else the strongest; results
     within 15% of each other are a coin flip, so the choice is not scripted. */
@@ -3108,13 +3112,19 @@ static int Port_CpuTryFusion(BtlActJChr*c){
    if(!isEmergency&&sCpuLastFuseRes[who]==r+1&&sCpuLastFuseAge[who]<=sCpuTactics[who].age)continue;
    cSlot[nc]=slot;cMem[nc]=member;cPart[nc]=partner;cRes[nc]=r;cPow[nc]=Port_CharaPowerValue(r,sm->costume);nc++;}
  }
- for(j=0;j<nc;j++){ /* weakest result that matches the foe */
+ /* Round 87 (user: "always Gogeta, almost never Vegetto"): every result that matches the foe is a candidate, picked
+    by weight; a result already picked this session weighs less (Gogeta 3 times: 25 vs 100 for Vegetto). Powers
+    are compared as long long; the weights never depend on their size. */
+ if(Port_SettingFuseVariety()){int wsum=0,wj[3],r;
+  for(j=0;j<nc;j++){wj[j]=(fuThreat<=0||cPow[j]>=fuThreat)?ai_r87_fuse_weight(sR87FusePicks[cRes[j]&1023]):0;wsum+=wj[j];}
+  if(wsum>0){r=ct_rand(who,0xF87u,wsum);for(j=0;j<nc;j++){if(r<wj[j]){best=j;break;}r-=wj[j];}}}
+ if(best<0)for(j=0;j<nc;j++){ /* weakest result that matches the foe */
   if(fuThreat>0&&cPow[j]>=fuThreat&&(best<0||cPow[j]<cPow[best]))best=j;}
  if(best<0)for(j=0;j<nc;j++)if(best<0||cPow[j]>cPow[best])best=j; /* none matches: the strongest */
- if(best>=0&&nc>1){int alt=-1;
+ if(best>=0&&nc>1&&!Port_SettingFuseVariety()){int alt=-1;
   for(j=0;j<nc;j++)if(j!=best&&cPow[j]>0&&cPow[best]>0&&cPow[j]*100>=cPow[best]*85&&cPow[j]*85<=cPow[best]*100&&(fuThreat<=0||(cPow[j]>=fuThreat)==(cPow[best]>=fuThreat)))alt=j;
   if(alt>=0&&ct_chance(who,0xF05u,50))best=alt;}
- if(best>=0&&BtlAct_QueueFusion(c,cSlot[best],cMem[best])){sCpuFusionEval[who]=sCpuTactics[who].age+240;sCpuLastFuseRes[who]=cRes[best]+1;sCpuLastFuseAge[who]=sCpuTactics[who].age;
+ if(best>=0&&BtlAct_QueueFusion(c,cSlot[best],cMem[best])){sCpuFusionEval[who]=sCpuTactics[who].age+240;if(sR87FusePicks[cRes[best]&1023]<1000)sR87FusePicks[cRes[best]&1023]++;sCpuLastFuseRes[who]=cRes[best]+1;sCpuLastFuseAge[who]=sCpuTactics[who].age;
   fprintf(stderr,"bt3: cpu fusion: actor%d partner%d slot%d -> %d (power %lld vs %lld, %d options) %s\n",who,cPart[best],cSlot[best],cRes[best],cPow[best],fuThreat,nc,isEmergency?"emergency fusion":"under pressure");return 1;}
  }return 0;
 }

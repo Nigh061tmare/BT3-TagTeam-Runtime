@@ -151,3 +151,8 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - **Persecución tras una ruta conectada:** si el rival sale despedido (distancia de 16 a 70) y sigue aturdido, entre 6 y 45 ticks después la CPU hace un Dragon Dash y luego un rush (`r86 chases the route`, una vez por ruta). Se desactiva con `cpu_route_chase=0`.
 - **Variedad:** el sesgo hacia «rush > rushing technique» cuando el rival tiene 2 barras de ki baja de ×1,8 a ×1,35, y suma peso a «rush > technique > second rush». En la r83c esa ruta fue 74 de 89.
 - **Test:** `T86_CHASE` (88 comprobaciones; 18 líneas de tests con la de trajes).
+
+## Ronda 87 — variedad de fusiones
+- **Selector:** antes elegía siempre «la más débil que iguale la amenaza», así que casi siempre salía Gogeta. Ahora todas las fusiones que igualan la amenaza son candidatas y se sortean por peso. Una fusión ya elegida en la sesión pesa menos (`ai_r87_fuse_weight`: 100, 50, 33, 25… mínimo 10). Los poderes se comparan en `long long` y los pesos no dependen de su magnitud (el desbordamiento que señalé en la propuesta de Neon). Se desactiva con `cpu_fuse_variety=0`.
+- **HD por transferencia de paleta:** NO implementado todavía. Usar el HD de otra paleta pondría colores equivocados; hace falta el recoloreado (tinte o mezcla de los 2 colores más cercanos), que es trabajo fuera de línea con el pack. Por ahora solo se frena el volcado de variantes (r84).
+- **Test:** `T87_FUSE_WEIGHT`.

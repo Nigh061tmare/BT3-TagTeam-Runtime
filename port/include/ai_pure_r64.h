@@ -265,6 +265,13 @@ static inline int ai_r86_chase_ok(int elapsed, int32_t dist, int rivalStun) {
     return (elapsed >= 6 && elapsed <= 45 && dist > 15 && dist <= 70 && rivalStun) ? 1 : 0;
 }
 
+/* Round 87: weight of a fusion result already picked n times this session (100, 50, 33, 25 ... never under 10). */
+static inline int ai_r87_fuse_weight(int timesPicked) {
+    if (timesPicked < 0) timesPicked = 0;
+    if (timesPicked > 9) timesPicked = 9;
+    return 100 / (1 + timesPicked);
+}
+
 /* Round 72: extend beam clash answer reach to 150 on Hard/Very Hard when ki >= 60000 for more beam struggles. */
 static inline int ai_beam_clash_reach(int band, int32_t ki) {
     return (band >= 3 && ki >= 60000) ? 150 : 90;
