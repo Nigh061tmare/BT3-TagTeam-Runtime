@@ -31,7 +31,16 @@ int main(void) {
 
     /* Step capped by the difficulty band; reflex floors */
     CHECK(ai_r111_max_step(0) == 1 && ai_r111_max_step(2) == 3 && ai_r111_max_step(4) == 5 && ai_r111_max_step(9) == 5, "T111_MAX_STEP");
-    CHECK(ai_r111_react_floor(3, 1) == 0 && ai_r111_react_floor(4, 1) == 4 && ai_r111_react_floor(4, 0) == 5
+    { /* round 126b: from the human delay of each difficulty to the final one, every step is faster than the one below */
+      static const int lo[5] = { 20, 16, 11, 7, 6 }, hi[5] = { 34, 28, 14, 9, 8 };
+      int s, f, ok = 1, t[6][2], u[6][2];
+      for (s = 1; s <= 5; s++) for (f = 0; f < 2; f++) { AiR110Lv L = ai_r110_level(s); int a = lo[s - 1], b = hi[s - 1], fl = ai_r111_react_floor(s, f == 0);
+        if (s > 1) { int r = ai_r110_resolve_delay(a, &L, f ? AI_R110_REACT_Z_COUNTER : AI_R110_REACT_MELEE_GUARD); if (r < a) a = r; if (a < fl) a = fl;
+          r = ai_r110_resolve_delay(b, &L, f ? AI_R110_REACT_Z_COUNTER : AI_R110_REACT_MELEE_GUARD); if (r < b) b = r; if (b < fl) b = fl; }
+        t[s][f] = a; u[s][f] = b; printf("  step %d %s: %d..%d ticks\n", s, f ? "general" : "defence", a, b);
+        if (s > 1 && u[s][f] >= t[s - 1][f]) ok = 0; }
+      CHECK(ok, "T126B_REFLEXES_IN_ORDER"); }
+    CHECK(ai_r111_react_floor(1, 1) == 0 && ai_r111_react_floor(2, 1) == 8 && ai_r111_react_floor(3, 1) == 6 && ai_r111_react_floor(3, 0) == 7 && ai_r111_react_floor(4, 1) == 4 && ai_r111_react_floor(4, 0) == 5
           && ai_r111_react_floor(5, 1) == 3 && ai_r111_react_floor(5, 0) == 4, "T111_REACT_FLOOR");
 
     /* Openings: one emission per combo, stable hash, single pokes, specials */

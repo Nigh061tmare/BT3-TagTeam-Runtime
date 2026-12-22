@@ -118,10 +118,13 @@ static inline int ai_r111_max_step(int band) {
 }
 
 /* ---- Suelo de reflejos (ticks a 30 Hz): Sparking pone 0 s desde su nivel 12/15 y por eso parece que lee el
-   mando. Escalon 4: 4 ticks en defensa y 5 en lo demas; escalon 5: 3 y 4. */
+   mando. Escalon 4: 4 ticks en defensa y 5 en lo demas; escalon 5: 3 y 4.
+   Ronda 126b: el 3 (2 ticks) y el 2 (5) defendian casi tan rapido o mas que el 4 y el 5; ahora 6 y 7, y 8 y 11. */
 static inline int ai_r111_react_floor(int step, int defense_family) {
     if (step >= 5) return defense_family ? 3 : 4;
     if (step == 4) return defense_family ? 4 : 5;
+    if (step == 3) return defense_family ? 6 : 7;
+    if (step == 2) return defense_family ? 8 : 11;
     return 0;
 }
 

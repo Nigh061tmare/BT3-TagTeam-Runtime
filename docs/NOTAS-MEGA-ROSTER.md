@@ -477,4 +477,5 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - cierres: reaccion inexistente (`BtlAct_QueueReaction`), colocacion de escena fuera de la tabla (`BtlSuper_GetStagePlacement`) y grupo sin datos (`EftDisc_SpawnParts`);
   - `Hud_ClearTexMarks`: si algo pisa la cabecera de una hoja, se salta y se anota. La causa sigue sin conocerse;
   - si el juego se vuelve a abrir solo en las peleas automaticas, sus mensajes siguen en `data/game.log` (con rotacion a 64 MB).
+- **126b, reflejos en orden:** el escalon 3 (Normal) defendia a los 2 ticks, mas rapido que el 4 (4) y el 5 (3), y el 2 a los 5. Ahora, en defensa / resto (30 ticks = 1 s): 8 / 11 en el 2, 6 / 7 en el 3, 4 / 5 en el 4 y 3 / 4 en el 5. El 1 no cambia (20 a 34).
 - Tests: `port/tests/r126/test_ai_r126.c` (41/41) y `test_punish_sim.py` (los castigos dentro del cerebro real, con sanitizadores).
