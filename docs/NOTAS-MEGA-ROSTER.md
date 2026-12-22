@@ -495,3 +495,19 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - **Goku (U.18), todos:** agotar el Kaioken bloquea solo el Kaioken, no los Super Saiyajin. Su vida, poder y ataques no cambian. Los demas Kaioken siguen igual.
 - Registro: `SAITAMA-WAKE`, `SAITAMA-STEP`, `SAITAMA-RESET` en `bt3_battle_events.log`; `cpu form check` en `data/game.log`.
 - Tests: `port/tests/r127/` (`test_mech_r127.c` con simulacion de duelos, `test_saitama_inc.c` y `test_goku_u18.py` sobre el codigo real del juego).
+
+### Ronda 128: un ataque cuenta una vez, el ojo de Gomah, MAX POWER y peleas igualadas (22-12-2026)
+
+Reglas y primer codigo de Neon (`mech_r128.h`, `ai_r128.h`), adaptados al port: el combate corre a 30 ticks por segundo.
+
+- **Gomah:** solo se adapta mientras lleva el ojo demoniaco (Super Gomah 287 y gigante 289). La forma base (260) no acumula, no gira la rueda, no se protege ni se regenera: antes llego a 609 acumulaciones (+913 % de poder).
+  - Con el ojo, el poder se acerca a un maximo: +180 % (287), +200 % (289), +250 % (287 traje 2). La proteccion, a 40 % o 50 %.
+  - La primera vuelta de la rueda no llega antes de 10 s de combate.
+  - Si le arrancan el ojo, la adaptacion se para y lo que tenia se apaga en segundos. Si vuelve a base por su cuenta, las vueltas dadas se conservan: no hay curaciones nuevas por cambiar de forma.
+  - La CPU con Gomah base se pone el ojo al perder un 10 % de vida o a los 7 s, y le guarda la reserva de Blast.
+- **Un ataque cuenta una vez**, tenga los golpes que tenga, y hay un limite por segundo compartido entre rivales: Gomah, Bergamo, Vegeta Ultra Ego y Black. Broly conserva su ritmo y solo tiene el limite por segundo. Opcion `mech_one_attack`.
+- **CPU, MAX POWER:** guarda el ki para el Ultimate. Un Blast 2 solo si remata, si esta a punto de caer o si el Ultimate ya no puede salir o llegar (se perdian 18 de 77). El registro cuenta el Ultimate venga de donde venga. Opcion `cpu_mp_guard`.
+- **CPU, castigos:** «tarde» se separa en no llego a empezar (no ensena nada), al aire y tarde de verdad. El plazo de las tecnicas baja a 45 ticks.
+- **Peleas automaticas:** las igualadas se sortean por vida, poder, mejor forma y mecanica, y en equipos por el numero de luchadores. Antes solo se miraba el poder y el mismo bando gano 16 de 17 repeticiones. Opcion `auto_battles_even`.
+- Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r128/`.
+- Pendiente: topes de Bergamo y Black traje 6, tiempos de castigo y correccion por historial, cuando haya peleas nuevas que medir.

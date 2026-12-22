@@ -124,6 +124,10 @@ static void r124_tick(int i) {
         }
         break;
     case MECH_R124_KIND_GOMAH:
+        if (r128_on() && !r128_eye(i, m->chara)) { /* round 128: no Eye: his wheel stands still, its turns kept (no new heals by changing form) */
+            w->prev_src = sGomahAdapt[i]; w->pending_heal_pm = 0;
+            break;
+        }
         if (sGomahAdapt[i] != w->prev_src) {
             turned = mech_r124_gomah_on_stacks(w, 1, w->prev_src, sGomahAdapt[i], g->health > 0);
             w->prev_src = sGomahAdapt[i];
@@ -221,6 +225,7 @@ static void r124_hud(int i, int chara, int *o) {
     if (i < 0 || i >= EXH_N || !r124_on()) return;
     k = r124_kind_of(chara);
     if (!k || sR124W[i].kind != k) return;
+    if (k == MECH_R124_KIND_GOMAH && r128_on() && !r128_eye(i, chara)) return;
     w = &sR124W[i];
     if (k == MECH_R124_KIND_HILDEGARN && o[0] == 0) {
         o[0] = MECH_R124_KIND_HILDEGARN;

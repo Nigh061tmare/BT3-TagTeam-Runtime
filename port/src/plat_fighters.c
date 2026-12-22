@@ -2772,6 +2772,20 @@ static int port_ref_health_max(int cid) {
     return (cid >= 0 && cid < 1024) ? (int)sExtendedParamTbl[cid * 4 + 0] : 0;
 }
 
+/* Round 128: the health a fight will load for this fighter (btl_char_member.c), outside a fight: even auto battles. */
+int Port_R128Health(int chara, int costume) {
+    extern int Port_BattleScaleHealth(int, int, int);
+    extern void Port_InitMemberStats(void **, void *, int);
+    static int filled;
+    void *t = NULL;
+    int hp;
+    if (!filled) { filled = 1; if (port_ref_health_max(425) <= 0) Port_InitMemberStats(&t, NULL, 0); } /* the first draw of a session, before any fight filled the table */
+    hp = port_ref_health_max(chara);
+    if (hp <= 0) hp = 70000; /* an original row, only until the first fight */
+    hp = Port_CostumeHealthMax(chara, costume, Port_BattleScaleHealth(chara, costume, hp));
+    return hp > 0 ? hp : 60000;
+}
+
 static const struct {
     int hp;
     int ki;

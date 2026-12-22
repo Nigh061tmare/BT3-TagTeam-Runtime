@@ -328,7 +328,7 @@ static void ct_personality(int who,int cid){
 /* ---- archetypes ---- */
 static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||cid==600);}
 static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(cid==607||cid==608);}
-static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==260||cid==287||cid==289);}
+static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==287||cid==289||(cid==260&&!Port_Setting("mech_one_attack",1)));} /* round 128: he adapts with the Eye on */
 static int ct_arch_of(int cid){
  if(ct_broly_kind(cid))return CT_RUSHER;
  if(Port_IsBeta25())return CT_BALANCED;
@@ -370,6 +370,7 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
 #include "ai_r113.h" /* Round 113: the audit file and its summary */ /* Round 111: the ladder calibrated (Neon): reading on top of the usual defence, openings, hit attribution, plan + stance */
 #include "ai_r117.h" /* Round 117: difficulty -> step, the read curve for openings, the rival book, punishing, step matrix (Neon) */
 static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with from its rival book (ct_r117_seed) */
+#include "ai_r128.h" /* Round 128: MAX POWER for the ultimate, even draws, why a punish missed (Neon) */
 #include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
 static void ct_r126_fighter_reset(int i);static void ct_r126_tick(int i,BtlActJChr *c);static void ct_r126_assign(int i);static int ct_r126_testing(void);static void ct_r126_finish(int quit);static void ct_r126_report(FILE *f);
 #include "ai_r118.h" /* Round 118: reading by type and family with slow forgetting, the blocked-string window, the 1 v 1 matrix (Neon + Gemini) */
@@ -1054,10 +1055,30 @@ static int ct_other_ult_busy(int who){int n=BtlChar_GetCount(),i,now=ct_now();
   if(sCtUltAt[i]&&now-sCtUltAt[i]>=0&&now-sCtUltAt[i]<150)return 1;
   ua=BtlAct_GetTechniqueAction(o,4);if(ua>0&&BtlAct_GetCurrent(o)==ua)return 1;}
  return 0;}
+/* Round 128 (rules by Neon, ai_r128.h; option "cpu_mp_guard"): in MAX POWER the ki is the ultimate's. Spending any ki
+   ends MAX POWER, and six callers asked for a Blast 2 without looking (logged: 18 of 77 MAX POWER lost, 10 of them to
+   a Blast 2 to the unit of ki). A Blast 2 only when it finishes the rival, when the fighter is about to fall, or when
+   the ultimate can no longer come out or reach. 0 free, 1 hold, 2 the ultimate now. */
+extern s32 BtlParam_GetMaxPowerDrain(BtlActJChr*) __attribute__((weak));
+static int sR128B2Dmg=40; /* what a Blast 2 that lands takes, tenths of a % (running mean) */
+static int sR128Hold[CT_N],sR128Holds;
+static int ct_r128_mp(BtlActJChr *c,int i){CtBrain *s;BtlActJGauge *g;AiR128MpIn in;int ua,uc,dr,rush;AiR128MpPolicy p;
+ if(i<0||i>=CT_N||!BtlChar_TestFlag(c,6)||!Port_Setting("cpu_mp_guard",1))return 0;
+ s=&sCtB[i];g=BtlMember_GetActiveGauge(c);if(!s->sensed||s->tgt<0||!g)return 0;
+ ua=BtlAct_GetTechniqueAction(c,4);uc=BtlSuper_GetKiCost(c,4);rush=ua>=0x11B&&ua<=0x120;ai_r128_zero(&in,(int)sizeof(in));
+ in.enabled=1;in.in_max_power=1;in.ult_available=ua>0&&ct_read(g,12)>=uc&&BtlAct_CanUseTechnique(c,4)&&!Port_TechBanned(i,ua);
+ dr=BtlParam_GetMaxPowerDrain?BtlParam_GetMaxPowerDrain(c):100;in.mp_ticks_left=ct_read(g,28)/(dr>0?dr:100);
+ in.ult_startup_ticks=12;in.dist_q8=(int)(s->d*256.0f);in.ult_max_range_q8=(rush?16:45)*256;in.approach_speed_q8=640; /* a dash: 2.5 units a tick */
+ in.own_hp_pct=s->hpPct;in.rival_hp_pct=s->eHpPct;in.b2_est_dmg_pct=sR128B2Dmg/10;in.b2_in_range=s->d<=70.0f;
+ in.rival_open=(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct))&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct);in.rival_guarding=ct_is_guard_act((uint16_t)s->eAct)?1:0;
+ p=ai_r128_mp_b2_policy(&in);if(p==AI_R128_MP_ALLOW_B2)return 0;
+ if(sR128Hold[i]!=s->mpAt+1){sR128Hold[i]=s->mpAt+1;sR128Holds++;fprintf(stderr,"bt3: cpu brain: actor%d keeps its ki for the ultimate (d=%d, %d ticks of MAX POWER left)\n",i,(int)s->d,in.mp_ticks_left);}
+ return p==AI_R128_MP_USE_ULT?2:1;}
 static int ct_super(BtlActJChr *c,int who,int ult){
- static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
+ static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart,only=0;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
  smart=s&&Port_Setting("cpu_expert_supers",1);
- for(k=ult?0:1;k<3;k++)if(BtlAct_CanUseTechnique(c,a[k])){int act=BtlAct_GetTechniqueAction(c,a[k]),rush=act>=0x11B&&act<=0x120,sc;
+ {int mp=ct_r128_mp(c,who);if(mp==1&&!ult)return 0;if(mp){ult=1;only=1;}} /* round 128 */
+ for(k=ult?0:1;k<(only?1:3);k++)if(BtlAct_CanUseTechnique(c,a[k])){int act=BtlAct_GetTechniqueAction(c,a[k]),rush=act>=0x11B&&act<=0x120,sc;
   /* Round 18: rush / dash techniques (actions 0x11B..0x120) only connect up close; from range they whiff (logged:
      Goku U.18 Full Control's ultimate, 3 of 3 missed). A beam is used instead, or nothing yet. */
   if(rush&&s&&s->sensed){int ea2=s->eAct; /* Round 102 E: where the rival will be, not where he is */
@@ -1899,7 +1920,7 @@ static long long ct_r127_goku(int actor,int character,long long p){int pct;
  return pct>0&&pct<100?p*pct/100:p;}
 /* Goku (U.18) keeps the Blast stock of his next form while the rival is a match for him. */
 static int ct_r127_save_stock(int i,int chara,int costume,int stock){int t;BtlActJChr *e;BtlActJMember *em;
- if((chara!=451&&chara!=455)||Port_IsBeta25()||stock>=200000)return 0;
+ if((chara!=451&&chara!=455&&chara!=260)||Port_IsBeta25()||stock>=200000)return 0;
  t=Port_CamTarget(i);if(t<0||t>=BtlChar_GetCount()||t==i)return 0;
  e=BtlChar_Get(t);em=e?BtlMember_GetActive(e):0;if(!em)return 0;
  return PU_AtLeastPercent(ct_battle_power(t,em->chara,em->costume),ct_battle_power(i,chara,costume),85);}
@@ -2058,6 +2079,22 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     if(dest!=452||!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,1,1))continue;
     sCpuChain[who]=0;s->formAge=0;
     fprintf(stderr,"bt3: cpu stamina: actor%d leaves the Kaioken for SSJ (stamina %d) slot%d\n",who,Port_FormStaminaOf(who),k);
+    return k;
+   }
+  }
+ }
+ /* Round 128: base Gomah has nothing without the Evil Third Eye: he puts it on after losing 10 % or 7 s in, and not
+    again while he recovers from having dropped it. */
+ if(current==260&&!wasExhausted&&!Port_IsBeta25()&&Port_Setting("mech_one_attack",1)&&(ownHpPct<=90||s->age>=210)&&s->age>=s->nextTransform&&s->age>=s->staminaHold
+    &&BtlChar_IsFree(c)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)){
+  action=BtlAct_GetCurrent(c);
+  if(action==0||action==7||action==10||action==11||action==12||action==13||action==15){
+   for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
+   if(k==5)for(k=0;k<4;k++){int dest=BtlParam_GetSlotId(c,k);
+    dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
+    if(dest!=287||!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,1,1))continue;
+    sCpuChain[who]=0;s->formAge=0;
+    fprintf(stderr,"bt3: cpu gomah: actor%d puts the Third Eye on (hp %d%%) slot%d\n",who,ownHpPct,k);
     return k;
    }
   }
@@ -2795,7 +2832,9 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki);
 static int sCtMpSpend=150; /* round 65: measured MAX POWER drain, ki per tick */
 static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),band=ct_band(i),held,good;static const int pct[5]={0,0,30,45,70};
- if(!BtlChar_TestFlag(c,6)){if(s->mpAt&&!s->mpUsed)fprintf(stderr,"bt3: cpu brain: actor%d's MAX POWER faded unused (ki %d, ultimate costs %d)\n",i,ct_read(g,12),BtlSuper_GetKiCost(c,4));s->mpAt=0;s->mpUsed=0;return;}
+ /* Round 128: whoever fired it, the ultimate counts (4 of 22 "unused" had fired it from a punish) */
+ if(s->mpAt&&!s->mpUsed){int ca=BtlAct_GetCurrent(c);if((ca>0&&ca==BtlAct_GetTechniqueAction(c,4))||(i<16&&sCtUltAt[i]>=s->mpAt&&sCtUltAt[i]<=now))s->mpUsed=1;}
+ if(!BtlChar_TestFlag(c,6)){if(s->mpAt&&!s->mpUsed)fprintf(stderr,"bt3: cpu brain: actor%d's MAX POWER faded unused (ki %d, ultimate costs %d, action 0x%X, after %d ticks)\n",i,ct_read(g,12),BtlSuper_GetKiCost(c,4),BtlAct_GetCurrent(c),now-s->mpAt);s->mpAt=0;s->mpUsed=0;return;}
  if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;s->mpRushSaid=0;s->mpKi0=ct_read(g,12);}
  /* Round 65 (log: 35 of 81 MAX POWER faded unused, entered with the ki for the ultimate: MAX POWER drains it). The drain
     is measured (ki lost per tick, all fighters); when the ki is about to fall under the ultimate's cost, the
@@ -2958,6 +2997,7 @@ static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge
  hit=(supDelta>0);
  if(!hit&&now-s->supAt<150)return;
  if(hit&&s->supOk[s->supK]<60000)s->supOk[s->supK]++;
+ if(hit&&s->supK!=0){int dm=supDelta>1000?1000:supDelta;sR128B2Dmg=(sR128B2Dmg*7+dm)/8;} /* round 128 */
  if(!hit)s->r44SupMissAt=now?now:1; /* Round 44a: a missed super is not thrown again at once (3 s) */
  if(hit){BtlActJMember *sm=BtlMember_GetActive(BtlChar_Get(i));FILE *fa=fopen("bt3_super_audit.log","a");
   if(fa){fprintf(fa,"chara=%d action=0x%X slot=%d dmg_pm=%d\n",sm?sm->chara:-1,sR80SupAct[i],s->supK==0?4:s->supK==1?3:2,supDelta);fclose(fa);}}

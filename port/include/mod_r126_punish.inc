@@ -8,7 +8,8 @@
 static int sR126On[CT_N],sR126Win[CT_N],sR126El[CT_N],sR126Own[CT_N],sR126Ally[CT_N],sR126Last[CT_N],sR126Tgt[CT_N],sR126Run[CT_N],sR126Force[CT_N],sR126Said[CT_N],sR126Ch[CT_N],sR126Act[CT_N],sR126Est[CT_N];
 static AiR126PunishOut sR126Plan[CT_N];
 static AiR126PunishLearn sR126Ln[4];
-static int sR126Tal[AI_R126_WIN_SLOTS][AI_R126_LEARN_ACTS][8]; /* [0] tries, [1..7] results */
+static int sR126Tal[AI_R126_WIN_SLOTS][AI_R126_LEARN_ACTS][10]; /* [0] tries, [1..9] results (8, 9 since round 128) */
+static int sR128St[CT_N],sR128Rec[CT_N],sR128Own0[CT_N]; /* round 128: its attack began, the tick the rival acted again, the action it was in */
 static int sR126Hist[AI_R126_LEARN_ACTS][12];                  /* ticks to the first own hit, by 4 */
 static int sR126Util,sR126Cancel,sR126Loaded,sR126Verdict,sR126Flip;
 static AiR126Sprt sR126Ab;
@@ -58,7 +59,7 @@ static int ct_r126_do(int i,BtlActJChr *c,int act,int confirm){CtBrain *s=&sCtB[
  default:return 0;}}
 static void ct_r126_begin(int i,int act,int est){CtBrain *s=&sCtB[i];BtlActJChr *en=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;
  if(!eg||act<=0||act>=AI_R126_LEARN_ACTS)return;
- sR126Act[i]=act;sR126Est[i]=est;sR126Win[i]=s->winKind;sR126El[i]=sR126Own[i]=sR126Ally[i]=0;sR126Last[i]=eg->health;sR126Ch[i]=s->eChara;sR126Tgt[i]=s->tgt;sR126Run[i]=1;}
+ sR126Act[i]=act;sR126Est[i]=est;sR126Win[i]=s->winKind;sR126El[i]=sR126Own[i]=sR126Ally[i]=0;sR126Last[i]=eg->health;sR126Ch[i]=s->eChara;sR126Tgt[i]=s->tgt;sR126Run[i]=1;sR128St[i]=sR128Rec[i]=0;sR128Own0[i]=BtlAct_GetCurrent(BtlChar_Get(i));}
 static int ct_punish_char(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int kind);
 /* The reaction is due (window kind already checked open and the fighter idle). */
 static void ct_r126_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){CtBrain *s=&sCtB[i];AiR126PunishIn in;AiR126PunishOut next,plan=sR126Plan[i];AiR126RecheckRes rr;int now=ct_now(),atk;
@@ -82,10 +83,19 @@ static void ct_r126_tick(int i,BtlActJChr *c){AiR126EvalIn ev;AiR126EvalRes r;Bt
  drop=sR126Last[i]-eg->health;sR126Last[i]=eg->health;
  if(drop>0){who=Port_R111LastHitBy(t,ct_now());if(who==i)sR126Own[i]=1;else if(who>=0)sR126Ally[i]=1;else if((long long)drop*400>=mx)sR126Own[i]=1;} /* unseen by the hook (beams): from 0.25 % up, so a form's own drain does not count */
  if(!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c))sR126El[i]++; /* a cinematic does not use up the time */
+ if(ct_melee_act(own)||BtlAct_IsAttackId(own)||BtlAct_IsTechniqueId(own)||(act==AI_R126_ACT_DASH_HIT&&(own==0x34||ct_flying(own)))
+   ||(act==AI_R126_ACT_KI_BLAST&&own!=sR128Own0[i]&&own>15&&!ct_in_hitstun(own)))sR128St[i]=1;
+ if(!sR128Rec[i]&&sR126El[i]>1&&(ct_is_guard_act((uint16_t)ea)||ct_is_evasive(ea)||ct_melee_act(ea)))sR128Rec[i]=sR126El[i];
  ai_r126_zero(&ev,(int)sizeof(ev));ev.act=act;ev.est_impact_ticks=est;ev.elapsed_ticks=sR126El[i];ev.dist_q8=(int)(sCtB[i].d*256.0f);ev.self_actor=i;
  ev.rival_hp_lost=sR126Own[i]||sR126Ally[i];ev.last_attacker_actor=sR126Own[i]?i:-1;ev.self_hitstun=ct_in_hitstun(own)?1:0;
  ev.rival_blocked=sR126El[i]>=est+6&&ct_is_guard_act((uint16_t)ea);ev.rival_evaded=sR126El[i]*2>=est&&ct_is_evasive(ea);
- r=ai_r126_punish_eval(&ev);if(r==AI_R126_EVAL_PENDING)return;
+ r=ai_r126_punish_eval(&ev);
+ if(r==AI_R126_EVAL_PENDING&&act==AI_R126_ACT_TECH&&sR126El[i]>=45)r=AI_R126_EVAL_LATE; /* round 128: no technique landed after tick 35 of its own time */
+ if(r==AI_R126_EVAL_PENDING)return;
+ if(r==AI_R126_EVAL_LATE||r==AI_R126_EVAL_OUT_OF_RANGE){ /* round 128: why */
+  AiR128Miss k=ai_r128_miss_kind(sR128St[i],sR128Rec[i],est);
+  if(k==AI_R128_MISS_NO_START){r=AI_R126_EVAL_NO_START;fprintf(stderr,"bt3: cpu punish_nostart: actor%d act=%d was in 0x%X, is in 0x%X, queued 0x%X, d=%d\n",i,act,sR128Own0[i],own,BtlAct_GetQueued(c),(int)sCtB[i].d);}
+  else if(r==AI_R126_EVAL_LATE&&k==AI_R128_MISS_WHIFF)r=AI_R126_EVAL_WHIFF;}
  sR126Run[i]=0;w=ai_r126_clamp(sR126Win[i],0,AI_R126_WIN_SLOTS-1);ok=r==AI_R126_EVAL_OWN_HIT;
  ai_r126_learn_update(&sR126Ln[ct_r126_arch(i)],w,act,r);sR126Tal[w][act][0]++;sR126Tal[w][act][(int)r]++;
  if(ok){sR126Hist[act][ai_r126_clamp(sR126El[i]/4,0,11)]++;}

@@ -2282,7 +2282,10 @@ static void mod_training_settings(){
  cpuToggle("kaioken_wave",1,"Kaioken: shockwave on every step up","Kaioken: onda expansiva en cada subida");
  cpuToggle("form_step_downs",1,"Forms drop one tier at a time (exhaustion and step-down)","Las formas bajan de escalon en escalon (desgaste y bajada)");
  cpuToggle("clash_watchdog",1,"Clash watchdog (unstick frozen clashes)","Vigilante de choques (destraba choques bloqueados)");
- cpuToggle("gomah_adaptation",1,"Gomah / Super Gomah: adapts to damage and keeps growing stronger","Gomah / Super Gomah: se adapta al dano recibido y se hace cada vez mas fuerte");
+ cpuToggle("gomah_adaptation",1,"Gomah: adapts to damage while he wears the Evil Third Eye (Super Gomah, giant)","Gomah: se adapta al dano mientras lleva el ojo demoniaco (Super Gomah y gigante)");
+ cpuToggle("mech_one_attack",1,"Mechanics that grow with damage: one attack counts once, whatever its hits","Mecanicas que crecen con el dano: un ataque cuenta una vez, tenga los golpes que tenga");
+ cpuToggle("cpu_mp_guard",1,"CPU: in MAX POWER it keeps its ki for the ultimate","CPU: en MAX POWER guarda el ki para el Ultimate");
+ cpuToggle("auto_battles_even",1,"Auto battles: even draws by health, power, forms and mechanic","Peleas automaticas: igualadas por vida, poder, formas y mecanica");
  cpuToggle("tapion_hildegarn_seal",1,"Tapion (U.3) Hildegarn mode: unstable seal and phantom body","Tapion (U.3) Modo Hildegarn: sello inestable y cuerpo fantasma");
  ImGui::TextWrapped("%s",es?"Muy Dificil (nivel 29) aplica todas las tacticas; los niveles inferiores las usan con menos frecuencia. Nunca en linea ni en repeticiones.":"Very Hard (level 29) applies every tactic; lower levels use them less often. Never online or in replays.");}
  ImGui::SeparatorText(mod_l10n("Training behavior"));

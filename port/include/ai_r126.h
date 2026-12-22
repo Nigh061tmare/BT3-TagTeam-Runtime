@@ -67,7 +67,9 @@ typedef enum {
     AI_R126_EVAL_EVADED       = 4,
     AI_R126_EVAL_OUT_OF_RANGE = 5,
     AI_R126_EVAL_LATE         = 6,
-    AI_R126_EVAL_INTERRUPTED  = 7
+    AI_R126_EVAL_INTERRUPTED  = 7,
+    AI_R126_EVAL_NO_START     = 8, /* round 128: the attack never began (teaches nothing) */
+    AI_R126_EVAL_WHIFF        = 9  /* round 128: it began and touched nobody */
 } AiR126EvalRes;
 
 /* Action timing & reach table (calibrated for AI_R126_BRAIN_HZ = 30) */
@@ -141,7 +143,7 @@ static inline void ai_r126_learn_update(AiR126PunishLearn *st, int win_kind,
     if (!st) return;
     if (win_kind < 0 || win_kind >= AI_R126_WIN_SLOTS) return;
     if (act <= 0 || act >= AI_R126_LEARN_ACTS) return;
-    if (res == AI_R126_EVAL_PENDING || res == AI_R126_EVAL_ALLY_HIT) return;
+    if (res == AI_R126_EVAL_PENDING || res == AI_R126_EVAL_ALLY_HIT || res == AI_R126_EVAL_NO_START) return;
 
     w = (int)st->weight_q8[win_kind][act];
     if (w == 0) w = AI_R126_Q8_ONE;
@@ -156,6 +158,7 @@ static inline void ai_r126_learn_update(AiR126PunishLearn *st, int win_kind,
     else if (res == AI_R126_EVAL_EVADED)       delta = -20;
     else if (res == AI_R126_EVAL_OUT_OF_RANGE) delta = -24;
     else if (res == AI_R126_EVAL_LATE)         delta = -26;
+    else if (res == AI_R126_EVAL_WHIFF)        delta = -16;
 
     w = ai_r126_clamp(w + delta, AI_R126_W_MIN_Q8, AI_R126_W_MAX_Q8);
     st->weight_q8[win_kind][act] = (uint16_t)w;

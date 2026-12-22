@@ -9,6 +9,8 @@ static void ct_r126_load(void){FILE *f;char tag[16];int a,k,q,v[12],ver=0;if(sR1
    if(a>=0&&a<4&&k>=0&&k<AI_R126_WIN_SLOTS&&q>0&&q<AI_R126_LEARN_ACTS){sR126Ln[a].weight_q8[k][q]=(uint16_t)ai_r126_clamp(v[0],AI_R126_W_MIN_Q8,AI_R126_W_MAX_Q8);sR126Ln[a].samples[k][q]=(uint16_t)ai_r126_clamp(v[1],0,60000);}}
   else if(!strcmp(tag,"tally")){if(fscanf(f,"%d %d %d %d %d %d %d %d %d %d",&k,&q,&v[0],&v[1],&v[2],&v[3],&v[4],&v[5],&v[6],&v[7])!=10)break;
    if(k>=0&&k<AI_R126_WIN_SLOTS&&q>0&&q<AI_R126_LEARN_ACTS)for(a=0;a<8;a++)sR126Tal[k][q][a]=v[a]<0?0:v[a];}
+  else if(!strcmp(tag,"miss")){if(fscanf(f,"%d %d %d %d",&k,&q,&v[0],&v[1])!=4)break; /* round 128 */
+   if(k>=0&&k<AI_R126_WIN_SLOTS&&q>0&&q<AI_R126_LEARN_ACTS){sR126Tal[k][q][8]=v[0]<0?0:v[0];sR126Tal[k][q][9]=v[1]<0?0:v[1];}}
   else if(!strcmp(tag,"ticks")){if(fscanf(f,"%d",&q)!=1)break;for(a=0;a<12;a++)if(fscanf(f,"%d",&v[a])!=1)break;if(a<12)break;if(q>0&&q<AI_R126_LEARN_ACTS)for(a=0;a<12;a++)sR126Hist[q][a]=v[a]<0?0:v[a];}
   else if(!strcmp(tag,"tune")){int n;long long sd,sq;if(fscanf(f,"%d %d %lld %lld",&a,&n,&sd,&sq)!=4)break;if(a>=0&&a<AI_R97_ARCH&&n>=0&&n<=100000&&sq>=0){sR126Tn[a].n=n;sR126Tn[a].sum_d=sd;sR126Tn[a].sum_d2=sq;}}
   else break;}
@@ -20,6 +22,7 @@ static void ct_r126_save(void){FILE *f=fopen("bt3_cpu_r126.txt.tmp","w");int a,k
  for(a=0;a<4;a++)for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++)if(sR126Ln[a].samples[k][q])fprintf(f,"learn %d %d %d %d %d\n",a,k,q,(int)sR126Ln[a].weight_q8[k][q],(int)sR126Ln[a].samples[k][q]);
  for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++)if(sR126Tal[k][q][0]){fprintf(f,"tally %d %d",k,q);for(z=0;z<8;z++)fprintf(f," %d",sR126Tal[k][q][z]);fprintf(f,"\n");}
  for(q=1;q<AI_R126_LEARN_ACTS;q++){fprintf(f,"ticks %d",q);for(z=0;z<12;z++)fprintf(f," %d",sR126Hist[q][z]);fprintf(f,"\n");}
+ for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++)if(sR126Tal[k][q][8]+sR126Tal[k][q][9])fprintf(f,"miss %d %d %d %d\n",k,q,sR126Tal[k][q][8],sR126Tal[k][q][9]); /* round 128: never began, touched nobody */
  if(fclose(f)==0){remove("bt3_cpu_r126.txt");rename("bt3_cpu_r126.txt.tmp","bt3_cpu_r126.txt");}}
 /* One thing is tested at a time: while this runs, the tuner and the round 101 test wait. */
 static int ct_r126_testing(void){ct_r126_load();return ct_r97_tuning()&&Port_Setting("cpu_punish_r126",1)&&Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_ladder",7)>0&&Port_Setting("cpu_ladder_auto_battles",1)>1&&sR126Verdict==0;}
@@ -46,7 +49,7 @@ static void ct_r126_finish(int quit){extern int Port_AutoBattlePairPhase(void);i
     if(v){sR126Verdict=v;fprintf(stderr,"bt3: cpu punish_r126: after %d pairs the new punishes are %s (mean %lld per mille)\n",sR126Ab.n,v>0?(v==1?"BETTER":"no different, kept"):"WORSE: switched off",sR126Ab.sum_d/sR126Ab.n);}}
    sR126Flip^=1;for(i=0;i<CT_N;i++)sR126PairHave[i]=sR126PairOk[i]=0;}}
  ct_r126_save();}
-static void ct_r126_report(FILE *f){static const char *const k[8]={"","aciertos propios","golpe de un companero","bloqueados","esquivados","fuera de alcance","tarde","interrumpidos"};int w,q,z,t[8];
- if(!f)return;for(z=0;z<8;z++)t[z]=0;for(w=0;w<AI_R126_WIN_SLOTS;w++)for(q=1;q<AI_R126_LEARN_ACTS;q++)for(z=0;z<8;z++)t[z]+=sR126Tal[w][q][z];
- fprintf(f,"\nCASTIGOS CON TIEMPO (ronda 126, historial completo): %d intentos\n",t[0]);if(t[0])for(z=1;z<8;z++)fprintf(f,"  %s: %d (%d%%)\n",k[z],t[z],t[z]*100/t[0]);
+static void ct_r126_report(FILE *f){static const char *const k[10]={"","aciertos propios","golpe de un companero","bloqueados","esquivados","fuera de alcance","tarde (antes de la r128, tambien los que no tocaron)","interrumpidos","no llegaron a empezar","al aire"};int w,q,z,t[10];
+ if(!f)return;for(z=0;z<10;z++)t[z]=0;for(w=0;w<AI_R126_WIN_SLOTS;w++)for(q=1;q<AI_R126_LEARN_ACTS;q++)for(z=0;z<10;z++)t[z]+=sR126Tal[w][q][z];
+ fprintf(f,"\nCASTIGOS CON TIEMPO (ronda 126, historial completo): %d intentos\n",t[0]);if(t[0])for(z=1;z<10;z++)fprintf(f,"  %s: %d (%d%%)\n",k[z],t[z],t[z]*100/t[0]);
  fprintf(f,"  prueba con y sin ellos: %d parejas, diferencia media %lld por mil -> %s\n",sR126Ab.n,sR126Ab.n?sR126Ab.sum_d/sR126Ab.n:0LL,sR126Verdict==1?"MEJORAN":sR126Verdict<0?"empeoran: apagados":sR126Verdict==2?"sin diferencia clara (se quedan)":"todavia midiendo");}

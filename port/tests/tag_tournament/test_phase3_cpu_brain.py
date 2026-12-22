@@ -36,7 +36,7 @@ HEAD = r"""
 typedef int s32; typedef unsigned u32;
 typedef struct BtlActJChr { int player; unsigned char rest[0x1600 - 4]; } BtlActJChr;
 typedef struct BtlActJMember { int chara, costume; } BtlActJMember;
-typedef struct BtlActJGauge { int health, max, unused, ki, kiMax, blast, blastMax; } BtlActJGauge;
+typedef struct BtlActJGauge { int health, max, unused, ki, kiMax, blast, blastMax, maxPower; } BtlActJGauge;
 #define NA 16
 static BtlActJChr actors[NA]; static BtlActJMember members[NA]; static BtlActJGauge gauges[NA];
 static float pos[NA][3]; static int acts[NA], human[NA], team[NA], camt[NA], levels[NA], count = 2, frame = 1000;

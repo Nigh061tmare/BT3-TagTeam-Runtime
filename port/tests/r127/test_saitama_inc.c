@@ -10,7 +10,7 @@
 #define B 1000000000LL
 typedef struct { int player; } BtlActJChr;
 typedef struct { int chara, costume; } BtlActJMember;
-typedef struct { int health, max; } BtlActJGauge;
+typedef struct { int health, max, z[12]; } BtlActJGauge;
 static BtlActJChr A[EXH_N]; static BtlActJMember M[EXH_N]; static BtlActJGauge G[EXH_N];
 static int team[EXH_N], cam[EXH_N], act[EXH_N], cnt, frozen, prog = 1, net;
 static long long base[1024]; static int logs[8];
@@ -45,7 +45,7 @@ static int r6_clamp_damage(long long v) { return v > 2000000000LL ? 2000000000 :
 static float rt(long long e, long long o) { return e <= o ? 1.0f : powf((float)e / (float)o, 0.25f); }
 static float ps_off_ratio(long long e, long long o, float c) { (void)c; return rt(e, o); }
 static float ps_def_ratio(long long e, long long o, float c) { (void)c; return rt(e, o); }
-static int gomah_is_chara(int c) { return c == 260; } static int gomah_on(void) { return 1; }
+static int gomah_is_chara(int c) { return c == 260 || c == 287 || c == 289; } static int gomah_on(void) { return 1; }
 static int hilde_is_chara(int c) { return c == 576; } static int moro_is_chara(int c) { return c == 389; }
 static int broly_tier(int c) { return c == 133 ? 2 : 0; } static int ue_is_chara(int c) { return c == 700; }
 void BtlCharSnd_PlayCommon(void *c, int s) { (void)c; (void)s; } void BtlChar_SetFxBit(void *c, int s) { (void)c; (void)s; }
@@ -53,8 +53,24 @@ void BtlCharSnd_PlayCommon(void *c, int s) { (void)c; (void)s; } void BtlChar_Se
 static MechR124Wheel sR124W[EXH_N];
 static int r124_on(void); static void r124_reset(int i); static void r124_tick(int i); static int r124_hilde_hit(int, int, int, int);
 static void r124_hilde_drain(int, int); static void r124_hud(int, int, int *); static void r125_tick(int); static int r124_sai_pct(int, int); static void r124_sai_lin(int, int);
+/* round 128: Gomah (tests/r128/test_gomah_inc.c runs his real file) */
+#ifdef R128_REAL
+#include "mech_r128.h"
+static int sGomahEyeLost[EXH_N], sGomahEye[EXH_N], sGomahLastMilestone[EXH_N], sGomahBaseMax[EXH_N], sGomahRegenAcc[EXH_N], sGomahFx[EXH_N], sR128Fade[EXH_N];
+static long long sGomahChase[EXH_N]; static MechR128Gate sR128Gate[EXH_N];
+static int gomah_eye_fixed(int c, int k) { return c == 287 && k == 1; }
+static int r128_on(void) { return !net; } static int r128_eye(int a, int c) { return (c == 287 || c == 289) && !sGomahEyeLost[a]; }
+static int r128_gomah_live(int a, int c) { return r128_eye(a, c) || (sGomahEyeLost[a] && sGomahAdapt[a] > 0); }
+static int r128_gate(int d, int h, int w, const MechR128Profile *p) { return mech_r128_gate(&sR128Gate[d], p, h, act[h], sBattleLogFrame, w); }
+static int ct_read(void *p, int o) { return *(int *)((unsigned char *)p + o); }
+#else
+static int r128_on(void) { return 0; } static int r128_eye(int a, int c) { (void)a; (void)c; return 1; }
+#endif
 #include "mod_r120_saitama_shaggy.inc"
 #include "mod_r124_wheel.inc"
+#ifdef R128_REAL
+#include "mod_r128_gomah.inc"
+#endif
 
 static void put(int i, int chara, int hp, int t, int c) { A[i].player = i; M[i].chara = chara; M[i].costume = 0; G[i].health = G[i].max = hp; team[i] = t; cam[i] = c; act[i] = 0; }
 static void start(void) { int i; for (i = 0; i < EXH_N; i++) { r120_reset(i); r124_reset(i); } memset(logs, 0, sizeof logs); sBattleLogFrame = 0; }

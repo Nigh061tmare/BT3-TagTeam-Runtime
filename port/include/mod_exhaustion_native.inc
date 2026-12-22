@@ -111,6 +111,25 @@ static int sGomahEye[EXH_N], sGomahEyeLost[EXH_N], sGomahRegenAcc[EXH_N], sGomah
 static long long sGomahChase[EXH_N];
 static int sGomahBaseMax[EXH_N], sGomahTechId[EXH_N][8], sGomahTechN[EXH_N][8], sGomahTechAt[EXH_N][8];
 static int gomah_eye_holder(int cid) { return cid == 289 || cid == 287; }
+/* Round 128 (mech_r128.h, rules by Neon; option "mech_one_attack"): one attack counts once, whatever its hits, and the
+   stacks per second have a limit (Gomah, Bergamo, Ultra Ego, Black; Broly only the limit). Gomah adapts only while he
+   wears the Evil Third Eye: the base form (260) has no adaptation, wheel, guard, chase nor regeneration; torn off, all
+   stops and what he had fades in seconds. Logged before: base Gomah, 59 stacks from one attack in 2.6 s, 609 in all
+   (+913 %). Off in netplay and replays (the old rules there). */
+#include "mech_r128.h"
+static int sBattleLogFrame; /* (defined below) */
+static MechR128Gate sR128Gate[EXH_N];
+static int sR128Fade[EXH_N];
+static void r128_gomah_hit(int d, int cid, int fixed, BtlActJGauge *dg, int hitIdx, int pctLost, int maxHp); /* mod_r128_gomah.inc */
+static int r128_on(void) { return !Port_NetActive() && !BattleReplay_IsActive() && Port_Setting("mech_one_attack", 1); }
+static int r128_eye(int actor, int cid) { return actor >= 0 && actor < EXH_N && gomah_eye_holder(cid) && !sGomahEyeLost[actor]; }
+/* His adaptation gives power: the Eye worn, or just torn off and fading. */
+static int r128_gomah_live(int actor, int cid) { return !r128_on() || r128_eye(actor, cid) || (sGomahEyeLost[actor] && sGomahAdapt[actor] > 0); }
+static int r128_gate(int actor, int attacker, int want, const MechR128Profile *p) {
+    BtlActJChr *a = attacker >= 0 && attacker < EXH_N ? BtlChar_Get(attacker) : NULL;
+    if (!r128_on() || actor < 0 || actor >= EXH_N) return want;
+    return mech_r128_gate(&sR128Gate[actor], p, attacker, a ? BtlAct_GetCurrent(a) : -1, sBattleLogFrame, want);
+}
 static int gomah_eye_fixed(int cid, int costume) { return cid == 287 && costume == 1; }
 int Port_GomahEye(int actor) { /* the Eye the rivals can tear at (0: none or unbreakable) */
     BtlActJChr *c = (actor >= 0 && actor < EXH_N) ? BtlChar_Get(actor) : NULL;
@@ -956,10 +975,11 @@ long long Port_ActorEffectivePower(int actor) {
     if (m->chara == 606 && sGanosGrowth10[actor] > 0) {
         p = r6_sat_add_pct(p, sGanosGrowth10[actor], 1000); /* +1.5%/s, saturating */
     }
-    if (gomah_is_chara(m->chara) && sGomahAdapt[actor] > 0 && gomah_on()) {
-        p = r6_sat_add_pct(p, sGomahAdapt[actor] * 3, 200);  /* +1.5% per adaptation stack */
+    if (gomah_is_chara(m->chara) && sGomahAdapt[actor] > 0 && gomah_on() && r128_gomah_live(actor, m->chara)) {
+        if (r128_on()) p = r6_sat_add_pct(p, mech_r128_gomah_power_pct(m->chara, gomah_eye_fixed(m->chara, m->costume), sGomahAdapt[actor]), 100);
+        else p = r6_sat_add_pct(p, sGomahAdapt[actor] * 3, 200);  /* +1.5% per adaptation stack */
     }
-    if (gomah_is_chara(m->chara) && sGomahChase[actor] > p && gomah_on()) p = sGomahChase[actor]; /* round 37 */
+    if (gomah_is_chara(m->chara) && sGomahChase[actor] > p && gomah_on() && r128_gomah_live(actor, m->chara)) p = sGomahChase[actor]; /* round 37 */
     if ((m->chara == 607 || m->chara == 608) && sBergamoStacks[actor] > 0) {
         p = r6_sat_add_pct(p, sBergamoStacks[actor], 100);  /* +1% per absorption stack, no design cap */
     }
@@ -1243,6 +1263,12 @@ void Port_MechHud(int actor, int *o) {
         int s = sMoroAbsorbed[actor];
         o[0] = 1; o[1] = s; o[2] = MORO_STACK_CAP; o[3] = s <= 200 ? s * 100 / 150 : 133 + (s - 200) / 4;
         o[4] = m->chara == 391 ? 2 : m->chara == 390 ? 1 : 0; o[5] = s >= 200;
+    } else if (gomah_is_chara(m->chara) && gomah_on() && r128_on()) { /* round 128: no Eye, no bar */
+        int s = sGomahAdapt[actor];
+        if (r128_gomah_live(actor, m->chara)) {
+            o[0] = 2; o[1] = s; o[3] = mech_r128_gomah_power_pct(m->chara, gomah_eye_fixed(m->chara, m->costume), s);
+            o[4] = m->chara == 289 ? 2 : m->chara == 287 ? 1 : 0; o[5] = sGomahEye[actor] > 0;
+        }
     } else if (gomah_is_chara(m->chara) && gomah_on()) {
         int s = sGomahAdapt[actor];
         o[0] = 2; o[1] = s; o[2] = 0; o[3] = s > 100000 ? 150000 : s * 3 / 2; o[4] = m->chara == 289 ? 2 : m->chara == 287 ? 1 : 0; o[5] = sGomahEye[actor] > 0;
@@ -1397,6 +1423,7 @@ void Port_FormExhaustionReset(void) {
         sBergamoStacks[i] = 0;
         sBergamoLastMilestone[i] = 0;
         sGomahAdapt[i] = 0;
+        mech_r128_gate_reset(&sR128Gate[i]); sR128Fade[i] = 0;
         sGomahLastMilestone[i] = 0;
         sGomahChase[i] = 0; sGomahBaseMax[i] = 0; memset(sGomahTechN[i], 0, sizeof(sGomahTechN[i])); memset(sGomahTechId[i], 0, sizeof(sGomahTechId[i]));
         sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRegenAcc[i] = 0; sGomahRevert[i] = 0; sGomahFx[i] = 0; sGomahSaves[i] = 0; sExhaustionCharaCooldown[289] = 0; sExhaustionCharaCooldown[287] = 0; /* the torn-off Third Eye lock is per fight */
@@ -2214,14 +2241,17 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         }
         if (wear && !fixed) gomah_eye_wear(defSide, dc, wear, cls >= 4 ? "ultimate" : cls >= 2 ? "super" : "lethal blow");
     }
-    if (dm && gomah_is_chara(dm->chara) && sGomahAdapt[defSide] > 0 && gomah_on()) {
+    if (dm && gomah_is_chara(dm->chara) && sGomahAdapt[defSide] > 0 && gomah_on() && r128_on()) {
+        if (r128_eye(defSide, dm->chara))
+            amount = (int)((long long)amount * (100 - mech_r128_gomah_guard_pct(gomah_eye_fixed(dm->chara, dm->costume), sGomahAdapt[defSide])) / 100);
+    } else if (dm && gomah_is_chara(dm->chara) && sGomahAdapt[defSide] > 0 && gomah_on()) {
         long long ga = sGomahAdapt[defSide];
         int red = (int)(95 * ga / (ga + 300)); /* round 27: grows with the adaptation up to 40% (reached at ~220 stacks), never immortal */
         int capR = gomah_eye_fixed(dm->chara, dm->costume) ? 50 : 40; /* round 37: Ojo Dominado 50% */
         if (red > capR) red = capR;
         amount = (int)((long long)amount * (100 - red) / 100);
     }
-    if (dm && gomah_is_chara(dm->chara) && gomah_on() && defSide >= 0 && defSide < EXH_N && amount > 0) {
+    if (dm && gomah_is_chara(dm->chara) && gomah_on() && defSide >= 0 && defSide < EXH_N && amount > 0 && (!r128_on() || r128_eye(defSide, dm->chara))) {
         extern long long Port_CharaPowerValue(int, int);
         int fixed = gomah_eye_fixed(dm->chara, dm->costume);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume), effP = Port_ActorEffectivePower(defSide);
@@ -2301,12 +2331,14 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (ue_is_chara(dm->chara)) {
                 int add = 6 + pctLost;
                 if (add > 25) add = 25;
-                ue_add_ego(defSide, add);
+                ue_add_ego(defSide, r128_gate(defSide, hitIdx, add, &MECH_R128_EGO));
             } else if (dm->chara == 606 && !Port_IsBeta25() && pctLost >= 5) {
                 /* Round 15: every heavy hit (>=5% max HP) pushes Ganos to evolve: +3% at once, no design cap. */
                 int before = sGanosGrowth10[defSide];
                 sGanosGrowth10[defSide] = (sGanosGrowth10[defSide] > R6_SAT_STACKS - 30) ? R6_SAT_STACKS : sGanosGrowth10[defSide] + 30;
                 if (sGanosGrowth10[defSide] / 150 > before / 150) battle_log("GANOS-GROWTH actor=%d bonus=%d%% (hit)", defSide, sGanosGrowth10[defSide] / 10);
+            } else if (gomah_is_chara(dm->chara) && gomah_on() && r128_on()) {
+                r128_gomah_hit(defSide, dm->chara, gomah_eye_fixed(dm->chara, dm->costume), dg, hitIdx, pctLost, maxHp);
             } else if (gomah_is_chara(dm->chara) && gomah_on()) {
                 int add = 8 + pctLost * 3; /* 8..60 stacks per hit, total uncapped */
                 if (add > 60) add = 60;
@@ -2341,6 +2373,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             } else if (r6_is_bergamo(dm->chara) && !Port_IsBeta25()) {
                 int add = 10 + pctLost * 2; /* steeper than Ego: 10..40 stacks per hit, total uncapped */
                 if (add > 40) add = 40;
+                add = r128_gate(defSide, hitIdx, add, &MECH_R128_BERGAMO);
                 sBergamoStacks[defSide] = (sBergamoStacks[defSide] > R6_SAT_STACKS - add) ? R6_SAT_STACKS : sBergamoStacks[defSide] + add;
                 if (sBergamoStacks[defSide] / 50 > sBergamoLastMilestone[defSide]) {
                     sBergamoLastMilestone[defSide] = sBergamoStacks[defSide] / 50;
@@ -2350,13 +2383,15 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 int add = (dm->costume == 5 ? 6 : 4) + pctLost / 2;
                 int cap = (dm->costume == 5) ? 16 : 12;
                 if (add > cap) add = cap;
-                black_add_zenkai(defSide, dm->chara, dm->costume, add);
+                black_add_zenkai(defSide, dm->chara, dm->costume, r128_gate(defSide, hitIdx, add, &MECH_R128_BLACK));
             }
         }
     }
     if (amount < 1) amount = 1;
     return amount;
 }
+
+#include "mod_r128_gomah.inc" /* Round 128: r128_gomah_tick */
 
 /* Seven-Three (545) y Moro 73 (390): al agarrar o conectar tecnica/super de agarre copian el nivel de poder del rival mas fuerte */
 void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
@@ -2489,7 +2524,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     {
         BtlActJMember *dm = BtlMember_GetActive(def);
         if (dm && broly_tier(dm->chara) > 0 && dp >= 0 && dp < EXH_N) {
-            broly_add_fury(dp, (broly_tier(dm->chara) == 2) ? 2 : 1);
+            broly_add_fury(dp, r128_gate(dp, ap, (broly_tier(dm->chara) == 2) ? 2 : 1, &MECH_R128_BROLY));
         }
     }
 
@@ -2861,7 +2896,8 @@ void Port_FormExhaustionTick(void) {
             }
         }
         /* Round 27: Gomah's regeneration (bound to the adaptation) and the Third Eye */
-        if (gomah_is_chara(cid) && gomah_on() && g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        if (gomah_is_chara(cid) && gomah_on() && r128_on()) r128_gomah_tick(i, chr, g, cid, m->costume, maxHp);
+        else if (gomah_is_chara(cid) && gomah_on() && g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int eyeOn = gomah_eye_holder(cid) && !sGomahEyeLost[i] && sGomahEye[i] > 0;
             long long rate10 = (cid == 260 ? 6 : cid == 287 && !gomah_eye_fixed(cid, m->costume) ? 8 : 15) + sGomahAdapt[i] / 40 + (eyeOn ? 10 : 0); /* Traje 2: the giant's rate */
             if (rate10 > 1000) rate10 = 1000; /* arithmetic only: 100%/s */
@@ -3817,5 +3853,12 @@ void Port_FormExhaustionTick(void) {
 
 #include "mod_r120_saitama_shaggy.inc"
 #include "mod_r124_wheel.inc"
+/* Round 128: what the mechanic of a fighter is worth when drawing even fights (ai_r128.h). */
+int Port_R128MechTier(int c, int costume) {
+    if (Port_IsBeta25()) return 0;
+    if (gomah_eye_fixed(c, costume) || r120_is_saitama(c) || r120_is_shaggy(c)) return 3;
+    if (gomah_eye_holder(c) || r6_is_bergamo(c) || ue_is_chara(c) || moro_is_chara(c) || hilde_is_chara(c)) return 2;
+    return black_is_chara(c) || broly_tier(c) > 0 || c == 606 ? 1 : 0;
+}
 
 #endif /* PORT */

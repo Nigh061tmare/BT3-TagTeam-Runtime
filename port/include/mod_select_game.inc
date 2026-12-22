@@ -402,6 +402,29 @@ static int ms_auto_pick_near(MsView *v,int slot,long long ref){
  if(bc<0)return 0;
  v->pick[slot].chara=bc;v->pick[slot].costume=bk;memcpy(v->pick[slot].items,bi,sizeof(bi));return 1;
 }
+/* Round 128 (after Neon, ai_r128.h): even draws by strength, not by power alone (logged: 144000 of health against 48000
+   drawn as even; the same side won 16 of 17 repeats). Health and power as the fight will load them, the best form the
+   fighter can take, and its mechanic. */
+#include "ai_r128.h"
+static int ms_strength_one(int c,int cost){extern int Port_R128Health(int,int),Port_R128MechTier(int,int);extern long long Port_CharaPowerValue(int,int);
+ long long p=Port_CharaPowerValue(c,cost);return ai_r128_fighter_strength(Port_R128Health(c,cost),p,p,Port_R128MechTier(c,cost));}
+static int ms_strength(MsView*v,int c,int cost){
+ int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,now=ms_strength_one(c,cost),best=now;
+ for(i=0;i<n;i++)if(all[i]!=c&&all[i]>=0&&Port_Beta8FormAllowed(c,cost,all[i])){int s=ms_strength_one(all[i],Port_Beta8TransformCostume(c,cost,all[i]));if(s>best)best=s;}
+ return ai_r128_blend_strength(now,best);
+}
+/* The first of up to 200 draws within `tol` of the target, or the nearest. Its strength in *got. */
+static int ms_auto_pick_even(MsView *v,int slot,int target,int tol,int *got){
+ int k,s,d,best=-1,bc=-1,bk=0,bs=0,bi[8];
+ for(k=0;k<200;k++){
+  if(!ms_auto_pick(v,slot))break;
+  s=ms_strength(v,v->pick[slot].chara,v->pick[slot].costume);d=s>target?s-target:target-s;
+  if(best<0||d<best){best=d;bs=s;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
+  if(d<=tol)break;
+ }
+ if(bc<0)return 0;
+ v->pick[slot].chara=bc;v->pick[slot].costume=bk;memcpy(v->pick[slot].items,bi,sizeof(bi));*got=bs;return 1;
+}
 /* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
 /* Round 103: the paired A/B of the CPU tactics: a draw is fought twice in a row (cpu_paired_ab, on by default). */
 static MsView sMsPairV;static int sMsPairWant,sMsPairTeams,sMsPairSizes[4],sMsPairFair;
@@ -428,7 +451,14 @@ static int ms_auto_draft(MsView *v){
  {extern long long Port_CharaPowerValue(int,int);int fair=Rand_Range(100)<80;long long ref;
   if(!ms_auto_pick(v,0))return 0;
   ref=Port_CharaPowerValue(v->pick[0].chara,v->pick[0].costume);
-  for(i=1;i<total;i++)if(!(fair?ms_auto_pick_near(v,i,ref):ms_auto_pick(v,i)))return 0;
+  if(fair&&Port_Setting("auto_battles_even",1)){int s0=ms_strength(v,v->pick[0].chara,v->pick[0].costume),got=0,diff=0,tol=teams>2?AI_R128_FFA_FAIR_DIFF_Q8/2:AI_R128_FAIR_DIFF_Q8;
+   fprintf(stderr,"bt3: auto battle draw: %d (outfit %d) strength %d.%02d\n",v->pick[0].chara,v->pick[0].costume+1,s0/256,(s0%256)*100/256);
+   for(i=1;i<total;i++){int want=s0+ai_r128_size_q8(sizes[0])-ai_r128_size_q8(sizes[v->pick[i].team]);
+    if(i<sizes[0])want=s0;
+    want-=v->pick[i].team==v->pick[i-1].team?diff:0; /* a mate makes up for what the last one was off by */
+    if(!ms_auto_pick_even(v,i,want,tol,&got))return 0;diff=got-want;
+    fprintf(stderr,"bt3: auto battle draw: %d (outfit %d) strength %d.%02d for %d.%02d\n",v->pick[i].chara,v->pick[i].costume+1,got/256,(got%256)*100/256,want/256,(want%256)*100/256);}}
+  else for(i=1;i<total;i++)if(!(fair?ms_auto_pick_near(v,i,ref):ms_auto_pick(v,i)))return 0;
   kind=fair;}
  if(!ms_commit_draft(v))return 0;
  ms_ab_recent_add(v); /* round 56 */
