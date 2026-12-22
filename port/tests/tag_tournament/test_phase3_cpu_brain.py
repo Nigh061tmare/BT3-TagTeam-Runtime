@@ -139,6 +139,7 @@ s32 BtlAct_CanFuse(BtlActJChr *c, s32 s, s32 a, s32 b, s32 *m) { (void)c; (void)
 s32 BtlAct_QueueFusion(BtlActJChr *c, s32 s, s32 m) { (void)c; (void)s; (void)m; return 0; }
 s32 BtlAiMgr_GetLevel(s32 side) { return levels[side]; }
 long long Port_ActorEffectivePower(int a) { (void)a; return 0; }
+long long Port_R123PressurePower(int a) { (void)a; return 0; } /* round 123b */
 int Port_FormStaminaOf(int a) { (void)a; return -1; }
 int Port_FormDrainActive(int a) { (void)a; return 0; }
 int Port_ActorEgo(int a) { (void)a; return 0; }

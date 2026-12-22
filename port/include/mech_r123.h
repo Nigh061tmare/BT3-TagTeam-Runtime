@@ -169,6 +169,17 @@ static inline int mech_r123_vs_rival_pct(long long eff_ll, long long rival_ll) {
     return r > 999 ? 999 : (int)r;
 }
 
+/* Round 123b ("every time the rival reaches him, he moves ahead"): the rival escalating - its power up by 20 % or
+   more against the last one seen of the same rival (a transformation, a power-up) - answers with a spike of
+   adaptation for Saitama, and pushes Shaggy's phase. */
+#define MECH_R123_ESCALATE_PCT     120
+#define MECH_R123_SAI_ESCALATE_PM  150
+
+static inline int mech_r123_escalated(long long prev_ll, long long now_ll) {
+    if (prev_ll <= 0LL || now_ll <= 0LL) return 0;
+    return now_ll >= mech_r118_mul_pct_ll(prev_ll, MECH_R123_ESCALATE_PCT);
+}
+
 /* Shaggy: each phase's floor against the rival. */
 static const int MECH_R123_SHAGGY_RIVAL_PCT[5] = { 0, 50, 80, 110, 200 };
 

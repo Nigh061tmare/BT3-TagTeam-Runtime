@@ -425,3 +425,7 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - 827: cada fase pone un minimo respecto al rival (0, 50, 80, 110 y 200 %).
 - Barra del HUD: ahora muestra el porcentaje de adaptacion y el porcentaje del rival.
 - Registros: `SAITAMA-HIT`, `SAITAMA-SWAT`, `SAITAMA-SERIOUS` (con `vs_rival`) y `SHAGGY-PHASE` (con `vs_rival`).
+- **123b (presion, «cada vez que el rival le alcanza, se adelanta»):**
+  - La CPU rival mide a 825-827 por el poder con el que luchan (`Port_R123PressurePower` en `ct_battle_power` y en el escaneo de amenazas). Antes los media por su poder base y nunca se sentia amenazada, por eso no se transformaba.
+  - Si el mismo rival sube un 20 % o mas (transformacion o aumento de poder), 825 recibe un impulso de adaptacion (+150 por mil, registro `SAITAMA-ESCALATE`) y 827 sube de fase (`SHAGGY-ESCALATE`).
+  - Los proyectiles que llegan sin atacante (`by=-1`) se atribuyen al rival que tiene delante quien recibe el golpe.

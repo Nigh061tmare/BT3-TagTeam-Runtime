@@ -100,6 +100,14 @@ int main(void) {
     }
     CHECK(mech_r123_vs_rival_pct(riv * 7 / 10, riv) == 70 && mech_r123_vs_rival_pct(riv * 20, riv) == 999 &&
           mech_r123_vs_rival_pct(150, 100) == 150, "R123_VS_RIVAL_PCT");
+    /* escalation: +20 % of the same rival */
+    CHECK(mech_r123_escalated(1000LL, 1200LL) == 1 && mech_r123_escalated(1000LL, 1199LL) == 0 &&
+          mech_r123_escalated(0LL, 5000LL) == 0 && mech_r123_escalated(5500000000000LL, 11000000000000LL) == 1,
+          "R123_ESCALATED");
+    {
+        mech_r123_sai_reset(&s);
+        CHECK(mech_r123_sai_grow(&s, MECH_R123_SAI_ESCALATE_PM, 90) == 150, "R123_SAI_ESCALATE_SPIKE");
+    }
     /* Shaggy floors */
     {
         MechR118Shaggy sh;

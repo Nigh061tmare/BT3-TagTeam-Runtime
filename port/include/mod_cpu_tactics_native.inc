@@ -1884,7 +1884,10 @@ extern long long Port_CharaPowerValue(int,int);
 extern int Port_WorldFinalRank(int);
 extern long long Port_WorldFinalPower(int,long long);
 static long long ct_battle_power(int actor,int character,int costume){
- return Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+ extern long long Port_R123PressurePower(int);
+ long long p=Port_CharaPowerValue(character,costume),pp=Port_R123PressurePower(actor); /* round 123b: Saitama / Shaggy as they fight */
+ if(pp>p)p=pp;
+ return Port_WorldFinalPower(Port_WorldFinalRank(actor),p);
 }
 /* Lead in current HP the opponent needs before the CPU transforms: a tenth of the form's bars, never below the
    10000 of a stock health bar. `cpu_tactics_preset` 1 halves the lead, 2 transforms on any lost hit point. */
@@ -1987,6 +1990,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    enemiesAlive++;
    BtlActJMember *om=BtlMember_GetActive(other);
    long long ep=om?Port_CharaPowerValue(om->chara,om->costume):0;
+   {extern long long Port_R123PressurePower(int);long long pp=Port_R123PressurePower(j);if(pp>ep)ep=pp;} /* round 123b */
    {extern int Port_StoryActorPower(int,int);int sp=om?Port_StoryActorPower(j,om->chara):0;if(sp>0)ep=sp;}
    if(ep<=0)ep=ct_read(og,4);
    if(ep>maxEnemyPow)maxEnemyPow=ep;

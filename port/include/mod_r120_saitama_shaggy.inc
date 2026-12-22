@@ -20,6 +20,8 @@ static MechR123Saitama sR123Sai[EXH_N];   /* the adaptation against the rival, p
 static MechR118Shaggy sR120Sha[EXH_N];
 static int sR120LastTech[EXH_N], sR120LastTechBy[EXH_N], sR120LastQ8[EXH_N], sR120RivalAct[EXH_N];
 static int sR123Depth;                    /* Saitama vs Saitama: a rival's power must not ask back for ours */
+static int sR123RivalIdx[EXH_N];          /* round 123b: the rival last seen, and its power then (escalation) */
+static long long sR123RivalPow[EXH_N];
 
 static int r120_is_saitama(int c) { return !Port_IsBeta25() && (c == 825 || c == 826); }
 static int r120_is_shaggy(int c) { return !Port_IsBeta25() && c == 827; }
@@ -31,6 +33,7 @@ static void r120_reset(int i) {
     mech_r123_sai_reset(&sR123Sai[i]);
     mech_r118_shaggy_reset(&sR120Sha[i]);
     sR120LastTech[i] = -1; sR120LastTechBy[i] = -1; sR120LastQ8[i] = 256; sR120RivalAct[i] = -1;
+    sR123RivalIdx[i] = -1; sR123RivalPow[i] = 0;
 }
 
 static int r120_hp_pct(int actor) {
@@ -105,6 +108,17 @@ static unsigned int r123_roll(int who, int amount, unsigned int salt) {
     return x % 100u;
 }
 
+/* Round 123b: 1 when the rival in front has escalated (+20 % against the last seen of that same rival). */
+static int r123_rival_escalated(int actor) {
+    int t = r120_rival(actor), up = 0;
+    long long p;
+    if (t < 0) return 0;
+    p = r120_rival_power(actor);
+    if (t == sR123RivalIdx[actor]) up = mech_r123_escalated(sR123RivalPow[actor], p);
+    if (t != sR123RivalIdx[actor] || up || p < sR123RivalPow[actor]) { sR123RivalIdx[actor] = t; sR123RivalPow[actor] = p; }
+    return up;
+}
+
 /* Every frame, per fighter (the wear loop). */
 static void r120_tick(int actor) {
     BtlActJChr *c; BtlActJMember *m;
@@ -112,6 +126,16 @@ static void r120_tick(int actor) {
     if (actor < 0 || actor >= EXH_N || !r120_on()) return;
     c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return;
+    if ((r120_is_saitama(m->chara) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
+        if (r120_is_saitama(m->chara)) {
+            mech_r123_sai_grow(&sR123Sai[actor], MECH_R123_SAI_ESCALATE_PM, r120_hp_pct(actor));
+            battle_log("SAITAMA-ESCALATE actor=%d rival=%d adapt=%d vs_rival=%d%%", actor, sR123RivalIdx[actor],
+                       sR123Sai[actor].adapt_pm, mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), sR123RivalPow[actor]));
+        } else {
+            ub = 1; /* Shaggy: the rival going up pushes his phase like an Ultimate seen */
+            battle_log("SHAGGY-ESCALATE actor=%d rival=%d", actor, sR123RivalIdx[actor]);
+        }
+    }
     if (r120_is_saitama(m->chara)) {
         if (m->chara == 826 && !sR123Sai[actor].serious) {
             mech_r118_saitama_enter_serious(&sR120Sai[actor]);
@@ -145,6 +169,10 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
     int heavy, tkind, hkind;
     if (defSide < 0 || defSide >= EXH_N || amount <= 0 || !r120_on()) return amount;
     dc = BtlChar_Get(defSide); dm = dc ? BtlMember_GetActive(dc) : NULL;
+    /* Round 123b: ki blasts, beams and supers often arrive with no hitter (logged by=-1): the rival in front of the
+       one hit is taken as the hitter, so Saitama's / Shaggy's projectiles carry their power and Saitama tells the
+       rival's supers apart. */
+    if (!(hitIdx >= 0 && hitIdx < EXH_N && hitIdx < BtlChar_GetCount() && hitIdx != defSide)) hitIdx = r120_rival(defSide);
     ac = (hitIdx >= 0 && hitIdx < EXH_N && hitIdx < BtlChar_GetCount() && hitIdx != defSide) ? BtlChar_Get(hitIdx) : NULL;
     am = ac ? BtlMember_GetActive(ac) : NULL;
     tkind = am ? r120_tech_kind(hitIdx) : 0;
@@ -236,4 +264,15 @@ void Port_R120MechHud(int actor, int chara, int *o) {
         o[0] = 6; o[1] = k; o[2] = 0; o[3] = mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), r120_rival_power(actor));
         o[4] = k >= 4 ? 2 : k >= 3 ? 1 : 0; o[5] = mech_r118_shaggy_bar_pm(&sR120Sha[actor]);
     }
+}
+
+/* Round 123b: what the CPU measures Saitama / Shaggy by (ct_battle_power and the threat scan in
+   mod_cpu_tactics_native.inc): the power they fight with, so a rival feels the adaptation and escalates; 0 for
+   anyone else (they keep their base). */
+long long Port_R123PressurePower(int actor) {
+    BtlActJChr *c; BtlActJMember *m;
+    if (actor < 0 || actor >= EXH_N || actor >= BtlChar_GetCount() || !r120_on()) return 0;
+    c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m || !(r120_is_saitama(m->chara) || r120_is_shaggy(m->chara))) return 0;
+    return Port_ActorEffectivePower(actor);
 }
