@@ -3309,7 +3309,8 @@ void Port_FormExhaustionTick(void) {
                         { /* round 50 (log: Freezer collapsed 597 -> 91 and climbed 91 -> 94 -> 95 in 1.2 s): the forms above the
                              worn one in its family cool down too, so the collapse is not undone through another branch */
                           int cf = 0, ctr = -1, k; ct_tier(cid, &cf, &ctr);
-                          if (cf > 0 && ctr >= 0) for (k = 0; k < 1024; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
+                          /* Round 127: Goku (U.18)'s Kaioken is only his body's strain: the Super Saiyan forms stay open. */
+                          if (cf > 0 && ctr >= 0 && (cid != 455 || Port_IsBeta25())) for (k = 0; k < 1024; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
                               if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < cdLock) sExhaustionCharaCooldown[k] = cdLock; } }
                         sCollapseSerial[i]++;
                         sExhaustedActor[i] = 1;

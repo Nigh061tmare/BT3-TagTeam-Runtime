@@ -264,7 +264,7 @@ static const CtStyle kCtStyles[]={
     arrogant villains toy with the rival at first and are pushed into their next form; the proud and the berserkers
     never back off; protectors cover hurt allies; tricksters use their odd Blast 1 tricks; strategists wait to punish.
     Unknown names keep the hashed personality (+ pride from the form family). First match wins: specific first. */
- {"saitama",74,24,4|8},{"shaggy",40,60,64}, /* round 125: the guests (825/826 calm and relentless, 827 the trickster) */
+ {"saitama (modo",74,24,4|8},{"saitama (serious",74,24,4|8},{"saitama",48,52,4},{"shaggy",40,60,64}, /* round 125: the guests; round 127: 825 calm, waits and counters; 826 relentless; 827 the trickster */
  {"jr",80,15,8},{"cell",60,46,1|2|16},{"freezer",58,42,1|2|16},{"frieza",58,42,1|2|16},{"cooler",64,40,2|16},{"cold",50,50,1|16},
  {"black",70,35,2|16},{"zamas",62,28,2|16},{"baby",66,35,2|16},{"janemba",78,22,8},{"hildegarn",85,10,8},{"bojack",72,30,2|16},
  {"zangya",55,45,0},{"slug",58,48,16},{"garlic",55,50,16},{"turles",72,30,2|16},{"dabura",58,48,2|16},{"babidi",15,85,64},
@@ -1888,9 +1888,24 @@ extern long long Port_CharaPowerValue(int,int);
 /* Nightly: tournament finalists fight at their final rank's power floor. */
 extern int Port_WorldFinalRank(int);
 extern long long Port_WorldFinalPower(int,long long);
+/* Round 127: Goku (U.18)'s Kaioken form (455) counts by the step he is on (it enters at x50, a Super Saiyan's power;
+   its table value is x100, so the CPU saw no reason to go on to SSJ). */
+static int sR127Look[CT_N],sR127Wait[CT_N]; /* the form check's log, ticks waiting for a quiet moment */
+extern int Port_KaiokenFormPct(int) __attribute__((weak));
+static long long ct_battle_power(int actor,int character,int costume);
+static long long ct_r127_goku(int actor,int character,long long p){int pct;
+ if(character!=455||Port_IsBeta25())return p;
+ pct=Port_KaiokenFormPct?Port_KaiokenFormPct(actor):0;
+ return pct>0&&pct<100?p*pct/100:p;}
+/* Goku (U.18) keeps the Blast stock of his next form while the rival is a match for him. */
+static int ct_r127_save_stock(int i,int chara,int costume,int stock){int t;BtlActJChr *e;BtlActJMember *em;
+ if((chara!=451&&chara!=455)||Port_IsBeta25()||stock>=200000)return 0;
+ t=Port_CamTarget(i);if(t<0||t>=BtlChar_GetCount()||t==i)return 0;
+ e=BtlChar_Get(t);em=e?BtlMember_GetActive(e):0;if(!em)return 0;
+ return PU_AtLeastPercent(ct_battle_power(t,em->chara,em->costume),ct_battle_power(i,chara,costume),85);}
 static long long ct_battle_power(int actor,int character,int costume){
  extern long long Port_R123PressurePower(int);
- long long p=Port_CharaPowerValue(character,costume),pp=Port_R123PressurePower(actor); /* round 123b: Saitama / Shaggy as they fight */
+ long long p=ct_r127_goku(actor,character,Port_CharaPowerValue(character,costume)),pp=Port_R123PressurePower(actor); /* round 123b: Saitama / Shaggy as they fight */
  if(pp>p)p=pp;
  return Port_WorldFinalPower(Port_WorldFinalRank(actor),p);
 }
@@ -1958,8 +1973,11 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  enemy=BtlChar_Get(target);if(!enemy)return -1;eg=BtlMember_GetActiveGauge(enemy);em=BtlMember_GetActive(enemy);
  /* Round 46 (competitive play, Neon's review): a transformation is asked in a safe window: not in hitstun, not with the
     rival's blow or technique coming in up close (it cuts the change and wastes the try), unless the health is nearly gone. */
- if(Port_Setting("cpu_safe_transform",1)&&ct_read(g,4)>0&&(long long)g->health*100>(long long)ct_read(g,4)*20&&(ct_in_hitstun(BtlAct_GetCurrent(c))||(sCtB[who].sensed&&sCtB[who].d<=14.0f&&(ct_melee_act(sCtB[who].eAct)||BtlAct_IsTechniqueId(sCtB[who].eAct))))){
+ if(Port_Setting("cpu_safe_transform",1)&&ct_read(g,4)>0&&(long long)g->health*100>(long long)ct_read(g,4)*20&&(ct_in_hitstun(BtlAct_GetCurrent(c))||(sCtB[who].sensed&&sCtB[who].d<=14.0f&&(ct_melee_act(sCtB[who].eAct)||BtlAct_IsTechniqueId(sCtB[who].eAct))))
+    /* Round 127: Goku (U.18) in base waits 5 s of it at most (34 s logged with a rival who never stops), hitstun aside */
+    &&!(current==451&&!Port_IsBeta25()&&!ct_in_hitstun(BtlAct_GetCurrent(c))&&(sR127Wait[who]+=6)>150)){
   static int said;s->nextEval=s->age+6;if(said<20){said++;fprintf(stderr,"bt3: cpu transform waits: actor%d under the rival's attack (d=%d)\n",who,(int)sCtB[who].d);}return -1;}
+ if(current!=451)sR127Wait[who]=0;
  ct_tier(current,&family,&tier);
  preset=Port_Setting("cpu_tactics_preset",1);if(preset<0||preset>2)preset=1;
  ownPow=ct_battle_power(who,m->chara,m->costume);
@@ -1994,7 +2012,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(Port_Team(j)==Port_Team(who)){alliesAlive++;continue;}
    enemiesAlive++;
    BtlActJMember *om=BtlMember_GetActive(other);
-   long long ep=om?Port_CharaPowerValue(om->chara,om->costume):0;
+   long long ep=om?ct_r127_goku(j,om->chara,Port_CharaPowerValue(om->chara,om->costume)):0;
    {extern long long Port_R123PressurePower(int);long long pp=Port_R123PressurePower(j);if(pp>ep)ep=pp;} /* round 123b */
    {extern int Port_StoryActorPower(int,int);int sp=om?Port_StoryActorPower(j,om->chara):0;if(sp>0)ep=sp;}
    if(ep<=0)ep=ct_read(og,4);
@@ -2029,6 +2047,23 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(ownHpPct<10&&((exAt[who]&&s->age-exAt[who]<900)||(Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000))
      &&!(nearbyEnemies>=3&&Port_FormStaminaOf(who)>=60000)){static int wSaid[CT_N];if(wSaid[who]!=exAt[who]+1){wSaid[who]=exAt[who]+1;fprintf(stderr,"bt3: cpu transform held: actor%d at %d%% health and worn\n",who,ownHpPct);}return -1;}}
  {int dp=ct_broly_damp(who,current);if(dp<100)threatPow=threatPow*dp/100;}
+ /* Round 127: Goku (U.18) leaves the Kaioken for SSJ before it gives way (logged: 8 falls to base, 3 climbs to SSJ;
+    one of them at 42 % stamina), when the SSJ is there to take. */
+ if(current==455&&!wasExhausted&&!Port_IsBeta25()&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1)
+    &&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000&&BtlChar_IsFree(c)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)){
+  action=BtlAct_GetCurrent(c);
+  if(action==0||action==7||action==10||action==11||action==12||action==13||action==15){
+   for(k=0;k<4;k++){int dest=BtlParam_GetSlotId(c,k);
+    dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
+    if(dest!=452||!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,1,1))continue;
+    sCpuChain[who]=0;s->formAge=0;
+    fprintf(stderr,"bt3: cpu stamina: actor%d leaves the Kaioken for SSJ (stamina %d) slot%d\n",who,Port_FormStaminaOf(who),k);
+    return k;
+   }
+  }
+ }
+ if((current==451||current==455)&&!Port_IsBeta25()&&(s->age>=sR127Look[who]||sR127Look[who]>s->age+150)&&(sR127Look[who]=s->age+150))
+  fprintf(stderr,"bt3: cpu form check: actor%d chara%d %lld vs %lld stamina %d blast %d/%d worn%d\n",who,current,ownPow,threatPow,Port_FormStaminaOf(who),ct_read(g,20),ct_read(g,24),wasExhausted);
  /* Stamina care: a draining form under 25% stamina steps one tier down in its own family (LSSJ Broly holds to 10%). */
  /* Round 17 (from 392 logged fights: 22-35% of the transformations into SSJ3 / U.20 final forms ended in a collapse,
     the step-down fired 19 times in all): forms with no family entry (Multiverse / Super Expansion) step down too, to
@@ -2203,6 +2238,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    {extern int Port_ModelBroken(int,int);extern int Port_Beta8TransformCostume(int,int,int); /* round 64: a form whose model was refused */
     if(Port_ModelBroken(dest,Port_Beta8TransformCostume(current,BtlMember_GetActive(c)->costume,dest)))continue;}
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
+   if(dest==455&&!Port_IsBeta25())pw/=2; /* round 127: it enters at x50 of x100 */
    {int fr=ct_form_fragile(dest); /* Round 27am */
    if(jump&&!wasExhausted&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */
    if(jump||(wasExhausted&&battered)){
@@ -2965,6 +3001,7 @@ static void ct_b1(int i,BtlActJChr *c,BtlActJMember *m){
   else if(cl==6&&((corner&&s->d<=20.0f)||(s->d>40.0f&&(ct_in_hitstun(s->eAct)||s->eAct==0x37)))){want=k;w=6;}
   else if(cl==0&&s->d<=25.0f&&(thr||corner)&&ct_chance(i,0xB12u,60)){want=k;w=0;}}
  if(want<0)return;
+ {BtlActJGauge *bg=BtlMember_GetActiveGauge(c);if(bg&&ct_b1_class(c,want)!=2&&ct_r127_save_stock(i,m->chara,m->costume,ct_read(bg,20)))return;} /* round 127 */
  s->b1SlotCd[want]=now+ct_jit(i,0xB11u,w==1?600:(w==4||w==0)?450:900);s->b1Cd=now+ct_jit(i,0xB13u,150);
  act=BtlAct_GetSkillAction(c,want);BtlAct_SetQueue(c,0,act);ct_note(i,act);s->stB1++;s->b1Use[want]++;s->b1Last=want+1;if(w==3||w==5)s->boostAt=now?now:1;
  fprintf(stderr,"bt3: cpu brain: actor%d uses Blast 1 slot%d %s (%s)\n",i,want,kB1Kind[ct_b1_class(c,want)],why[w]);

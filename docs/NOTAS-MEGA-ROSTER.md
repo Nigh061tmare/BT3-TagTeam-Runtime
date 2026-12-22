@@ -479,3 +479,19 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - si el juego se vuelve a abrir solo en las peleas automaticas, sus mensajes siguen en `data/game.log` (con rotacion a 64 MB).
 - **126b, reflejos en orden:** el escalon 3 (Normal) defendia a los 2 ticks, mas rapido que el 4 (4) y el 5 (3), y el 2 a los 5. Ahora, en defensa / resto (30 ticks = 1 s): 8 / 11 en el 2, 6 / 7 en el 3, 4 / 5 en el 4 y 3 / 4 en el 5. El 1 no cambia (20 a 34).
 - Tests: `port/tests/r126/test_ai_r126.c` (41/41) y `test_punish_sim.py` (los castigos dentro del cerebro real, con sanitizadores).
+
+### Ronda 127: 825 / 826 aprenden al rival desde cero, 827 sin saltos, el Kaioken de Goku (U.18)
+- **Por que:** en los registros, 825 empezaba al 70 % del rival desde el primer segundo y su poder era un porcentaje recalculado en cada fotograma: si el rival se transformaba, subia con el al instante; una tecnica de muchos impactos llenaba media barra en 0,7 s.
+- **825 / 826** (`mech_r127.h`, opcion `mech_sai_progressive`, por defecto si):
+  - empieza sin adaptar nada, solo con su poder. El primer golpe dado o recibido despierta la rueda y le lleva al 15 % del rival como minimo;
+  - cada giro lleva a un escalon: 35, 55, 80, 100, 120 y 150 % (826: 190 %). En la simulacion, primer giro a los 22 s e iguala al rival hacia los 80 s;
+  - forma nueva del rival con un 20 % mas de poder: la barra vuelve a 0 y duerme hasta el siguiente golpe. Conserva su poder, los giros y las resistencias. No reinician ni una forma ya vista ni un aumento dentro de la misma forma (la referencia lo sigue a un 3 % por segundo);
+  - los golpes suman como mucho un 10 % de barra por segundo, y una tecnica ensena una vez;
+  - 826 se abre con la vida al 60 % o menos, o tras dos giros e igualado; el poder sube en unos 6 s, sin salto;
+  - estilo de la CPU: 825 tranquilo y a la contra; 826 agresivo.
+- **Peleas multiples:** un solo nivel de poder y una barra por rival. Cambiar de objetivo no mueve su poder; el techo se mide contra el rival vivo mas fuerte. El dano por ir por delante (825-827) se mide contra quien da o recibe ese golpe, no contra quien se mira.
+- **827:** su poder va a su sitio poco a poco (rapido al cambiar de fase, lento si es el rival quien cambia).
+- **Goku (U.18), CPU:** el Kaioken contaba como x100 aunque entra a x50 (el poder del SSJ), asi que no veia motivo para seguir. Ahora cuenta el escalon real; con menos del 60 % de aguante pasa a SSJ si puede; guarda un blast para transformarse si el rival esta a su nivel; en base espera como mucho unos segundos a tener un momento tranquilo.
+- **Goku (U.18), todos:** agotar el Kaioken bloquea solo el Kaioken, no los Super Saiyajin. Su vida, poder y ataques no cambian. Los demas Kaioken siguen igual.
+- Registro: `SAITAMA-WAKE`, `SAITAMA-STEP`, `SAITAMA-RESET` en `bt3_battle_events.log`; `cpu form check` en `data/game.log`.
+- Tests: `port/tests/r127/` (`test_mech_r127.c` con simulacion de duelos, `test_saitama_inc.c` y `test_goku_u18.py` sobre el codigo real del juego).

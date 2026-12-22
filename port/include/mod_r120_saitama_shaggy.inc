@@ -11,8 +11,13 @@
      (5 .. 32 %, never Ultimates). No Kaioken (the user's call).
    - Round 123: the power they fight with now reaches the damage (ps_off_ratio / ps_def_ratio, like Moro, the copiers,
      Ego and Broly); in round 120 it only moved Port_ActorEffectivePower, which only the CPU read.
+   - Round 127 (mech_r127.h, option "mech_sai_progressive"): Saitama starts with nothing adapted; the first hit wakes
+     his bar and his power is his own number that grows by learning (no share of the rival worked out every frame). A
+     rival's new form puts the bar at 0 until the first hit against it. Shaggy's power no longer jumps with the rival's
+     form or with a change of target: it goes there smoothly.
    Off in netplay and replays, like the rest of the mod mechanics. Included at the end of mod_exhaustion_native.inc. */
 #include "mech_r123.h"
+#include "mech_r127.h"
 extern long long Port_CharaPowerValue(int, int);
 
 static MechR118Saitama sR120Sai[EXH_N];   /* the same-technique memory (mech_r118) */
@@ -22,13 +27,20 @@ static int sR120LastTech[EXH_N], sR120LastTechBy[EXH_N], sR120LastQ8[EXH_N], sR1
 static int sR123Depth;                    /* Saitama vs Saitama: a rival's power must not ask back for ours */
 static int sR123RivalIdx[EXH_N];          /* round 123b: the rival last seen, and its power then (escalation) */
 static long long sR123RivalPow[EXH_N];
+static MechR127Sai sR127[EXH_N];          /* round 127: what Saitama has learnt, per rival */
+static long long sR127Sha[EXH_N];         /* round 127: the power Shaggy fights with, smoothed */
+static int sR127ShaUp[EXH_N];             /* ticks left of the quick rise after a phase */
 
 static int r120_is_saitama(int c) { return !Port_IsBeta25() && (c == 825 || c == 826); }
 static int r120_is_shaggy(int c) { return !Port_IsBeta25() && c == 827; }
 static int r120_on(void) { return !Port_NetActive() && !BattleReplay_IsActive() && Port_Setting("saitama_shaggy_mechanics", 1); }
 
+static int r127_on(void) { return r120_on() && r124_on() && Port_Setting("mech_sai_progressive", 1); }
+
 static void r120_reset(int i) {
     if (i < 0 || i >= EXH_N) return;
+    mech_r127_reset(&sR127[i]);
+    sR127Sha[i] = 0; sR127ShaUp[i] = 0;
     mech_r118_saitama_reset(&sR120Sai[i]);
     mech_r123_sai_reset(&sR123Sai[i]);
     mech_r118_shaggy_reset(&sR120Sha[i]);
@@ -72,10 +84,65 @@ static long long r120_rival_power(int actor) {
     return p;
 }
 
+/* Round 127: the power fighter k has now (its base when asked from inside another one's), 0 if it is not there. */
+static long long r127_live(int k) {
+    BtlActJChr *e = (k >= 0 && k < EXH_N && k < BtlChar_GetCount()) ? BtlChar_Get(k) : NULL;
+    BtlActJMember *em = e ? BtlMember_GetActive(e) : NULL;
+    BtlActJGauge *eg = e ? BtlMember_GetActiveGauge(e) : NULL;
+    long long p;
+    if (!em || !eg || eg->health <= 0) return 0;
+    if (sR123Depth > 0) return Port_CharaPowerValue(em->chara, em->costume);
+    sR123Depth++;
+    p = Port_ActorEffectivePower(k);
+    sR123Depth--;
+    return p;
+}
+
+/* Saitama's record of rival k brought up to date (its form, its power). */
+static void r127_see(int actor, int k) {
+    BtlActJChr *e = (k >= 0 && k < EXH_N && k < BtlChar_GetCount()) ? BtlChar_Get(k) : NULL;
+    BtlActJMember *em = e ? BtlMember_GetActive(e) : NULL;
+    long long live = em ? r127_live(k) : 0;
+    if (live <= 0) return;
+    if (mech_r127_see(&sR127[actor], k, em->chara, live))
+        battle_log("SAITAMA-RESET actor=%d rival=%d form=%d vs_rival=%d%%", actor, k, em->chara, mech_r123_vs_rival_pct(sR127[actor].shown, live));
+}
+
+/* A hit he gives (taken 0) or takes (1) against k: the resistances per kind as before, the learning by mech_r127. */
+static void r127_hit(int actor, int k, long long own, int hkind, int heavy, int taken, int newTech) {
+    int ap = sR123Sai[actor].adapt_pm, hp = r120_hp_pct(actor), step;
+    mech_r123_sai_on_hit(&sR123Sai[actor], hkind, heavy, taken, newTech, hp);
+    sR123Sai[actor].adapt_pm = ap;
+    if (k < 0 || k >= EXH_N || !Port_IsEnemy(actor, k)) return;
+    r127_see(actor, k);
+    step = taken ? (heavy ? MECH_R123_SAI_TAKEN_HEAVY : MECH_R123_SAI_TAKEN_LIGHT) : (heavy ? MECH_R123_SAI_GIVEN_HEAVY : MECH_R123_SAI_GIVEN_LIGHT);
+    if (taken && hkind == MECH_R123_KIND_SUPER && !newTech) step = 0; /* a technique teaches once, not per hit */
+    if (mech_r127_hit(&sR127[actor], k, own, step, sR123Sai[actor].serious, hp))
+        battle_log("SAITAMA-WAKE actor=%d rival=%d taken=%d own=%d%% learnt=%d%%", actor, k, taken,
+                   mech_r123_vs_rival_pct(own, sR127[actor].r[k].ref), mech_r123_vs_rival_pct(sR127[actor].level, sR127[actor].r[k].ref));
+}
+
+/* Every frame of Saitama: the rival in front, the bar, the power he fights with. */
+static void r127_sai_tick(int actor, BtlActJMember *m, int still) {
+    long long own = Port_CharaPowerValue(m->chara, m->costume), top = 0, p;
+    MechR127Sai *st = &sR127[actor];
+    int k, t = r120_rival(actor), ser = sR123Sai[actor].serious;
+    if (t >= 0) r127_see(actor, t);
+    if (!still) mech_r127_tick(st, t, own, ser, r120_hp_pct(actor));
+    for (k = 0; k < EXH_N && k < BtlChar_GetCount(); k++) {
+        if (k == actor || !Port_IsEnemy(actor, k)) continue;
+        p = r127_live(k);
+        if (p > top) top = p;
+    }
+    st->shown = mech_r127_smooth(st->shown, mech_r127_target(st, own, top, ser), MECH_R127_UP_TAU, MECH_R127_DOWN_TAU);
+    if (t >= 0) sR123Sai[actor].adapt_pm = st->r[t].fill_pm; /* the wheel and the HUD read it here */
+}
+
 /* Port_ActorEffectivePower: what the adaptation / the phase makes of the base. */
 static long long r120_power(int actor, int chara, long long p) {
     if (actor < 0 || actor >= EXH_N || !r120_on()) return p;
     if (r120_is_saitama(chara)) {
+        if (r127_on()) return sR127[actor].shown > 0 ? sR127[actor].shown : p; /* round 127: his own number */
         if (r124_on()) { /* round 124: the staircase of his wheel's turns, his adaptation as the fill */
             long long riv = r120_rival_power(actor), rel;
             if (riv <= 0) return p;
@@ -84,6 +151,7 @@ static long long r120_power(int actor, int chara, long long p) {
         }
         return mech_r123_sai_effective(&sR123Sai[actor], p, r120_rival_power(actor));
     }
+    if (r120_is_shaggy(chara) && r127_on() && sR127Sha[actor] > 0) return sR127Sha[actor];
     if (r120_is_shaggy(chara)) return mech_r123_shaggy_effective(&sR120Sha[actor], p, r120_rival_power(actor));
     return p;
 }
@@ -134,7 +202,7 @@ static void r120_tick(int actor) {
     if (actor < 0 || actor >= EXH_N || !r120_on()) return;
     c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return;
-    if ((r120_is_saitama(m->chara) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
+    if (((r120_is_saitama(m->chara) && !r127_on()) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
         if (r120_is_saitama(m->chara)) {
             { int b = sR123Sai[actor].adapt_pm; mech_r123_sai_grow(&sR123Sai[actor], MECH_R123_SAI_ESCALATE_PM, r120_hp_pct(actor)); r124_sai_lin(actor, b); }
             battle_log("SAITAMA-ESCALATE actor=%d rival=%d adapt=%d vs_rival=%d%%", actor, sR123RivalIdx[actor],
@@ -151,11 +219,17 @@ static void r120_tick(int actor) {
             battle_log("SAITAMA-SERIOUS actor=%d adapt=%d vs_rival=%d%%", actor, sR123Sai[actor].adapt_pm,
                        mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), r120_rival_power(actor)));
         }
+        if (r127_on()) { r127_sai_tick(actor, m, BtlChar_IsFrozen(c) || ChrCam_IsCutActive(c)); return; }
         if (BtlChar_IsFrozen(c) || ChrCam_IsCutActive(c)) return;
         { int b = sR123Sai[actor].adapt_pm; mech_r123_sai_tick(&sR123Sai[actor], r120_hp_pct(actor)); r124_sai_lin(actor, b); }
         return;
     }
     if (!r120_is_shaggy(m->chara)) return;
+    if (r127_on()) { /* his power goes to its place smoothly: quick after a phase, slow when it is the rival who changed */
+        sR127Sha[actor] = mech_r127_smooth(sR127Sha[actor], mech_r123_shaggy_effective(&sR120Sha[actor],
+                              Port_CharaPowerValue(m->chara, m->costume), r120_rival_power(actor)), sR127ShaUp[actor] > 0 ? 45 : 240, 90);
+        if (sR127ShaUp[actor] > 0) sR127ShaUp[actor]--;
+    } else sR127Sha[actor] = 0;
     if (BtlChar_IsFrozen(c) || ChrCam_IsCutActive(c)) return;
     hp = r120_hp_pct(actor);
     rv = r120_rival(actor);
@@ -166,9 +240,11 @@ static void r120_tick(int actor) {
         if (kind && a != sR120RivalAct[actor]) { if (kind == 1) b2 = 1; else ub = 1; } /* once per technique */
         sR120RivalAct[actor] = kind ? a : -1;
     }
-    if (mech_r118_shaggy_tick(&sR120Sha[actor], hp, b2, ub, 0))
+    if (mech_r118_shaggy_tick(&sR120Sha[actor], hp, b2, ub, 0)) {
+        sR127ShaUp[actor] = 135;
         battle_log("SHAGGY-PHASE actor=%d pct=%d hp=%d vs_rival=%d%%", actor, mech_r118_shaggy_pct(&sR120Sha[actor]), hp,
                    mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), r120_rival_power(actor)));
+    }
 }
 
 /* Round 125: ahead of the rival it shows. The first test of round 124 had 825 at 140-175 % of the rival and still
@@ -181,7 +257,7 @@ static int r125_ahead_scale(int self, int other, int amount, int attacking) {
     if (amount <= 0 || self < 0 || self >= EXH_N || !Port_Setting("mech_ahead_scale", 1)) return amount;
     mine = Port_ActorEffectivePower(self);
     his = r120_rival_power(self);
-    (void)other;
+    if (r127_on() && other >= 0 && other != self) { long long o = r127_live(other); if (o > 0) his = o; } /* round 127: against the one of this hit, not the one he looks at */
     if (mine <= 0 || his <= 0 || mine <= his) return amount;
     q = mech_r123_vs_rival_pct(mine, his);
     if (q > 300) q = 300;
@@ -211,7 +287,8 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
         long long own = Port_CharaPowerValue(am->chara, am->costume);
         int hp = r120_hp_pct(hitIdx);
         float mult = ps_off_ratio(Port_ActorEffectivePower(hitIdx), own, 64.0f);
-        { int b = sR123Sai[hitIdx].adapt_pm; mech_r123_sai_on_hit(&sR123Sai[hitIdx], hkind, heavy, 0, 0, hp); r124_sai_lin(hitIdx, b); }
+        if (r127_on()) r127_hit(hitIdx, defSide, own, hkind, heavy, 0, 0);
+        else { int b = sR123Sai[hitIdx].adapt_pm; mech_r123_sai_on_hit(&sR123Sai[hitIdx], hkind, heavy, 0, 0, hp); r124_sai_lin(hitIdx, b); }
         if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
         amount = (int)((long long)amount * mech_r118_saitama_attack_q8(&sR120Sai[hitIdx], hp) / 256);
         amount = r125_ahead_scale(hitIdx, defSide, amount, 1);
@@ -234,7 +311,8 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
             }
             techQ8 = sR120LastQ8[defSide];
         } else sR120LastTech[defSide] = -1;
-        { int b = st->adapt_pm; mech_r123_sai_on_hit(st, hkind, heavy, 1, newTech, r120_hp_pct(defSide)); r124_sai_lin(defSide, b); }
+        if (r127_on()) r127_hit(defSide, hitIdx, own, hkind, heavy, 1, newTech);
+        else { int b = st->adapt_pm; mech_r123_sai_on_hit(st, hkind, heavy, 1, newTech, r120_hp_pct(defSide)); r124_sai_lin(defSide, b); }
         swat = mech_r123_sai_swat_pct(st, hkind, tkind == 2);
         if (swat > 0 && (int)r123_roll(defSide, amount, 0x5A17u) < swat) {
             battle_log("SAITAMA-SWAT actor=%d by=%d kind=%d amount=%d pct=%d", defSide, hitIdx, hkind, amount, swat);
@@ -276,7 +354,10 @@ int Port_R120SeriousAllowed(void) {
         BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
         if (m && m->chara == 825 && r124_on()) { /* round 124: at life <= 60 % or once his wheel takes him to the rival */
             int hp = r120_hp_pct(i);
-            if ((hp >= 0 && hp <= MECH_R123_SAI_SER_HP_PCT) || r124_sai_pct(i, 0) >= 100) return 1;
+            if (r127_on()) { /* round 127: hurt, or two turns in and level with the rival */
+                if ((hp >= 0 && hp <= MECH_R123_SAI_SER_HP_PCT) || (sR124W[i].turns >= 2 &&
+                    mech_r123_vs_rival_pct(sR127[i].shown, r120_rival_power(i)) >= 100)) return 1;
+            } else if ((hp >= 0 && hp <= MECH_R123_SAI_SER_HP_PCT) || r124_sai_pct(i, 0) >= 100) return 1;
         } else if (m && m->chara == 825 &&
             mech_r123_sai_can_serious(&sR123Sai[i], Port_CharaPowerValue(m->chara, m->costume), r120_rival_power(i), r120_hp_pct(i)))
             return 1;

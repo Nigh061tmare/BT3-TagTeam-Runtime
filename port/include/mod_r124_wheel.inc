@@ -113,7 +113,15 @@ static void r124_tick(int i) {
     case MECH_R124_KIND_SAITAMA:
         w->fill_pm = mech_r124_clamp(sR123Sai[i].adapt_pm, 0, 1000);
         turned = mech_r124_wheel_tick(w, 1, g->health > 0);
-        if (turned) sR123Sai[i].adapt_pm = 0;
+        if (turned) {
+            sR123Sai[i].adapt_pm = 0;
+            if (r127_on()) {
+                int rv = r120_rival(i);
+                mech_r127_turned(&sR127[i], rv, sR123Sai[i].serious);
+                if (rv >= 0) battle_log("SAITAMA-STEP actor=%d rival=%d vs_rival=%d%% goal=%d%%", i, rv,
+                                        mech_r123_vs_rival_pct(sR127[i].shown, r120_rival_power(i)), sR127[i].r[rv].goal_pm / 10);
+            }
+        }
         break;
     case MECH_R124_KIND_GOMAH:
         if (sGomahAdapt[i] != w->prev_src) {
