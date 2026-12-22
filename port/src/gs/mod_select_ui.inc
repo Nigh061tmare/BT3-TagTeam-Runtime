@@ -420,7 +420,7 @@ static void mod_select_draw(){
   if(!name||!*name){snprintf(line,sizeof(line),es?"Personaje %d":"Fighter %d",cid);name=line;}
   char clean[180];snprintf(clean,sizeof(clean),"%s",name);char *cut=strchr(clean,'[');if(!cut)cut=strchr(clean,',');if(cut)*cut=0;
   text(clean,sz.x*.48f,100*k,28,gold,sz.x*.49f-edge);
-  if(((cid>=17&&cid<=19)||cid==564||cid==613)&&v.costume==4)snprintf(line,sizeof(line),es?"Gohan (AF)   /   P%d elige":"Gohan (AF)   /   P%d choosing",v.pad+1);else if(const char*cl=Port_Beta8CostumeLabel(cid,v.costume,es))snprintf(line,sizeof(line),es?"Traje %d (%s)   /   P%d elige":"Costume %d (%s)   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),cl,v.pad+1);else
+  if(((cid>=17&&cid<=19)||cid==564||cid==613)&&v.costume>=4&&v.costume<=6)snprintf(line,sizeof(line),es?"%s   /   P%d elige":"%s   /   P%d choosing",v.costume==4?"Gohan (AF)":v.costume==5?"Gohan (AF) - SSJ4 2":"Gohan (AF) - SSJ4 3",v.pad+1);else if(const char*cl=Port_Beta8CostumeLabel(cid,v.costume,es))snprintf(line,sizeof(line),es?"Traje %d (%s)   /   P%d elige":"Costume %d (%s)   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),cl,v.pad+1);else
   snprintf(line,sizeof(line),es?"Traje %d   /   P%d elige":"Costume %d   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),v.pad+1);
   {const int kkc=cid>=0?Port_KaiokenCap(cid,v.costume):0; /* round 30f: the Estado Kaioken in red, with a pulsing red glow on the fighter */
    text(line,sz.x*.48f,142*k,16,kkc>0?IM_COL32(255,92,72,255):white,sz.x*.48f-edge);

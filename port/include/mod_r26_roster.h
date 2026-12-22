@@ -4,7 +4,7 @@
 #ifndef MOD_R26_ROSTER_H
 #define MOD_R26_ROSTER_H
 #define R26_FIRST_ID 624
-#define R26_LAST_ID  824
+#define R26_LAST_ID  827 /* round 120: + Saitama 825, Saitama (Modo Serio) 826, Shaggy 827 (by hand, after the generator) */
 #define R26_TOKEN_FIRST 226
 #define R26_TOKEN_LAST  249
 typedef struct { unsigned short source; unsigned char token; unsigned short target; } R26FormLink;
@@ -121,6 +121,7 @@ static const R26FormLink kR26FormLinks[] = {
     { 583, 226, 823 },
     { 824, 226, 584 },
     { 584, 226, 824 },
+    { 825, 226, 826 }, /* round 120: Saitama -> Modo Serio (one way: Port_R120SeriousAllowed gates it) */
     { 738, 226, 107 },
     { 738, 227, 106 },
     { 738, 228, 105 },

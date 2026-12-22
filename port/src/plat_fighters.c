@@ -2486,9 +2486,11 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 17 && targetChara == 21 && costume == 3) return 0;
     /* Round 6 costume-gated forms: Gohan (AF) = Gohan (Adulto) costume 4 is the only route to SSJ4 613 (and it skips
        Definitivo 21); Piccolo Orange 407 and Vegeta Daima SSJ 306 reach their giant / SSJ4 only from extra costume 1. */
-    if ((currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 564) && targetChara == 613 && costume != 4) return 0;
-    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume == 4 && targetChara == 21) return 0;
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 564) && targetChara == 613 && (costume < 4 || costume > 6)) return 0; /* round 119: Trajes 6 / 7 */
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume >= 4 && costume <= 6 && targetChara == 21) return 0;
     if (targetChara == 615 || currentChara == 615) return 0; /* Goku GT SSJ2 removed (round 9) */
+    if (currentChara == 825 && targetChara == 826) { extern int Port_R120SeriousAllowed(void); if (!Port_R120SeriousAllowed()) return 0; } /* round 120: Modo Serio at life <= 60 % or once he reaches the rival */
+    if (currentChara == 826 && targetChara == 825) return 0;
     if ((currentChara == 66 || currentChara == 191) && targetChara == 67) return 0; /* Roshi: single Max Power form (191) */
     if ((currentChara == 260 || currentChara == 287) && targetChara == 289 && costume == 1) return 0; /* Gomah costume 2: no giant */
     if (currentChara == 407 && targetChara == 609 && costume != 1) return 0;

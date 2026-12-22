@@ -202,6 +202,11 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 822, 27, 4, "Tenshinhan (What If)", "13M", 120000, 60000, 100000, 5, -1 },
     { 823, 26, 3, "Yamcha (What If)", "7M", 105000, 60000, 100000, 5, -1 },
     { 824, 28, 3, "Chaoz (What If)", "2.5M", 100000, 40000, 100000, 4, -1 },
+    /* Round 120: guests, models by Kinnikuchu. Saitama's moves were made on Bardock (73), Shaggy's on Whis (61): their
+       battle rows and voices. Trajes: Goku (Fin) base, Goku (Super) base, God and Blue level (mod_costume_variants.h). */
+    { 825, 73, 4, "Saitama", "180M", 150000, 100000, 100000, 7, -1 },
+    { 826, 73, 4, "Saitama (Modo Serio)", "360M", 150000, 100000, 100000, 7, 825 },
+    { 827, 61, 4, "Shaggy", "180M", 150000, 100000, 100000, 7, -1 },
 };
 /* own ISO voice bank per fighter (extract_r26_voices.py): bit 0 language 0, bit 1 language 1 */
 static const unsigned char kR26Voice[R26_LAST_ID - R26_FIRST_ID + 1] = {3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,3,0,0,0,0,3,3,3,3,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,0,0,0,3,3,3,3,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,0,0,0,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0};

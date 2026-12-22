@@ -119,8 +119,8 @@ int Port_Beta8CostumeIdentity(int chara,int costume){if(costume==4){if(chara==13
 void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;if((*chara==74||*chara==193)&&*costume==1){*chara=(*chara==74)?81:243;*costume=2;return;}if(((*chara>=105&&*chara<=108)&&*costume==3)||((*chara==122||*chara==240||*chara==236||*chara==38)&&*costume==2)||((*chara==74||*chara==193)&&*costume==2)){*costume=0;return;}b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
 /* Costumes that exist in the UI but borrow an existing model. */
 static int b8_costume_alias(int chara, int costume) {
-    if ((chara == 17 || chara == 18 || chara == 19) && costume == 4) {
-        return 0; /* Gohan (AF): new costume 4 reuses the Traje 1 model */
+    if ((chara == 17 || chara == 18 || chara == 19) && costume >= 4 && costume <= 6) {
+        return 0; /* Gohan (AF): new costume 4 reuses the Traje 1 model (round 119: 5 / 6 too) */
     }
     if ((chara == 66 || chara == 67) && costume == 3) {
         return 0; /* Traje 4 de Roshi: el slot fisico 3 es el luchador 187 */
@@ -426,6 +426,8 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
         int t3 = Port_Beta8FileId(40, 2, damaged, 0);
         return t3 >= 0 ? t3 : 40 * 10 + 2 + 0x590 + (damaged ? 4 : 0);
     }
+    /* Round 119: Gohan (AF) Traje 6 / 7 SSJ4 = the other Gohan SSJ4 model (two outfits, mods/pak3us3 11376.. / 11380..) */
+    if (chara == 613 && (costume == 5 || costume == 6) && kind == 0) return 0x43000000 | (11000 + (costume == 5 ? 94 : 95) * 4 + (damaged ? 1 : 0));
     costume = b8_model_costume_premap(chara, costume);
     /* round 49d: Yamcha (U.9) Traje 6 (What If Traje 2): his Potencia Maxima wears the What If Kaioken al Limite Traje 2 */
     if (chara == 558 && costume == 5 && kind == 0) return 0x43000000 | (damaged ? 12317 : 12313);
@@ -834,7 +836,7 @@ if(Port_IsBeta25()){
  if(chara==727){chara=96;costume=0;}
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  if(chara==736){chara=459;costume=0;} /* round 49g: Vegeta SSJ2 Principe de la Destruccion = Vegeta (U.18) SSJ2 */
- if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait */
+ if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
  /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
  { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
  /* Same model premap for costumes whose physical portrait slot is another fighter (28 c3 = Zeno) or missing (Garlic). */
@@ -2631,7 +2633,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(tk>=0){for(j=0;j<4;j++)if(p[0x98+j]==255){p[0x98+j]=(unsigned char)tk;p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;p[0xa8+j]=255;if(p[0xac]==255)p[0xac]=(unsigned char)j;break;}}
  }
  if(source==306&&costume==1){p[0x9a]=SX_R(614);p[0x9e]=1;p[0xa2]=0;p[0xa6]=2;p[0xaa]=255;}
- if(source>=17&&source<=19&&costume==4){ /* Gohan (AF): 17 -> 18 -> 19 -> 564 -> 613, never Definitivo 21 */
+ if(source>=17&&source<=19&&costume>=4&&costume<=6){ /* Gohan (AF): 17 -> 18 -> 19 -> 564 -> 613, never Definitivo 21 (round 119: Trajes 6 / 7 too) */
   static const unsigned char af[3][4]={{18,19,SX_R(564),SX_R(613)},{19,SX_R(564),SX_R(613),17},{SX_R(564),SX_R(613),18,17}};
   static const unsigned char ad[3][4]={{0,0,0,0},{0,0,0,1},{0,0,1,1}},as[3][4]={{1,1,2,3},{1,2,3,1},{2,3,1,1}};
   int r=source-17;for(j=0;j<4;j++){p[0x98+j]=af[r][j];p[0x9c+j]=ad[r][j]?0:1;p[0xa0+j]=ad[r][j];p[0xa4+j]=ad[r][j]?1:as[r][j];p[0xa8+j]=255;}p[0xac]=0;
@@ -2737,8 +2739,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  /* (Same gates as plat_fighters.c: 407 c1 -> 609, 306 c1 -> 614, 17/18/19/564 c4 -> 613 and c4 skips 21.) */
  if(target==609)return (base==444&&costume==4)||((base==406||base==407)&&costume==1);
  if(base==444&&costume==4)return Port_Beta8FormAllowed(444,0,target);
- if(target==613)return (base==17||base==18||base==19||base==564)&&costume==4;
- if((base==17||base==18||base==19)&&costume==4)return target==17||target==18||target==19||target==564;
+ if(target==613)return (base==17||base==18||base==19||base==564)&&costume>=4&&costume<=6;
+ if((base==17||base==18||base==19)&&costume>=4&&costume<=6)return target==17||target==18||target==19||target==564;
  if(target==614)return (base==170||base==306)&&costume==1;
  if(base==170&&costume==1)return Port_Beta8FormAllowed(170,0,target);
  if(base>=34&&base<=36&&costume==4&&target==202)return 0; /* round 49: Vegeta After: SSJ3 only through the Principe (736), no SSJ4 */
@@ -2950,8 +2952,8 @@ if(c==559)return slot==5;
 if(c==560)return slot==5;
 if(c==561)return slot==4||slot==5;
 if(c==562||c==563)return slot==5||slot==6;
-if(c==564)return slot==3||slot==4; /* c4: Gohan (AF) SSJ3 */
-if(c==613)return slot==4;
+if(c==564)return slot>=3&&slot<=6; /* c4: Gohan (AF) SSJ3 (round 119: c5 / c6 too) */
+if(c==613)return slot>=4&&slot<=6;
 if(c==406)return slot>=0&&slot<4;
 if(c==407||c==306)return slot>=0&&slot<2;
 if(c==565)return slot==2;
@@ -2975,7 +2977,7 @@ if(c==390)return slot>=0&&slot<7;
 if(c==359)return slot>=0&&slot<4;
 if(c==426||c==355||c==357)return slot>=0&&slot<6;
 if(r88_costume_count(c)>0)return slot>=0&&slot<r88_costume_count(c); /* Round 93: before the Super Expansion table (Dyspo) */
-{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<5)return 1;if(c==170&&slot>=0&&slot<2)return 1;if(c>=620&&c<=623&&slot>=0&&slot<2)return 1;if((c==17||c==18||c==19)&&slot==4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
+{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<5)return 1;if(c==170&&slot>=0&&slot<2)return 1;if(c>=620&&c<=623&&slot>=0&&slot<2)return 1;if((c==17||c==18||c==19)&&slot>=4&&slot<=6)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
 if((c==122||c==240||c==236||c==38)&&slot>=0&&slot<3)return 1;if((c==81||c==243)&&slot>=0&&slot<4)return 1;if((c==74||c==193)&&slot>=0&&slot<3)return 1;if((c==110||c==53||c==249||c==172)&&slot>=0&&slot<4)return 1;if(((c>=435&&c<=439)||c==350||c==404)&&slot>=0&&slot<2)return 1;if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;

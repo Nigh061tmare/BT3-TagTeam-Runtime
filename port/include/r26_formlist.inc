@@ -14,5 +14,7 @@ case 821:{static const int f[]={821,581};src=f;n=2;}break;
 case 822:{static const int f[]={822,582};src=f;n=2;}break;
 case 823:{static const int f[]={823,583};src=f;n=2;}break;
 case 824:{static const int f[]={824,584};src=f;n=2;}break;
+case 825:case 826:{static const int f[]={825,826};src=f;n=2;}break; /* round 120 */
+case 827:{static const int f[]={827};src=f;n=1;}break;
 case 738:{static const int f[]={738,105,106,107};src=f;n=4;}break;
 default:break;}}

@@ -380,3 +380,25 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - `bt3_cpu_matrix.txt`: escalon contra escalon;
   - `bt3_cpu_informe.txt`: informe en espanol que se reescribe tras cada pelea (escalones, escalon contra escalon con veredicto, libros y fallos).
 - Cabecera `ai_r117.h` y test de Neon (31/31). Corregido un valor esperado del test: 51, no 50. Una variable de bucle se declara arriba por la compilacion ptr32.
+
+## Rondas 118-120
+
+### Ronda 118: lectura y castigo de la CPU
+- Lectura por tipo de apertura y por familia (`cpu_read_r118`, `ai_r118.h`): la lectura efectiva es el tipo mas la mitad de la familia. El olvido es mas lento y depende del escalon (gracia de 90 a 600 ticks).
+- Castigo (`cpu_punish_r118`): la ventana de combo bloqueado se abre con una cadena de al menos 3 golpes en la guardia. Hay cuatro ventanas nuevas: fin de rafaga de ki (9), esquiva sin nada detras (10), aterrizaje (12) y tecnica empezada de cerca (13). El intento minimo va de 15 a 80 % segun el escalon.
+- Matriz 1 contra 1 en `bt3_cpu_matrix_1v1.txt` (con empates) y auditoria en `bt3_cpu_audit_r118.tsv`. Tests: `port/tests/r118` (33/33 y 32/32).
+
+### Ronda 119: trajes, auras y barras
+- Gohan (AF) pasa a tener Traje 6 y 7: copian el Traje 5 (ruta 17 -> 18 -> 19 -> 564 -> 613, poder y vida); solo el SSJ4 (613) lleva otro modelo (variantes 94 y 95, `mods/pak3us3/11376..11381`).
+- Opcion `auras_bright` (0 normales, 1 suaves, 2 completas; apagada por defecto). Cambia `pzs3us1/00002.bin` por `mods/aura-bright/00002_{soft,full}.bin` al cargar (`plat_fcache.c`). No entra en la huella de juego en red. La version suave toma la media geometrica de los colores. Se genera con `tools_agente/make_aura_bright.py`.
+- Barras de mecanicas (`hud_mech_bars`, `Port_MechHud`): absorciones (0-450), adaptacion, furia, Ego y las de la ronda 120, con el marco de la barra de desgaste y el color de cada forma. Las que no tienen tope cuentan vueltas de 100 (un punto por vuelta).
+- La barra de tension del Kaioken se rehace con el mismo marco: rojo (azul y rojo sobre una forma Blue), calor, blanco incandescente desde el 85 % y una marca por escalon (x2, x10, x20, x50, x100, x200) hasta el tope del luchador.
+- Repaso de colores del desgaste: siete familias nuevas (14 a 20: SSJ4, Legendario, Rose, Definitivo, Orange, Bestia, Jiren). Black Freezer y Toppo Hakaishin pasan a morado, el Ozaru dorado a dorado y Trunks Rage y Ultra SSJ a sus colores.
+
+### Ronda 120: invitados 825-827
+- Tres ids nuevos anadidos a mano tras el generador r26 (`R26_LAST_ID 827`): 825, su forma 826 (sin vuelta atras) y 827. Si se regenera con `gen_r26_tables.py`, hay que volver a meterlos.
+- Archivos `12000 + (id - 557) * 12`, con los datos de combate del personaje sobre el que se hicieron sus movimientos (73 y 61). Retratos en `beta8/custom-small-portraits` y `beta8/mod-select/chips`. Se instalan con `tools_agente/deploy_r119_assets.py`.
+- Mecanicas en `mod_r120_saitama_shaggy.inc`, con los numeros de `mech_r118.h` (ajuste `saitama_shaggy_mechanics`, apagado en red y en repeticiones):
+  - el 825/826 se adapta al rival y resiste la tecnica repetida; la forma 826 solo se abre con vida <= 60 % o al alcanzar al rival;
+  - el 827 sube por fases (1, 3, 10, 50 y 100 %), con mas poder y esquiva en cada una. Sin Kaioken.
+- Trajes: cuatro niveles de poder por personaje (`mod_costume_variants.h`).

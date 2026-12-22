@@ -125,7 +125,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 612, 157, 1, "Gine",                                       "600",        40000,  40000, 100000, 3,  -1 },
     /* 613..619: What-If ISO round 6 (files 12000 + (id-557)*12, extract_whatif_assets.py) */
     /* 613: reached only from Gohan (Adulto) 17 costume 4 "Gohan (AF)"; 5 logical costumes so the AF costume 4 is kept */
-    { 613,  19, 5, "Gohan (AF) Super Saiyajin 4",                "2.5B",      820000, 100000, 100000, 7,  17 },
+    { 613,  19, 7, "Gohan (AF) Super Saiyajin 4",                "2.5B",      820000, 100000, 100000, 7,  17 },
     { 614,  38, 2, "Vegeta (Daima) Super Saiyajin 4",            "280MM",     380000, 100000, 100000, 7, 170 },
     { 615,   8, 2, "Goku (GT) Super Saiyajin 2",                 "62.500M",   230000,  90000, 100000, 6,   7 },
     { 616,  34, 2, "Vegehan",                                    "100MM",     440000, 100000, 100000, 7,  -1 },
@@ -435,7 +435,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         break;
     }
     case 564: {
-        if (costume == 4) { /* Gohan (AF): SSJ3 -> SSJ4 (613) */
+        if (costume >= 4 && costume <= 6) { /* Gohan (AF): SSJ3 -> SSJ4 (613); round 119: Trajes 6 / 7 */
             const unsigned char t[4]={SX_R(613),255,19,17},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0);
         } else {
             const unsigned char t[4]={255,255,19,17},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255);

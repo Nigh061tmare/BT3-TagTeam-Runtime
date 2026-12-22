@@ -14,7 +14,13 @@ static inline int r90_is_early_cell(int chara) { return chara == 105 || chara ==
 static inline int r93_is_hit_anime(int chara, int costume) { return chara == 428 && (costume == 2 || costume == 3); } /* Round 113: Traje 3 (Traje 1's look) and Traje 4 (Traje 2's) */
 static inline int r94_is_dyspo_light(int chara, int costume) { return chara == 544 && costume == 2; }
 /* the costume whose model, power and health this one uses */
+/* Round 119: Gohan (AF) Traje 6 / 7 (index 5 / 6) = Traje 5 (index 4) in route, power and health; only the SSJ4
+   (613) wears another model (Port_Beta8FileId). */
+static inline int r119_is_gohan_af_copy(int chara, int costume) {
+    return ((chara >= 17 && chara <= 19) || chara == 564 || chara == 613) && (costume == 5 || costume == 6);
+}
 static inline int r88_stat_costume(int chara, int costume) {
+    if (r119_is_gohan_af_copy(chara, costume)) return 4;
     if (r88_is_teen_gohan(chara) && costume == 4) return 3;
     if (r88_is_cell_trunks(chara) && costume == 5) return 0;
     if (r90_is_early_cell(chara) && (costume == 4 || costume == 5)) return 0;

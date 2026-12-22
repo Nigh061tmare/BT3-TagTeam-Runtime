@@ -49,6 +49,9 @@ int Port_IsFormExhausted(int targetChara) {
     return 0;
 }
 
+int Port_R120SeriousAllowed(void) { /* round 120: Saitama's Modo Serio gate (mod_r120_saitama_shaggy.inc) */
+    return 1;
+}
 /* The real Port_IsFormAllowed, taken from port/src/plat_fighters.c by main(). */
 @FORM_ALLOWED@
 

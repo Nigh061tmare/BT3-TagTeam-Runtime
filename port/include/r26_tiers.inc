@@ -6,6 +6,7 @@ case 821:*family=272;*tier=0;return;
 case 822:*family=273;*tier=0;return;
 case 823:*family=274;*tier=0;return;
 case 824:*family=275;*tier=0;return;
+case 825:*family=960;*tier=0;return;case 826:*family=960;*tier=1;return;case 827:*family=961;*tier=0;return; /* round 120 */
 case 624:*family=600;*tier=0;return;
 case 625:*family=601;*tier=0;return;
 case 626:*family=602;*tier=0;return;

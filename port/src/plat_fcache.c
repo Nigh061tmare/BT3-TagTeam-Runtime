@@ -83,6 +83,17 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
     int external_stage = PortStages_Alias(rel, target, (unsigned)sizeof(target));
     FILE *fp = map_profile_open(rel, external_stage ? target : NULL, path, n);
     if (fp != NULL) return fp;
+    /* Round 119: "Auras brillantes" (Kinnikuchu's Auras Flashy): 1 = halfway (00002_soft), 2 = the mod as it is.
+       Only the aura textures and colours (reside): not in the gameplay fingerprint, read when the game loads it. */
+    if (strcmp(rel, "pzs3us1/00002.bin") == 0) {
+        extern int Port_Setting(const char *name, int def);
+        int ab = Port_Setting("auras_bright", 0);
+        if (ab == 1 || ab == 2) {
+            snprintf(path, n, "%s/mods/aura-bright/00002_%s.bin", Port_FileRoot(), ab == 2 ? "full" : "soft");
+            fp = fopen(path, "rb");
+            if (fp != NULL) return fp;
+        }
+    }
 
     /* a stage added from outside the disc: the game asks for a file id past the disc's own, and the file is
        the one the stage list names (plat_stages.c), under the data folder */

@@ -55,6 +55,10 @@ static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form 
 static int sZeroStamina[EXH_N];     /* Round 48: frames spent in a draining form with no stamina left */
 /* Moro stack cap: moro_def_pct() saturates at 40% at 450 stacks; nothing grows usefully past that. */
 #define MORO_STACK_CAP 450
+static long long r120_power(int actor, int chara, long long p); /* round 120: mod_r120_saitama_shaggy.inc (end of file) */
+static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp);
+static void r120_tick(int actor);
+static void r120_reset(int i);
 static long long sCopiedPower[EXH_N];
 static long long sCopiedBonus[EXH_N];
 static unsigned int sCopiedMask[EXH_N];
@@ -948,6 +952,7 @@ long long Port_ActorEffectivePower(int actor) {
         }
     }
     if (m->chara == 544 && sDyTier[actor] > 0) p += (p / 100) * ai_r113_dy_power_pct(sDyTier[actor]); /* round 94 */
+    p = r120_power(actor, m->chara, p); /* round 120: Saitama's adaptation, Shaggy's phase */
     return p;
 }
 
@@ -1204,6 +1209,32 @@ void Port_WearHud(int actor, int *bar, int *warn, int *style) {
     *bar = ai_r113_clamp(sFormStamina[actor] / 100, 0, 1000); *warn = ai_r113_wear_warn(*bar);
     *style = Port_Setting("hud_form_wear_colors", 1) ? sWearStyle[actor] : 0; /* round 115 */
 }
+/* Round 119: the bar of a mechanic that grows over the fight, over the head (mod_battle_hud.inc mh_mech_bar).
+   o: kind (0 none, 1 Moro absorptions, 2 Gomah adaptation, 3 Broly fury, 4 Ultra Ego, 5 Saitama, 6 Shaggy),
+   value, its top (0: no top, the bar counts laps of 100), the power bonus in percent, the look (form), extra. */
+extern void Port_R120MechHud(int actor, int chara, int *o); /* mod_r120_saitama_shaggy.inc */
+void Port_MechHud(int actor, int *o) {
+    int j; BtlActJChr *c; BtlActJMember *m;
+    for (j = 0; j < 6; j++) o[j] = 0;
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive() || !Port_Setting("hud_mech_bars", 1)) return;
+    c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return;
+    if (moro_is_chara(m->chara)) {
+        int s = sMoroAbsorbed[actor];
+        o[0] = 1; o[1] = s; o[2] = MORO_STACK_CAP; o[3] = s <= 200 ? s * 100 / 150 : 133 + (s - 200) / 4;
+        o[4] = m->chara == 391 ? 2 : m->chara == 390 ? 1 : 0; o[5] = s >= 200;
+    } else if (gomah_is_chara(m->chara) && gomah_on()) {
+        int s = sGomahAdapt[actor];
+        o[0] = 2; o[1] = s; o[2] = 0; o[3] = s > 100000 ? 150000 : s * 3 / 2; o[4] = m->chara == 289 ? 2 : m->chara == 287 ? 1 : 0; o[5] = sGomahEye[actor] > 0;
+    } else if (broly_tier(m->chara) > 0) {
+        int f = sBrolyFury[actor], t = broly_tier(m->chara);
+        o[0] = 3; o[1] = f; o[2] = 0; o[3] = t == 2 ? f : f / 2; o[4] = t == 2 ? 1 : 0; o[5] = t;
+    } else if (ue_is_chara(m->chara)) {
+        int e = sUeEgo[actor];
+        o[0] = 4; o[1] = e; o[2] = 200; o[3] = e * 3 / 4; o[4] = 0; o[5] = e >= 50;
+    } else Port_R120MechHud(actor, m->chara, o);
+    if (o[0] && !Port_Setting("hud_form_wear_colors", 1)) o[4] = -1; /* one colour for everyone */
+}
 int Port_HitTimeSkipReady(int actor) {
     if (actor < 0 || actor >= EXH_N) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
@@ -1299,6 +1330,7 @@ void Port_FormExhaustionReset(void) {
         sZamasCorruptTried[i] = 0;
         sMoroAuraFrame[i] = 0;
         sMoroAbsorbed[i] = 0;
+        r120_reset(i); /* round 120 */
         sMoroAbsorbedPower[i] = 0;
         sMoroAbsorbedMask[i] = 0;
         sMoroLastHitBy[i] = -1;
@@ -1914,6 +1946,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     }
     /* Vados (601): passive angel auto-evade. ~20% of non-super hits are negated while Ki >= 1 bar, costing 1 bar.
        Deterministic: xorshift32 of the battle frame, defender and raw amount (never rand()). */
+    amount = r120_adjust_damage(defSide, hitIdx, amount, maxHp); /* round 120: Saitama / Shaggy */
+    if (amount <= 0) return 0;
     if (dm && dm->chara == 601 && !Port_IsBeta25() && hitIdx >= 0 && hitIdx < EXH_N && hitIdx != defSide) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         BtlActJGauge *dg = dc ? BtlMember_GetActiveGauge(dc) : NULL;
@@ -2963,6 +2997,7 @@ void Port_FormExhaustionTick(void) {
             }
         }
         if (g->health <= 0) continue;
+        r120_tick(i); /* round 120: Saitama / Shaggy, every frame (before the wear part, which skips when it is off) */
         if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30f: the Estado Kaioken by need, Android Yamcha's reactor */
         if (!Port_NetActive() && !BattleReplay_IsActive()) r93_tick(i, cid, m, g, chr); /* round 93/94: Hit's time, Dyspo's light speed */
         /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */
@@ -3127,6 +3162,26 @@ void Port_FormExhaustionTick(void) {
                         is_dbs_branch_ui_ue ? ((cid == 425 || norm == 239) ? 7 : 6) : is_blue_divine ? 5 : is_ssj_god ? 4 :
                         is_ssj3 ? 3 : is_golden ? 9 : is_oozaru ? 10 : (is_muscle_100 || is_dai_san_dankai) ? 11 :
                         (is_cell_sp || is_dai_ni_dankai) ? 12 : (is_ssj2 || is_experienced_ssj2) ? 2 : is_ssj1 ? 1 : 0;
+        { /* Round 119 (roster pass): forms that fell to amber or to a look that is not theirs: 14 SSJ4 crimson fur,
+             15 Legendary green, 16 Rose pink, 17 Ultimate / Mystic white-violet, 18 Orange, 19 Beast silver-red,
+             20 Jiren / Hakai full power orange-red; Black Freezer and Toppo Hakaishin purple (7), golden Oozaru gold (9),
+             Rage and Ultra SSJ (Trunks) on the Blue / muscle looks. */
+            int ws = 0;
+            if (!Port_IsBeta25()) {
+                if (cid == 10 || cid == 38 || cid == 54 || cid == 233 || cid == 402 || cid == 613 || cid == 614 || cid == 795) ws = 14;
+                else if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 382 || cid == 370 || cid == 380 || cid == 381) ws = 15;
+                else if (cid == 357) ws = 16;
+                else if (cid == 21 || cid == 443 || cid == 477 || cid == 561 || cid == 406) ws = 17;
+                else if (cid == 407 || cid == 609) ws = 18;
+                else if (cid == 411) ws = 19;
+                else if (cid == 378) ws = 20;
+                else if (cid == 404 || cid == 374) ws = 7;
+                else if (cid == 509 || norm == 169) ws = 9;
+                else if (cid == 358 || cid == 550) ws = 5;
+                else if (cid == 813) ws = 11;
+            }
+            if (ws > 0 && sWearStyle[i] != 8 && sWearStyle[i] != 13) sWearStyle[i] = ws;
+        }
 
         if (!sFormDrainActive[i] && sWearFat[i] > 0 && sWearFat[i] < AI_R113_FAT_ONE && BtlChar_FrameMod(15) == 0) sWearFat[i]++; /* round 113: rest */
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
@@ -3710,5 +3765,7 @@ void Port_FormExhaustionTick(void) {
         }
     }
 }
+
+#include "mod_r120_saitama_shaggy.inc"
 
 #endif /* PORT */

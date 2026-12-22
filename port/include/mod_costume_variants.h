@@ -205,7 +205,9 @@ static inline const char *cv_power_override(int chara, int costume) {
     if (chara == 572 && costume >= 2) return "350M";
     if (chara == 573 && costume == 4) return "1B";
     if (chara == 574 && costume == 4) return "20B";
-    if (chara == 564 && costume == 4) return "54MM";   /* Gohan (AF) SSJ3 */
+    if (chara == 564 && costume >= 4 && costume <= 6) return "54MM";   /* Gohan (AF) SSJ3 (round 119: 6 / 7) */
+    if (chara == 825 || chara == 827) { static const char *const p[4] = {"180M", "110.000M", "100B", "550B"}; return p[costume & 3]; } /* round 120: Goku (Fin) / Goku (Super) base, God, Blue */
+    if (chara == 826) { static const char *const p[4] = {"360M", "220.000M", "200B", "1.100B"}; return p[costume & 3]; }     /* Modo Serio x2 */
     if (chara == 397) return costume == 3 ? "180M" : costume == 2 ? "90M" : "60M"; /* round 49: Goku (Medio Peliculas Z) Kaioken: x20 / x50 form at x30 / Maximo at x60 */
     if (chara == 363) return "1.100B";                /* round 49: Goku Blue Kaioken (Beta 8 id) = Blue x2; the Kaioken climbs from there */
     return NULL;
@@ -225,7 +227,8 @@ static inline int cv_hp_override(int chara, int costume) {
     if (chara == 572 && costume >= 2) return 175000;
     if (chara == 573 && costume == 4) return 750000;
     if (chara == 574 && costume == 4) return 920000;
-    if (chara == 564 && costume == 4) return 360000;   /* Gohan (AF) SSJ3 */
+    if (chara == 564 && costume >= 4 && costume <= 6) return 360000;   /* Gohan (AF) SSJ3 (round 119: 6 / 7) */
+    if (chara >= 825 && chara <= 827) { static const int h[4] = {150000, 400000, 900000, 1000000}; return h[costume & 3]; } /* round 120 */
     return 0;
 }
 
