@@ -26,7 +26,13 @@ extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,i
 static SDL_GPUTexture*rb_portrait(int cid,int costume,float*aspect){
  struct Item{int cid,cost,stamp;float aspect;SDL_GPUTexture*tex;};static Item cache[32];static int stamp;
  int slot=0;for(int i=0;i<32;i++){if(cache[i].stamp&&cache[i].cid==cid&&cache[i].cost==costume){cache[i].stamp=++stamp;*aspect=cache[i].aspect;return cache[i].tex;}if(cache[i].stamp<cache[slot].stamp)slot=i;}
- auto&c=cache[slot];if(c.tex)Ui_TextureFree(c.tex);c={cid,costume,++stamp,1,nullptr};int id=Port_Beta8PortraitFileId(cid,costume);if(id<0){*aspect=1;return nullptr;}unsigned volume=((unsigned)id>>24)&15,entry=(unsigned)id&0xffffff;if(volume!=3&&volume!=4){*aspect=1;return nullptr;}
+ auto&c=cache[slot];if(c.tex)Ui_TextureFree(c.tex);c={cid,costume,++stamp,1,nullptr};
+ { /* round 121: a fighter with no packed portrait (the guests 825-827): beta8/custom-large-portraits/NNN.rgba, else its select chip (u32 w, h, RGBA) */
+  char rp[1200];for(int k=0;k<2;k++){snprintf(rp,sizeof(rp),k?"%s/beta8/mod-select/chips/%03d.rgba":"%s/beta8/custom-large-portraits/%03d.rgba",Port_FileRoot(),cid);FILE*rf=fopen(rp,"rb");if(!rf)continue;
+   uint32_t wh[2];if(fread(wh,4,2,rf)==2&&wh[0]>0&&wh[1]>0&&wh[0]<=1024&&wh[1]<=1024){size_t nb=(size_t)wh[0]*wh[1]*4;auto*px=(unsigned char*)malloc(nb);
+    if(px&&fread(px,1,nb,rf)==nb){fclose(rf);c.tex=Ui_Texture(px,wh[0],wh[1]); /* (takes px) */c.aspect=(float)wh[0]/wh[1];*aspect=c.aspect;return c.tex;}free(px);}
+   fclose(rf);}}
+ int id=Port_Beta8PortraitFileId(cid,costume);if(id<0){*aspect=1;return nullptr;}unsigned volume=((unsigned)id>>24)&15,entry=(unsigned)id&0xffffff;if(volume!=3&&volume!=4){*aspect=1;return nullptr;}
  char path[1200];FILE*f=nullptr;for(int mod=1;mod>=0&&!f;mod--){snprintf(path,sizeof(path),"%s/%spak3us%u/%05u.bin",Port_FileRoot(),mod?"mods/":"",volume,entry);f=fopen(path,"rb");}if(!f){*aspect=1;return nullptr;}fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);if(n<=0||n>16*1024*1024){fclose(f);*aspect=1;return nullptr;}auto*raw=(unsigned char*)malloc(n);if(!raw){fclose(f);*aspect=1;return nullptr;}bool read=fread(raw,1,n,f)==(size_t)n;fclose(f);unsigned char*rgba=nullptr;int w=0,h=0;if(read&&MenuLabels_PortraitRgba(raw,n,&rgba,&w,&h)){int ow=ImMin(w,256),oh=ImMax(1,h*ow/w);
 auto *soft=(unsigned char*)malloc((size_t)ow*oh*4); if(!soft){free(rgba);free(raw);*aspect=1;return nullptr;}
 for(int y=0;y<oh;y++)for(int x=0;x<ow;x++){

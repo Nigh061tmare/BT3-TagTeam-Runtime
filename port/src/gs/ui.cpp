@@ -1356,6 +1356,11 @@ static void video_tab(PortVideo &v) {
 }
 
 static void effects_tab(PortVideo &v) {
+ {bool es0=Port_Setting("mod_language",1)==1; /* round 121: from CPU / Entrenamiento */
+  {int ab=Port_Setting("auras_bright",0);const char*an[3]={es0?"Normales":"Normal",es0?"Brillantes (suave)":"Bright (soft)",es0?"Brillantes (completas)":"Bright (full)"}; /* round 119 */
+   if(ImGui::Combo(es0?"Auras":"Auras",&ab,an,3)){Port_SettingSave("auras_bright",ab);Port_SettingsWrite();}
+   ImGui::SetItemTooltip("%s",es0?"Auras más brillantes (mod «Auras Flashy» de Kinnikuchu). Suave: a mitad de camino, sin quemar la pantalla. Completas: el mod tal cual. Se aplica al reiniciar el juego.":"Brighter auras (Kinnikuchu's \"Auras Flashy\" mod). Soft: halfway, without blowing out the screen. Full: the mod as it is. Applies after restarting the game.");}
+ }
     static const struct { const char *name, *tip; } fx[6] = {
         {"Outline", "The black line around the fighters."},
         {"See-through tint", "The tint that shows a fighter behind scenery."},
@@ -1596,6 +1601,11 @@ static void audio_tab(PortVideo &v) {
         ImGui::SetItemTooltip(mod_l10n("When the game runs at another speed than 100%% (an online match, the Cheats tab):\n"
                               "off, the music plays as it is; on, it is sped up or slowed down with the game,\n"
                               "at its own pitch, as an emulator does. Spoken lines always follow the game."));
+    }
+    { /* round 121 */
+        bool es = Port_Setting("mod_language", 1) == 1, rnd = Port_Setting("music_random", 0) != 0;
+        if (ImGui::Checkbox(es ? "Música aleatoria en cada combate" : "Random music every fight", &rnd)) { Port_SettingSave("music_random", rnd); Port_SettingsWrite(); }
+        ImGui::SetItemTooltip("%s", es ? "Cada combate suena una canción al azar (las del juego y las añadidas), sin repetir la anterior, elijas la que elijas en el menú. No en línea, ni en repeticiones, ni en la historia." : "Every fight plays a random song (the game's and the added ones), never the previous one, whatever the menu chose. Not online, in replays or in the story.");
     }
 }
 
@@ -2117,6 +2127,10 @@ static void mod_hud_settings(){
         ImGui::TextWrapped(mod_l10n("Gauges and text render at your window resolution. Portraits retain the original game artwork; increase HUD size for readability, or hide portraits for a cleaner gauge."));
         ImGui::TextWrapped(mod_l10n("Size is relative to each view; gauges stay circular on ultrawide screens. Overall opacity also affects faces and text; background opacity only changes the backing."));
 
+ {bool es0=Port_Setting("mod_language",1)==1; /* round 121: from CPU / Entrenamiento */
+  {bool mb=Port_Setting("hud_mech_bars",1)!=0;if(ImGui::Checkbox(es0?"Barras de mecánicas (Moro, Gomah, Broly, Ego, Saitama, Shaggy)":"Mechanic bars (Moro, Gomah, Broly, Ego, Saitama, Shaggy)",&mb)){Port_SettingSave("hud_mech_bars",mb);Port_SettingsWrite();} /* round 119 */
+   ImGui::SetItemTooltip("%s",es0?"Sobre la cabeza, con el marco de la barra de desgaste y el color de cada personaje o forma: absorciones de Moro (0-450), adaptación de Gomah, furia de Broly, Ultra Ego, adaptación / Modo Serio de Saitama y el porcentaje de Shaggy. Las que no tienen tope cuentan vueltas de 100 (un punto por vuelta).":"Over the head, in the wear bar's frame and each character's or form's colour: Moro's absorptions (0-450), Gomah's adaptation, Broly's fury, Ultra Ego, Saitama's adaptation / Serious Mode and Shaggy's percentage. The ones with no top count laps of 100 (a dot per lap).");}
+ }
 }
 static void mod_fusion_settings(){
         bool allow=Port_Setting("fusion_enabled",1)!=0;if(ImGui::Checkbox(mod_l10n("Allow fusions"),&allow)){Port_SettingSave("fusion_enabled",allow);Port_SettingsWrite();}
@@ -2232,11 +2246,6 @@ static void mod_training_settings(){
   if(ImGui::Checkbox(es0?"Fatiga al volver a transformarse":"Fatigue when transforming again",&wf)){Port_SettingSave("form_wear_fatigue",wf);Port_SettingsWrite();}
   ImGui::SetItemTooltip("%s",es0?"Si bajas de una forma que se desgasta y vuelves a subir, la nueva empieza al 75 % (cada vez menos, mínimo 37,5 %). Se recupera en unos 30 s en forma base.":"Stepping down from a wearing form and going up again starts the new one at 75 % (less each time, at least 37.5 %). It comes back in about 30 s in base form.");
   if(!exhaustion)ImGui::EndDisabled();
-  {bool mb=Port_Setting("hud_mech_bars",1)!=0;if(ImGui::Checkbox(es0?"Barras de mecánicas (Moro, Gomah, Broly, Ego, Saitama, Shaggy)":"Mechanic bars (Moro, Gomah, Broly, Ego, Saitama, Shaggy)",&mb)){Port_SettingSave("hud_mech_bars",mb);Port_SettingsWrite();} /* round 119 */
-   ImGui::SetItemTooltip("%s",es0?"Sobre la cabeza, con el marco de la barra de desgaste y el color de cada personaje o forma: absorciones de Moro (0-450), adaptación de Gomah, furia de Broly, Ultra Ego, adaptación / Modo Serio de Saitama y el porcentaje de Shaggy. Las que no tienen tope cuentan vueltas de 100 (un punto por vuelta).":"Over the head, in the wear bar's frame and each character's or form's colour: Moro's absorptions (0-450), Gomah's adaptation, Broly's fury, Ultra Ego, Saitama's adaptation / Serious Mode and Shaggy's percentage. The ones with no top count laps of 100 (a dot per lap).");}
-  {int ab=Port_Setting("auras_bright",0);const char*an[3]={es0?"Normales":"Normal",es0?"Brillantes (suave)":"Bright (soft)",es0?"Brillantes (completas)":"Bright (full)"}; /* round 119 */
-   if(ImGui::Combo(es0?"Auras":"Auras",&ab,an,3)){Port_SettingSave("auras_bright",ab);Port_SettingsWrite();}
-   ImGui::SetItemTooltip("%s",es0?"Auras más brillantes (mod «Auras Flashy» de Kinnikuchu). Suave: a mitad de camino, sin quemar la pantalla. Completas: el mod tal cual. Se aplica al reiniciar el juego.":"Brighter auras (Kinnikuchu's \"Auras Flashy\" mod). Soft: halfway, without blowing out the screen. Full: the mod as it is. Applies after restarting the game.");}
 }
  {bool es=Port_Setting("mod_language",1)==1;
  ImGui::SeparatorText(es?"Cerebro de combate de la CPU":"CPU combat brain");

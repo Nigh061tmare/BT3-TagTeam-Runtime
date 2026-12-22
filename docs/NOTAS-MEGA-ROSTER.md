@@ -402,3 +402,10 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - el 825/826 se adapta al rival y resiste la tecnica repetida; la forma 826 solo se abre con vida <= 60 % o al alcanzar al rival;
   - el 827 sube por fases (1, 3, 10, 50 y 100 %), con mas poder y esquiva en cada una. Sin Kaioken.
 - Trajes: cuatro niveles de poder por personaje (`mod_costume_variants.h`).
+
+### Ronda 121
+- `auras_bright` pasa a la pestana Efectos y `hud_mech_bars` a HUD de combate.
+- Musica aleatoria (`music_random`, pestana Audio): cada combate suena una cancion al azar entre las 24 del juego y las anadidas, sin repetir la anterior. Usa su propio generador, asi que no toca el `rand()` del juego. No se aplica en red, en repeticiones ni en la historia.
+- La version suave de las auras conserva el tono original de cada color y solo sube el brillo a medio camino (antes mezclaba tonos). Vista previa con `tools_agente/aura_swatches.py`.
+- Galeria: si un luchador no tiene retrato empaquetado, usa `beta8/custom-large-portraits/NNN.rgba` y, si no lo hay, su chip de seleccion.
+- Test de la puerta del modo de forma 826 (solo se abre cuando la condicion se cumple, sin vuelta atras).

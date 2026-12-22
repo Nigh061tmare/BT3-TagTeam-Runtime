@@ -49,8 +49,9 @@ int Port_IsFormExhausted(int targetChara) {
     return 0;
 }
 
+static int s_r120_serious = 1;
 int Port_R120SeriousAllowed(void) { /* round 120: Saitama's Modo Serio gate (mod_r120_saitama_shaggy.inc) */
-    return 1;
+    return s_r120_serious;
 }
 /* The real Port_IsFormAllowed, taken from port/src/plat_fighters.c by main(). */
 @FORM_ALLOWED@
@@ -104,6 +105,10 @@ int main(void) {
     assert(Port_IsFormAllowed(4, 0, 6) == 1);   /* SSJ3 allowed */
     assert(Port_IsFormAllowed(4, 0, 200) == 0); /* SSJ4 denied */
     assert(Port_IsFormAllowed(4, 0, 57) == 0);  /* SSJ God denied */
+    /* round 120: Saitama (825) -> Modo Serio (826) only when the gate opens; never back */
+    s_r120_serious = 0; assert(Port_IsFormAllowed(825, 0, 826) == 0);
+    s_r120_serious = 1; assert(Port_IsFormAllowed(825, 0, 826) == 1);
+    assert(Port_IsFormAllowed(826, 0, 825) == 0);
     assert(Port_IsFormAllowed(5, 0, 6) == 1);   /* From SSJ2 to SSJ3 allowed */
     assert(Port_IsFormAllowed(5, 0, 200) == 0); /* From SSJ2 to SSJ4 denied */
     assert(Port_IsFormAllowed(5, 0, 57) == 0);  /* From SSJ2 to SSJ God denied */

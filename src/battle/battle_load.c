@@ -2118,6 +2118,15 @@ void BattleSetup_SetRule(s32 screenMode, s32 mode, s32 bgm, s32 timeLimit, s32 a
         }
     }
 #endif
+#ifdef PORT
+    {
+        extern int Port_MusicRandomPick(void); /* round 121: "Música aleatoria" */
+        int pick = Port_MusicRandomPick();
+        if (pick >= 0) {
+            bgm = pick;
+        }
+    }
+#endif
     if (bgm == 24) {
         rule->bgm = rand() % 24;
     } else {

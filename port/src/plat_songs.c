@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "plat_songs.h"
 
 char gPortSongNames[PORT_SONG_MAX][64];
@@ -280,6 +281,23 @@ int PortSongs_Alias(const char *rel, char *out, unsigned n) {
 
 /* BT3_TEST_BGM=<entry>: every battle is set up with that entry of the music list, whatever the menus chose
    (testing: 0x1A is the first added song). */
+/* Round 121: "Música aleatoria" (music_random): every fight draws its song from the disc's 24 and the ones the
+   port adds, whatever the menu chose. Not online, not in replays, not in the story (it keeps its own music).
+   Its own generator, so the game's rand() sequence is untouched. -1: leave the song as it is. */
+int Port_MusicRandomPick(void) {
+    extern int Port_Setting(const char *name, int def), Port_NetActive(void), BattleReplay_IsActive(void), Port_StoryChapter(void);
+    extern unsigned int SDL_GetTicks(void);
+    static unsigned int s, last = 0xFFFFFFFFu;
+    unsigned int n, r;
+    if (!Port_Setting("music_random", 0) || Port_NetActive() || BattleReplay_IsActive() || Port_StoryChapter() >= 0) return -1;
+    if (s == 0) s = (unsigned int)time(NULL) * 2654435761u ^ 0x9E3779B9u;
+    if (s == 0) s = 1;
+    n = 24u + (unsigned int)(gPortSongCount > 0 ? gPortSongCount : 0);
+    do { s ^= s << 13; s ^= s >> 17; s ^= s << 5; r = s % n; } while (n > 1 && r == last); /* never the same twice in a row */
+    last = r;
+    return r < 24u ? (int)r : PortSongs_Offset((int)r - 24);
+}
+
 int Port_TestBgm(void) {
     const char *e = getenv("BT3_TEST_BGM");
     return e != NULL && e[0] != '\0' ? (int)strtol(e, NULL, 0) : -1;
