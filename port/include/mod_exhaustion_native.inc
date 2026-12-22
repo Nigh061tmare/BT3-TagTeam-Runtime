@@ -59,6 +59,17 @@ static long long r120_power(int actor, int chara, long long p); /* round 120: mo
 static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp);
 static void r120_tick(int actor);
 static void r120_reset(int i);
+/* Round 124: the adaptation wheel (mech_r124_wheel.h, mod_r124_wheel.inc at the end of this file) */
+#include "mech_r124_wheel.h"
+static MechR124Wheel sR124W[EXH_N];
+static int r124_on(void);
+static void r124_reset(int i);
+static void r124_tick(int i);
+static int r124_hilde_hit(int d, int amount, int maxHp, int isAttacking);
+static void r124_hilde_drain(int d, int adapt);
+static void r124_hud(int i, int chara, int *o);
+static int r124_sai_pct(int i, int serious);
+static void r124_sai_lin(int i, int before);
 static long long sCopiedPower[EXH_N];
 static long long sCopiedBonus[EXH_N];
 static unsigned int sCopiedMask[EXH_N];
@@ -1215,7 +1226,7 @@ void Port_WearHud(int actor, int *bar, int *warn, int *style) {
 extern void Port_R120MechHud(int actor, int chara, int *o); /* mod_r120_saitama_shaggy.inc */
 void Port_MechHud(int actor, int *o) {
     int j; BtlActJChr *c; BtlActJMember *m;
-    for (j = 0; j < 6; j++) o[j] = 0;
+    for (j = 0; j < 8; j++) o[j] = 0; /* round 124: o[6], o[7] the wheel (mech_r124_pack_o6 / o7), kind 7 Hildegarn */
     if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive() || !Port_Setting("hud_mech_bars", 1)) return;
     c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return;
@@ -1233,6 +1244,7 @@ void Port_MechHud(int actor, int *o) {
         int e = sUeEgo[actor];
         o[0] = 4; o[1] = e; o[2] = 200; o[3] = e * 3 / 4; o[4] = 0; o[5] = e >= 50;
     } else Port_R120MechHud(actor, m->chara, o);
+    r124_hud(actor, m->chara, o);
     if (o[0] && !Port_Setting("hud_form_wear_colors", 1)) o[4] = -1; /* one colour for everyone */
 }
 int Port_HitTimeSkipReady(int actor) {
@@ -1331,6 +1343,7 @@ void Port_FormExhaustionReset(void) {
         sMoroAuraFrame[i] = 0;
         sMoroAbsorbed[i] = 0;
         r120_reset(i); /* round 120 */
+        r124_reset(i); /* round 124 */
         sMoroAbsorbedPower[i] = 0;
         sMoroAbsorbedMask[i] = 0;
         sMoroLastHitBy[i] = -1;
@@ -2249,7 +2262,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
         int isAttacking = (act >= 0x30 && act <= 0xB0);
-        if (amount >= (maxHp / 5)) {
+        if (r124_on()) amount = r124_hilde_hit(defSide, amount, maxHp, isAttacking); /* round 124: the wheel */
+        else if (amount >= (maxHp / 5)) {
             /* Super / Ultimate potente (p.ej. Puno del Dragon): rompe la intangibilidad de Hildegarn */
             if (sHildeAdapt[defSide] > 0) amount = (int)((long long)amount * 115 / 100);
             sHildeAdapt[defSide] = 0;
@@ -2310,8 +2324,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 }
                 if (sGomahAdapt[defSide] / 50 > sGomahLastMilestone[defSide]) {
                     sGomahLastMilestone[defSide] = sGomahAdapt[defSide] / 50;
-                    { extern void BtlCharSnd_PlayCommon(void *, int); extern void BtlChar_SetFxBit(void *, int);
-                      BtlChar_SetFxBit(dc, 0x15); BtlCharSnd_PlayCommon(dc, 0x35); } /* he visibly adapts */
+                    if (!r124_on()) { extern void BtlCharSnd_PlayCommon(void *, int); extern void BtlChar_SetFxBit(void *, int);
+                      BtlChar_SetFxBit(dc, 0x15); BtlCharSnd_PlayCommon(dc, 0x35); } /* he visibly adapts (round 124: the wheel's turn does it) */
                     battle_log("GOMAH-ADAPT actor=%d stacks=%d power=+%d%% guard=%d%%", defSide, sGomahAdapt[defSide],
                                sGomahAdapt[defSide] * 3 / 2, (int)(95LL * sGomahAdapt[defSide] / (sGomahAdapt[defSide] + 300LL)) > 40 ? 40 : (int)(95LL * sGomahAdapt[defSide] / (sGomahAdapt[defSide] + 300LL)));
                 }
@@ -2499,6 +2513,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         if (dp >= 0 && dp < EXH_N) {
             if (sBrolyFury[dp] > 0) { sBrolyFury[dp] -= 10; if (sBrolyFury[dp] < 0) sBrolyFury[dp] = 0; }
             if (sHildeAdapt[dp] > 0) { sHildeAdapt[dp] -= 15; if (sHildeAdapt[dp] < 0) sHildeAdapt[dp] = 0; }
+            r124_hilde_drain(dp, 15); /* round 124 */
             sFormStamina[dp] -= heavy ? 3000 : 1500;
             if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
         }
@@ -2998,6 +3013,7 @@ void Port_FormExhaustionTick(void) {
         }
         if (g->health <= 0) continue;
         r120_tick(i); /* round 120: Saitama / Shaggy, every frame (before the wear part, which skips when it is off) */
+        r124_tick(i); /* round 124: the adaptation wheel */
         if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30f: the Estado Kaioken by need, Android Yamcha's reactor */
         if (!Port_NetActive() && !BattleReplay_IsActive()) r93_tick(i, cid, m, g, chr); /* round 93/94: Hit's time, Dyspo's light speed */
         /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */
@@ -3767,5 +3783,6 @@ void Port_FormExhaustionTick(void) {
 }
 
 #include "mod_r120_saitama_shaggy.inc"
+#include "mod_r124_wheel.inc"
 
 #endif /* PORT */

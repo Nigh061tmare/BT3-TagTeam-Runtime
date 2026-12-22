@@ -429,3 +429,19 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - La CPU rival mide a 825-827 por el poder con el que luchan (`Port_R123PressurePower` en `ct_battle_power` y en el escaneo de amenazas). Antes los media por su poder base y nunca se sentia amenazada, por eso no se transformaba.
   - Si el mismo rival sube un 20 % o mas (transformacion o aumento de poder), 825 recibe un impulso de adaptacion (+150 por mil, registro `SAITAMA-ESCALATE`) y 827 sube de fase (`SHAGGY-ESCALATE`).
   - Los proyectiles que llegan sin atacante (`by=-1`) se atribuyen al rival que tiene delante quien recibe el golpe.
+
+### Ronda 124: la rueda de adaptacion (diseno de Neon, adaptado)
+- `port/include/mech_r124_wheel.h` (cabecera pura; tests: `port/tests/r118/test_mech_r124.c`, 48/48: los 42 de Neon y 6 del port). Integracion en `mod_r124_wheel.inc` (combate) y `port/src/gs/mod_battle_hud_wheel.inc` (HUD). Opcion `mech_wheel` (pestana HUD de combate, activada); apagada en red y en repeticiones. Con la opcion apagada todo funciona como antes.
+- Al completar la adaptacion la rueda gira 1/8, la barra vuelve a empezar y el luchador se cura un 10, 8, 6 y 5 % de su vida maxima (29 % en total) en las vueltas 1 a 4; desde la 5 no cura. Entre dos giros pasan al menos 2,5 s (si se llena antes, espera llena y gira al acabar la espera). Nunca cura a quien esta a 0.
+- 825/826: su adaptacion es el relleno de la rueda. Crece en linea (cada vuelta hace la siguiente un 25 % mas lenta) y no de forma asintotica, porque si no la rueda nunca llegaba a girar. Su poder respecto al rival sigue una escalera que nunca baja al girar (cambio de Neon): normal 70-90-105-118-130-140-150 %, 826 100-120-135-150-165-180-190 %. 826 conserva las vueltas. La forma 826 se abre con vida <= 60 % o cuando la escalera le pone al 100 % del rival.
+- Gomah: sus acumulaciones llenan la rueda (50 la primera vuelta, 100 la segunda...). Su destello y su sonido cada 50 dejan paso a los de la rueda.
+- Hildegarn (barra nueva, tipo 7): los golpes pequenos que recibe sin atacar la llenan (hasta 45 % de resistencia). Cada vuelta le deja un 6 % permanente (tope 24 %, total 55 %, cambio de Neon: con un 15 % plano llegaba al 90 %). Un golpe del 20 % de su vida o mas agrieta la rueda: pierde el relleno, conserva las vueltas, y ese golpe le hace un 15 % mas.
+- 827: un dial de porcentaje que gira como un cuentakilometros en cada fase (sin curacion). Moro, Broly y Ego: un pulso en cada cuarto de barra (sin cambios de reglas).
+- HUD: rueda de 8 radios a la izquierda de la barra. Los radios se encienden uno a uno; al girar hay anticipacion, rebote, onda, destello, chispas y la curacion subiendo («+10%»). Las vueltas se muestran en numeros romanos y la V tiene aura fija. La rueda agrietada muestra grietas, tiembla y se apaga. Todo depende del contador de eventos (`o[6]`, `o[7]` de `Port_MechHud`, `FpActor.mechWheelPack/mechWheelFill`), asi que un fotograma saltado no pierde ni repite un giro.
+- Sonidos y efectos (los ya usados por el juego):
+  - giro: `0x52` y destello de aura `0x15`;
+  - vuelta V: `0x52` + `0x35` y efectos `0x38` + `0x15`;
+  - grieta: `0x52` y efecto `0x38`;
+  - dial y pulsos: `0x35`.
+  Como mucho, un sonido de rueda cada 0,5 s por luchador.
+- Registros: `WHEEL-TURN`, `WHEEL-HEAL` y `WHEEL-BREAK` en `bt3_battle_events.log`.

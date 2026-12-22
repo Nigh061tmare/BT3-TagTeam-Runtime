@@ -154,11 +154,12 @@ static void mh_bar_fx(ImDrawList *d,int fx,ImVec2 lo,float fe,float H,float k,fl
  else if(fx==4){ /* pulse: the fill breathes */
   float p=.5f+.5f*sinf(t*4+actor);d->AddRectFilled(lo,ImVec2(fe,lo.y+H),IM_COL32(255,255,255,(int)(A*.16f*p)),2*k);}
 }
+#include "mod_battle_hud_wheel.inc" /* round 124 */
 /* Round 119: a mechanic's bar (Port_MechHud): the wear bar's frame, the character's / form's colours and effect, its
    name, value and the power it gives; a top (Moro 450, Ego 200) fills once, the rest count laps of 100 (each lap a
    brighter ring of marks). */
 struct MhMechLook{unsigned char r0,g0,b0,r1,g1,b1,fx;};
-static const MhMechLook kMhMech[7][3]={
+static const MhMechLook kMhMech[8][3]={
  {{0,0,0,0,0,0,0},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},
  {{70,25,120,170,255,120,2},{20,110,105,150,255,210,2},{95,150,20,235,255,140,4}},      /* Moro: old (purple->green), young, full power */
  {{120,10,20,255,190,60,2},{150,20,40,255,120,90,5},{110,0,60,255,90,200,2}},            /* Gomah: base, demon, Eye */
@@ -166,9 +167,10 @@ static const MhMechLook kMhMech[7][3]={
  {{90,20,150,235,120,255,2},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                            /* Ultra Ego */
  {{200,200,200,255,236,120,3},{220,40,30,255,230,120,5},{0,0,0,0,0,0,0}},                /* Saitama: normal (white->gold), Serious (red) */
  {{90,140,30,200,255,90,4},{40,150,200,180,255,255,3},{160,160,200,255,255,255,3}},      /* Shaggy: low %, 50 %, 100 % */
+ {{30,120,80,140,255,200,2},{70,60,90,160,140,190,0},{0,0,0,0,0,0,0}},                    /* round 124: Hildegarn (spectral green), cracked (dim violet) */
 };
 static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t,bool effects,int actor,bool es){
- static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=6?a.mechKind:0;if(!kd)return 0;
+ static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=7?a.mechKind:0;if(!kd)return 0;
  int st=a.mechStyle<0?-1:a.mechStyle>2?0:a.mechStyle;MhMechLook L=st<0?MhMechLook{235,150,0,255,215,90,0}:kMhMech[kd][st];if(!L.r1&&!L.g1)L=kMhMech[kd][0];
  int laps=0;float f;
  if(a.mechMax>0)f=mh_clamp((float)a.mechVal/a.mechMax);else{laps=a.mechVal/100;f=(a.mechVal%100)/100.f;if(laps>0&&f<.01f){f=1;laps--;}}
@@ -186,9 +188,11 @@ static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k
   case 3:nm=a.mechAux==2?(es?"FURIA LEGENDARIA":"LEGENDARY FURY"):(es?"FURIA":"FURY");snprintf(s,sizeof(s),"%s %d  +%d%%",nm,a.mechVal,a.mechPct);break;
   case 4:snprintf(s,sizeof(s),es?"EGO %d/%d  +%d%%":"EGO %d/%d  +%d%%",a.mechVal,a.mechMax,a.mechPct);break;
   case 5:snprintf(s,sizeof(s),es?"%s %d%%  ·  %d%% DEL RIVAL":"%s %d%%  ·  %d%% OF RIVAL",st==1?(es?"MODO SERIO":"SERIOUS MODE"):(es?"ADAPTACIÓN":"ADAPTATION"),a.mechAux/10,a.mechPct);break; /* round 123 */
+  case 7:if(a.mechStyle==1)snprintf(s,sizeof(s),"%s",es?"RUEDA ROTA":"WHEEL CRACKED");else snprintf(s,sizeof(s),es?"ADAPTACIÓN  ·  RESISTE %d%%":"ADAPTATION  ·  SHRUGS %d%%",a.mechPct);break; /* round 124: Hildegarn */
   default:{static const char *const ph[5]={"1%","3%","10%","50%","100%"};int p=a.mechVal>=0&&a.mechVal<5?a.mechVal:0;snprintf(s,sizeof(s),es?"SHAGGY AL %s  ·  %d%% DEL RIVAL":"SHAGGY AT %s  ·  %d%% OF RIVAL",ph[p],a.mechPct);}
  }
  mh_text(d,ImVec2(cx,y+1*k),6.4f*k,IM_COL32((int)(L.r1*pulse+255*(1-pulse)),(int)(L.g1*pulse+255*(1-pulse)),(int)(L.b1*pulse+255*(1-pulse)),250),s,true,170*k);
+ mh_mech_bar_wheel_hook(d,a,cx,y,k,t,effects,actor); /* round 124 */
  return 22*k;
 }
 static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bool layered,float t,bool effects,bool label,int actor){

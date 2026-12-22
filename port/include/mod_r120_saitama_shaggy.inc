@@ -75,7 +75,15 @@ static long long r120_rival_power(int actor) {
 /* Port_ActorEffectivePower: what the adaptation / the phase makes of the base. */
 static long long r120_power(int actor, int chara, long long p) {
     if (actor < 0 || actor >= EXH_N || !r120_on()) return p;
-    if (r120_is_saitama(chara)) return mech_r123_sai_effective(&sR123Sai[actor], p, r120_rival_power(actor));
+    if (r120_is_saitama(chara)) {
+        if (r124_on()) { /* round 124: the staircase of his wheel's turns, his adaptation as the fill */
+            long long riv = r120_rival_power(actor), rel;
+            if (riv <= 0) return p;
+            rel = mech_r124_mul_pct_ll(riv, r124_sai_pct(actor, sR123Sai[actor].serious));
+            return rel > p ? rel : p;
+        }
+        return mech_r123_sai_effective(&sR123Sai[actor], p, r120_rival_power(actor));
+    }
     if (r120_is_shaggy(chara)) return mech_r123_shaggy_effective(&sR120Sha[actor], p, r120_rival_power(actor));
     return p;
 }
@@ -128,7 +136,7 @@ static void r120_tick(int actor) {
     if (!m) return;
     if ((r120_is_saitama(m->chara) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
         if (r120_is_saitama(m->chara)) {
-            mech_r123_sai_grow(&sR123Sai[actor], MECH_R123_SAI_ESCALATE_PM, r120_hp_pct(actor));
+            { int b = sR123Sai[actor].adapt_pm; mech_r123_sai_grow(&sR123Sai[actor], MECH_R123_SAI_ESCALATE_PM, r120_hp_pct(actor)); r124_sai_lin(actor, b); }
             battle_log("SAITAMA-ESCALATE actor=%d rival=%d adapt=%d vs_rival=%d%%", actor, sR123RivalIdx[actor],
                        sR123Sai[actor].adapt_pm, mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), sR123RivalPow[actor]));
         } else {
@@ -144,7 +152,7 @@ static void r120_tick(int actor) {
                        mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), r120_rival_power(actor)));
         }
         if (BtlChar_IsFrozen(c) || ChrCam_IsCutActive(c)) return;
-        mech_r123_sai_tick(&sR123Sai[actor], r120_hp_pct(actor));
+        { int b = sR123Sai[actor].adapt_pm; mech_r123_sai_tick(&sR123Sai[actor], r120_hp_pct(actor)); r124_sai_lin(actor, b); }
         return;
     }
     if (!r120_is_shaggy(m->chara)) return;
@@ -183,7 +191,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
         long long own = Port_CharaPowerValue(am->chara, am->costume);
         int hp = r120_hp_pct(hitIdx);
         float mult = ps_off_ratio(Port_ActorEffectivePower(hitIdx), own, 64.0f);
-        mech_r123_sai_on_hit(&sR123Sai[hitIdx], hkind, heavy, 0, 0, hp);
+        { int b = sR123Sai[hitIdx].adapt_pm; mech_r123_sai_on_hit(&sR123Sai[hitIdx], hkind, heavy, 0, 0, hp); r124_sai_lin(hitIdx, b); }
         if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
         amount = (int)((long long)amount * mech_r118_saitama_attack_q8(&sR120Sai[hitIdx], hp) / 256);
     } else if (am && r120_is_shaggy(am->chara)) {
@@ -204,7 +212,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
             }
             techQ8 = sR120LastQ8[defSide];
         } else sR120LastTech[defSide] = -1;
-        mech_r123_sai_on_hit(st, hkind, heavy, 1, newTech, r120_hp_pct(defSide));
+        { int b = st->adapt_pm; mech_r123_sai_on_hit(st, hkind, heavy, 1, newTech, r120_hp_pct(defSide)); r124_sai_lin(defSide, b); }
         swat = mech_r123_sai_swat_pct(st, hkind, tkind == 2);
         if (swat > 0 && (int)r123_roll(defSide, amount, 0x5A17u) < swat) {
             battle_log("SAITAMA-SWAT actor=%d by=%d kind=%d amount=%d pct=%d", defSide, hitIdx, hkind, amount, swat);
@@ -242,7 +250,10 @@ int Port_R120SeriousAllowed(void) {
     for (i = 0; i < n; i++) {
         BtlActJChr *c = BtlChar_Get(i);
         BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
-        if (m && m->chara == 825 &&
+        if (m && m->chara == 825 && r124_on()) { /* round 124: at life <= 60 % or once his wheel takes him to the rival */
+            int hp = r120_hp_pct(i);
+            if ((hp >= 0 && hp <= MECH_R123_SAI_SER_HP_PCT) || r124_sai_pct(i, 0) >= 100) return 1;
+        } else if (m && m->chara == 825 &&
             mech_r123_sai_can_serious(&sR123Sai[i], Port_CharaPowerValue(m->chara, m->costume), r120_rival_power(i), r120_hp_pct(i)))
             return 1;
     }
