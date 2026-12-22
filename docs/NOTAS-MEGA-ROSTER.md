@@ -372,7 +372,7 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - Libro de rivales (`cpu_learn_rivals`, `bt3_cpu_reads.txt`): por personaje rival, o 1024+asiento si es una persona, con las aperturas de cada pelea (las anteriores x0,9). Al empezar, la CPU siembra parte segun el escalon (escalon 5: como mucho 3 aperturas por tipo) y nunca llega al tope sin confirmarlo en la pelea.
 - Castigo (`cpu_punish_r117`):
   - ventana nueva cuando el combo del rival acaba contra nuestra guardia (20 ticks);
-  - suelo de probabilidad por escalon (3: 20 %, 4: 35 %, 5: 50 %, 6+: 65 %);
+  - suelo de probabilidad por escalon (2: 20 %, 3: 35 %, 4: 50 %, 5: 65 %);
   - el castigo que falla 3 veces seguidas contra ese rival se usa menos (Neon).
 - Lo que funciono: en Dificil o mas, la CPU se fia mas de su historial por personaje (hasta 10 intentos en vez de 6) para las tecnicas y rutas de combo que acertaron o fallaron.
 - Auditoria:
