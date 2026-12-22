@@ -837,6 +837,15 @@ if(Port_IsBeta25()){
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  if(chara==736){chara=459;costume=0;} /* round 49g: Vegeta SSJ2 Principe de la Destruccion = Vegeta (U.18) SSJ2 */
  if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
+ /* Round 122: the guests 825..827 have no portrait of their own in their mods; a missing packed portrait made the
+    versus / stage loading ask for it every frame (a freeze after picking Saitama). Use theirs if it is there, the
+    base form's for Modo Serio, otherwise the stock fighter whose moves they use (73 / 61). */
+ if(chara>=825&&chara<=827){
+  int own=12000+(chara-557)*12+10,base825=12000+(825-557)*12+10;
+  if(b8_mod_resource(own,1))return (int)(0x43000000u|(unsigned)own);
+  if(chara==826&&b8_mod_resource(base825,1))return (int)(0x43000000u|(unsigned)base825);
+  chara=(chara==827)?61:73;costume=0;
+ }
  /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
  { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
  /* Same model premap for costumes whose physical portrait slot is another fighter (28 c3 = Zeno) or missing (Garlic). */

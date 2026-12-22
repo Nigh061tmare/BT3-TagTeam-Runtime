@@ -409,3 +409,6 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - La version suave de las auras conserva el tono original de cada color y solo sube el brillo a medio camino (antes mezclaba tonos). Vista previa con `tools_agente/aura_swatches.py`.
 - Galeria: si un luchador no tiene retrato empaquetado, usa `beta8/custom-large-portraits/NNN.rgba` y, si no lo hay, su chip de seleccion.
 - Test de la puerta del modo de forma 826 (solo se abre cuando la condicion se cumple, sin vuelta atras).
+
+### Ronda 122
+- Congelamiento al elegir escenario tras escoger a 825: su retrato grande empaquetado (+10 de su bloque) no existia y la carga lo pedia en cada fotograma. Ahora `Port_Beta8PortraitFileId` usa el suyo si esta en disco; para 826 usa el de 825, y si no hay ninguno, el del luchador cuyos movimientos usa (73 / 61). Asi un retrato ausente ya no congela el juego.
