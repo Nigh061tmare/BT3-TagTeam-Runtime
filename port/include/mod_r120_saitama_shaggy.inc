@@ -38,7 +38,7 @@ static int r120_hp_pct(int actor) {
 
 static int r120_rival(int actor) {
     int t = Port_CamTarget(actor);
-    if (t >= 0 && t < EXH_N && t != actor && Port_IsEnemy(actor, t)) {
+    if (t >= 0 && t < EXH_N && t < BtlChar_GetCount() && t != actor && Port_IsEnemy(actor, t)) {
         BtlActJChr *e = BtlChar_Get(t);
         BtlActJGauge *eg = e ? BtlMember_GetActiveGauge(e) : NULL;
         if (eg && eg->health > 0) return t;
@@ -61,7 +61,7 @@ static long long r120_power(int actor, int chara, long long p) {
 
 /* 1: the rival's current action is a Blast 2, 2: an Ultimate, 0: neither. */
 static int r120_tech_kind(int who) {
-    BtlActJChr *c = (who >= 0 && who < EXH_N) ? BtlChar_Get(who) : NULL;
+    BtlActJChr *c = (who >= 0 && who < EXH_N && who < BtlChar_GetCount()) ? BtlChar_Get(who) : NULL;
     int a, k;
     if (!c) return 0;
     a = BtlAct_GetCurrent(c);
@@ -109,7 +109,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
     int heavy, kind;
     if (defSide < 0 || defSide >= EXH_N || amount <= 0 || !r120_on()) return amount;
     dc = BtlChar_Get(defSide); dm = dc ? BtlMember_GetActive(dc) : NULL;
-    ac = (hitIdx >= 0 && hitIdx < EXH_N && hitIdx != defSide) ? BtlChar_Get(hitIdx) : NULL;
+    ac = (hitIdx >= 0 && hitIdx < EXH_N && hitIdx < BtlChar_GetCount() && hitIdx != defSide) ? BtlChar_Get(hitIdx) : NULL;
     am = ac ? BtlMember_GetActive(ac) : NULL;
     kind = am ? r120_tech_kind(hitIdx) : 0;
     heavy = kind != 0 || (maxHp > 0 && amount * 20 >= maxHp);
@@ -147,9 +147,13 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
 
 /* Port_IsFormAllowed: Saitama only takes Serious (826) when it is open for him. */
 int Port_R120SeriousAllowed(void) {
-    int i;
+    int i, n;
     if (!r120_on()) return 1;
-    for (i = 0; i < EXH_N; i++) {
+    /* Round 122: only the fighters the fight has (the slots past BtlChar_GetCount() hold no fighter: reading them
+       crashed the fight's start, BtlChar_Reset -> Port_PatchSkillText -> Port_IsFormAllowed). */
+    n = BtlChar_GetCount();
+    if (n > EXH_N) n = EXH_N;
+    for (i = 0; i < n; i++) {
         BtlActJChr *c = BtlChar_Get(i);
         BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
         if (m && m->chara == 825 &&

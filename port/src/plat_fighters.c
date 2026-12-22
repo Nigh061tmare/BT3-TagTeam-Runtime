@@ -1685,7 +1685,11 @@ if (chara == 29 && costume == 4) {
         for (i = 0; i < 4; i++) {
             int t = p[0x98 + i];
             int mapped = Port_Beta8FormSlotTarget(chara, i, t);
-            if (mapped != 0xFF && !Port_IsFormAllowed(chara, costume, mapped)) {
+            /* Round 122: Saitama's Modo Serio is a gate checked when he transforms (Port_IsFormAllowed in
+               btl_act_j.c), not a limit: at the fight's start the gate is shut, and dropping the slot here would
+               take the form away for the whole fight. */
+            if (mapped != 0xFF && !((chara == 825 && mapped == 826) || (chara == 826 && mapped == 825)) &&
+                !Port_IsFormAllowed(chara, costume, mapped)) {
                 p[0x98 + i] = 0xFF;
             }
         }

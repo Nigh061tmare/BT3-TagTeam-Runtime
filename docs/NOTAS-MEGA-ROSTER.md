@@ -412,3 +412,4 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 
 ### Ronda 122
 - Congelamiento al elegir escenario tras escoger a 825: su retrato grande empaquetado (+10 de su bloque) no existia y la carga lo pedia en cada fotograma. Ahora `Port_Beta8PortraitFileId` usa el suyo si esta en disco; para 826 usa el de 825, y si no hay ninguno, el del luchador cuyos movimientos usa (73 / 61). Asi un retrato ausente ya no congela el juego.
+- Crash al empezar un combate con 825: la puerta del modo de forma 826 recorria las 16 ranuras de luchador mientras se preparaba el combate y leia ranuras vacias. Ahora solo recorre los luchadores que existen (`BtlChar_GetCount()`). Ademas, al preparar el combate la lista de transformaciones ya no pasa por esa puerta: si no, la forma 826 desaparecia para todo el combate. La puerta solo se comprueba al transformarse.
