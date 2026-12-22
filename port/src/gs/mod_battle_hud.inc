@@ -185,8 +185,8 @@ static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k
   case 2:nm=a.mechAux?(es?"ADAPTACIÓN · OJO":"ADAPTATION · EYE"):(es?"ADAPTACIÓN":"ADAPTATION");snprintf(s,sizeof(s),"%s %d  +%d%%",nm,a.mechVal,a.mechPct);break;
   case 3:nm=a.mechAux==2?(es?"FURIA LEGENDARIA":"LEGENDARY FURY"):(es?"FURIA":"FURY");snprintf(s,sizeof(s),"%s %d  +%d%%",nm,a.mechVal,a.mechPct);break;
   case 4:snprintf(s,sizeof(s),es?"EGO %d/%d  +%d%%":"EGO %d/%d  +%d%%",a.mechVal,a.mechMax,a.mechPct);break;
-  case 5:snprintf(s,sizeof(s),"%s %d%%  x%d.%02d",st==1?(es?"MODO SERIO":"SERIOUS MODE"):(es?"ADAPTACIÓN":"ADAPTATION"),a.mechAux/10,a.mechPct/100,a.mechPct%100);break;
-  default:{static const char *const ph[5]={"1%","3%","10%","50%","100%"};int p=a.mechVal>=0&&a.mechVal<5?a.mechVal:0;snprintf(s,sizeof(s),es?"SHAGGY AL %s  x%d.%02d":"SHAGGY AT %s  x%d.%02d",ph[p],a.mechPct/100,a.mechPct%100);}
+  case 5:snprintf(s,sizeof(s),es?"%s %d%%  ·  %d%% DEL RIVAL":"%s %d%%  ·  %d%% OF RIVAL",st==1?(es?"MODO SERIO":"SERIOUS MODE"):(es?"ADAPTACIÓN":"ADAPTATION"),a.mechAux/10,a.mechPct);break; /* round 123 */
+  default:{static const char *const ph[5]={"1%","3%","10%","50%","100%"};int p=a.mechVal>=0&&a.mechVal<5?a.mechVal:0;snprintf(s,sizeof(s),es?"SHAGGY AL %s  ·  %d%% DEL RIVAL":"SHAGGY AT %s  ·  %d%% OF RIVAL",ph[p],a.mechPct);}
  }
  mh_text(d,ImVec2(cx,y+1*k),6.4f*k,IM_COL32((int)(L.r1*pulse+255*(1-pulse)),(int)(L.g1*pulse+255*(1-pulse)),(int)(L.b1*pulse+255*(1-pulse)),250),s,true,170*k);
  return 22*k;

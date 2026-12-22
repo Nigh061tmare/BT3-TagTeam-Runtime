@@ -413,3 +413,15 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 ### Ronda 122
 - Congelamiento al elegir escenario tras escoger a 825: su retrato grande empaquetado (+10 de su bloque) no existia y la carga lo pedia en cada fotograma. Ahora `Port_Beta8PortraitFileId` usa el suyo si esta en disco; para 826 usa el de 825, y si no hay ninguno, el del luchador cuyos movimientos usa (73 / 61). Asi un retrato ausente ya no congela el juego.
 - Crash al empezar un combate con 825: la puerta del modo de forma 826 recorria las 16 ranuras de luchador mientras se preparaba el combate y leia ranuras vacias. Ahora solo recorre los luchadores que existen (`BtlChar_GetCount()`). Ademas, al preparar el combate la lista de transformaciones ya no pasa por esa puerta: si no, la forma 826 desaparecia para todo el combate. La puerta solo se comprueba al transformarse.
+
+### Ronda 123: 825-827 medidos contra el rival
+- Combate de prueba (825 con 110B contra 418 con 5,5T, `power_scale_preset=2`): 825 hizo un 0,4 % y recibio un 98,7 %. Habia dos fallos:
+  - la adaptacion se detenia en x3 de su propio poder, asi que nunca podia alcanzar a un rival 50 veces mas fuerte;
+  - el poder adaptado no llegaba al dano. Solo cambiaba `Port_ActorEffectivePower`, que lee la CPU. Moro, los copiadores, Ego y Broly si aplican `ps_off_ratio`/`ps_def_ratio`; 825-827 no lo hacian.
+- `mech_r123.h` (tests: `port/tests/r118/test_mech_r123.c`):
+  - 825 lucha como minimo al 70 % del rival (826 al 100 %) y se adapta hasta el 110 % (826 hasta el 150 %);
+  - se adapta por tipo de golpe (cuerpo a cuerpo, rafagas de ki y tecnicas especiales; estas cuentan por tecnica distinta). Cada golpe del mismo tipo le hace algo menos de dano, nunca menos del 15 %;
+  - puede desviar rafagas de ki: hasta un 40 % de probabilidad (60 % en 826). En 826 tambien desvia el 20 % de las tecnicas que no son definitivas, cuando ya ha visto tres.
+  - 827: cada fase pone un minimo respecto al rival (0, 50, 80, 110 y 200 %).
+- Barra del HUD: ahora muestra el porcentaje de adaptacion y el porcentaje del rival.
+- Registros: `SAITAMA-HIT`, `SAITAMA-SWAT`, `SAITAMA-SERIOUS` (con `vs_rival`) y `SHAGGY-PHASE` (con `vs_rival`).
