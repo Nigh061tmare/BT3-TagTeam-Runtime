@@ -445,3 +445,16 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
   - dial y pulsos: `0x35`.
   Como mucho, un sonido de rueda cada 0,5 s por luchador.
 - Registros: `WHEEL-TURN`, `WHEEL-HEAL` y `WHEEL-BREAK` en `bt3_battle_events.log`.
+
+### Ronda 125: la rueda a su ritmo, ir por delante se nota, la vida sigue al poder
+- Primera prueba de la r124 (825 contra 418): la rueda giro 5 veces, a los 22, 36, 49, 62 y 84 s, y a los 62 s ya habia gastado toda la curacion. 825 llego a estar al 175 % del rival y aun asi perdio el cuerpo a cuerpo por un 74 % (recibio un 104 % de su vida solo en golpes cuerpo a cuerpo).
+- Ritmo: al menos 8 s entre giros (antes 2,5 s). Cada paso de 825 cuenta un 65 % y cada vuelta hace la siguiente un 30 % mas lenta, asi que las vueltas caen hacia los 34, 62, 95 y 135 s. Tests ajustados (48/48).
+- `mech_ahead_scale` (activado): por encima del poder del rival que tienen delante, 825-827 golpean tantas veces mas fuerte y reciben tantas veces menos (x1 a x3). Por debajo no cambia nada.
+- `mech_hp_follow` (activado), «la vida sigue al poder», como en una transformacion. Nunca baja la vida maxima y conserva el porcentaje.
+  - Si el rival se transforma y gana vida, 825-827 suben su vida maxima hasta la del rival multiplicada por lo cerca que estan de su poder (como mucho, la del rival).
+  - Moro, Broly y Ego ganan vida maxima con su bonificacion de poder (hasta x2 y el techo del roster).
+  - Gomah ya lo hacia desde la ronda 37.
+  - Registro `HP-FOLLOW`.
+- CPU:
+  - la presion por dominio de poder mide a 825-827 por su poder en combate y aprieta en cuanto supera al rival en un 20 %;
+  - estilos de lucha propios: 825/826 tranquilo e incansable (contraataca y nunca retrocede) y 827 tramposo.

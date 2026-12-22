@@ -68,6 +68,7 @@ static void r124_tick(int i);
 static int r124_hilde_hit(int d, int amount, int maxHp, int isAttacking);
 static void r124_hilde_drain(int d, int adapt);
 static void r124_hud(int i, int chara, int *o);
+static void r125_tick(int i);
 static int r124_sai_pct(int i, int serious);
 static void r124_sai_lin(int i, int before);
 static long long sCopiedPower[EXH_N];
@@ -3014,6 +3015,7 @@ void Port_FormExhaustionTick(void) {
         if (g->health <= 0) continue;
         r120_tick(i); /* round 120: Saitama / Shaggy, every frame (before the wear part, which skips when it is off) */
         r124_tick(i); /* round 124: the adaptation wheel */
+        r125_tick(i); /* round 125: their life follows their power (as a transformation's does) */
         if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30f: the Estado Kaioken by need, Android Yamcha's reactor */
         if (!Port_NetActive() && !BattleReplay_IsActive()) r93_tick(i, cid, m, g, chr); /* round 93/94: Hit's time, Dyspo's light speed */
         /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */

@@ -16,7 +16,7 @@
 
 #define MECH_R124_HZ                60
 #define MECH_R124_FILL_MAX          1000
-#define MECH_R124_TURN_CD_TICKS     150  /* 2.5 s at least between turns */
+#define MECH_R124_TURN_CD_TICKS     480  /* 8 s at least between turns (round 125: was 2.5 s) */
 #define MECH_R124_SND_CD_TICKS      30   /* 0.5 s at least between wheel sounds */
 #define MECH_R124_BREAK_VIS_TICKS   90   /* 1.5 s of cracks / shake */
 #define MECH_R124_MAX_SCALE_TURNS   5    /* V: the top of the staircase and the steady aura */
@@ -55,7 +55,8 @@
 
 #define MECH_R124_SAITAMA_ESC_PCT   20
 #define MECH_R124_SAITAMA_ESC_PM    150
-#define MECH_R124_SAITAMA_HARDER_PM 250  /* each turn makes the next fill 25 % slower (r124_sai_lin) */
+#define MECH_R124_SAITAMA_HARDER_PM 300  /* each turn makes the next fill 30 % slower (r124_sai_lin) */
+#define MECH_R124_SAITAMA_PACE_PM   650  /* round 125: a step counts 65 % (the first fight turned every 13 s; now about 34, 62, 95, 135 s) */
 #define MECH_R124_GOMAH_STEP_STACKS 50
 #define MECH_R124_HILD_ADAPT_MAX    45
 #define MECH_R124_HILD_HIT_PM       200  /* +9 adapt of 45 */
@@ -275,7 +276,7 @@ static inline int mech_r124_saitama_lin_step(const MechR124Wheel *w, int step_pm
     int t;
     if (step_pm <= 0) return 0;
     t = w ? mech_r124_clamp(w->turns, 0, 8) : 0;
-    return (int)((long long)step_pm * 1000LL / (1000LL + (long long)MECH_R124_SAITAMA_HARDER_PM * t));
+    return (int)((long long)step_pm * MECH_R124_SAITAMA_PACE_PM / (1000LL + (long long)MECH_R124_SAITAMA_HARDER_PM * t));
 }
 
 static inline int mech_r124_saitama_on_rival_scale(MechR124Wheel *w, int enabled, long long prev_rival_ll,

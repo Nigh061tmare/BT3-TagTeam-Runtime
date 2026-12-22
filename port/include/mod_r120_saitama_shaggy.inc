@@ -171,6 +171,26 @@ static void r120_tick(int actor) {
                    mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), r120_rival_power(actor)));
 }
 
+/* Round 125: ahead of the rival it shows. The first test of round 124 had 825 at 140-175 % of the rival and still
+   losing the melee by 74 % (the power ratios of the damage tables do not follow a rival-relative power): when 825-827
+   fight above the rival in front, they hit that many times harder and take that many times less (x1 .. x3); below
+   him, nothing changes (the adaptation and the phases are the way up). attacking: 1 for a hit they give. */
+static int r125_ahead_scale(int self, int other, int amount, int attacking) {
+    long long mine, his;
+    int q;
+    if (amount <= 0 || self < 0 || self >= EXH_N || !Port_Setting("mech_ahead_scale", 1)) return amount;
+    mine = Port_ActorEffectivePower(self);
+    his = r120_rival_power(self);
+    (void)other;
+    if (mine <= 0 || his <= 0 || mine <= his) return amount;
+    q = mech_r123_vs_rival_pct(mine, his);
+    if (q > 300) q = 300;
+    if (q <= 100) return amount;
+    if (attacking) return r6_clamp_damage((long long)amount * q / 100);
+    amount = (int)((long long)amount * 100 / q);
+    return amount < 1 ? 1 : amount;
+}
+
 /* Port_SpecialAdjustDamage, after the attacker's own rules. */
 static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
     BtlActJChr *dc, *ac; BtlActJMember *dm, *am;
@@ -194,9 +214,11 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
         { int b = sR123Sai[hitIdx].adapt_pm; mech_r123_sai_on_hit(&sR123Sai[hitIdx], hkind, heavy, 0, 0, hp); r124_sai_lin(hitIdx, b); }
         if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
         amount = (int)((long long)amount * mech_r118_saitama_attack_q8(&sR120Sai[hitIdx], hp) / 256);
+        amount = r125_ahead_scale(hitIdx, defSide, amount, 1);
     } else if (am && r120_is_shaggy(am->chara)) {
         float mult = ps_off_ratio(Port_ActorEffectivePower(hitIdx), Port_CharaPowerValue(am->chara, am->costume), 64.0f);
         if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
+        amount = r125_ahead_scale(hitIdx, defSide, amount, 1);
     }
     /* the defender */
     if (dm && r120_is_saitama(dm->chara)) {
@@ -221,6 +243,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
         mult = ps_def_ratio(Port_ActorEffectivePower(defSide), own, 64.0f);
         if (mult > 1.0f) amount = (int)((float)amount / mult);
         amount = mech_r123_sai_scale_hit(amount, mech_r123_sai_taken_pm(st, hkind), techQ8);
+        amount = r125_ahead_scale(defSide, hitIdx, amount, 0);
         if (newTech || (heavy && (sBattleLogFrame % 60) == 0))
             battle_log("SAITAMA-HIT actor=%d kind=%d %d->%d adapt=%d", defSide, hkind, before, amount, st->adapt_pm);
     }
@@ -233,6 +256,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
         {
             float mult = ps_def_ratio(Port_ActorEffectivePower(defSide), Port_CharaPowerValue(dm->chara, dm->costume), 64.0f);
             if (mult > 1.0f) amount = (int)((float)amount / mult);
+            amount = r125_ahead_scale(defSide, hitIdx, amount, 0);
             if (amount < 1) amount = 1;
         }
     }

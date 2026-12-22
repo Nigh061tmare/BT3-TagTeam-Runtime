@@ -238,7 +238,7 @@ int main(void) {
         run_determinism_sim(&wa, &hpa, &o6a, &o7a);
         run_determinism_sim(&wb, &hpb, &o6b, &o7b);
         CHECK(hpa == hpb && o6a == o6b && o7a == o7b && wa.turns == wb.turns && wa.fill_pm == wb.fill_pm &&
-              wa.event_seq == wb.event_seq && wa.turns >= 5, "T42_DETERMINISM_IDENTICAL_RUNS");
+              wa.event_seq == wb.event_seq && wa.turns >= 2, "T42_DETERMINISM_IDENTICAL_RUNS"); /* round 125: 8 s between turns */
     }
 
     /* Round 124 (the port's own): Saitama's linear steps get slower per turn; a wheel never turns twice in 2.5 s;
@@ -247,9 +247,9 @@ int main(void) {
         MechR124Wheel w;
         int turns_fast = 0;
         mech_r124_wheel_reset(&w, MECH_R124_KIND_SAITAMA);
-        CHECK(mech_r124_saitama_lin_step(&w, 90) == 90, "T43_SAITAMA_LIN_STEP_TURN0");
+        CHECK(mech_r124_saitama_lin_step(&w, 90) == 58, "T43_SAITAMA_LIN_STEP_TURN0"); /* round 125: 65 % */
         w.turns = 2;
-        CHECK(mech_r124_saitama_lin_step(&w, 90) == 60 && mech_r124_saitama_lin_step(&w, 0) == 0, "T44_SAITAMA_LIN_STEP_SLOWER");
+        CHECK(mech_r124_saitama_lin_step(&w, 90) == 36 && mech_r124_saitama_lin_step(&w, 0) == 0, "T44_SAITAMA_LIN_STEP_SLOWER");
         mech_r124_wheel_reset(&w, MECH_R124_KIND_GOMAH);
         for (i = 0; i < 100; i++) { turns_fast += mech_r124_wheel_feed(&w, 1, 1000, MECH_R124_KIND_GOMAH, 1); mech_r124_wheel_tick(&w, 1, 1); }
         CHECK(turns_fast == 1 && w.turns == 1, "T45_NO_TWO_TURNS_IN_COOLDOWN");

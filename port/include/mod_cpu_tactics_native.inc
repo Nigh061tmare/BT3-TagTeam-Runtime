@@ -264,6 +264,7 @@ static const CtStyle kCtStyles[]={
     arrogant villains toy with the rival at first and are pushed into their next form; the proud and the berserkers
     never back off; protectors cover hurt allies; tricksters use their odd Blast 1 tricks; strategists wait to punish.
     Unknown names keep the hashed personality (+ pride from the form family). First match wins: specific first. */
+ {"saitama",74,24,4|8},{"shaggy",40,60,64}, /* round 125: the guests (825/826 calm and relentless, 827 the trickster) */
  {"jr",80,15,8},{"cell",60,46,1|2|16},{"freezer",58,42,1|2|16},{"frieza",58,42,1|2|16},{"cooler",64,40,2|16},{"cold",50,50,1|16},
  {"black",70,35,2|16},{"zamas",62,28,2|16},{"baby",66,35,2|16},{"janemba",78,22,8},{"hildegarn",85,10,8},{"bojack",72,30,2|16},
  {"zangya",55,45,0},{"slug",58,48,16},{"garlic",55,50,16},{"turles",72,30,2|16},{"dabura",58,48,2|16},{"babidi",15,85,64},
@@ -1689,6 +1690,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    if(Port_Setting("cpu_ego_zenkai_press",1)){
     if(mm->chara==425&&Port_ActorEgo(i)>=50){pn=1;pd=1;}
     else if((mm->chara==426&&Port_ActorZenkai(i)>=50)||((mm->chara==355||mm->chara==357)&&((mm->costume==5&&!Port_IsBeta25())||Port_ActorZenkai(i)>=50))){pn=3;pd=2;}
+    else {extern long long Port_R123PressurePower(int);if(Port_R123PressurePower(i)>0){pn=6;pd=5;}} /* round 125: 825-827 press once 20 % above the rival as they fight */
     if(pn!=2){long long ep=Port_ActorEffectivePower(i),xp=Port_ActorEffectivePower(tgt);if(ep>0)myP=ep;if(xp>0)enP=xp;}
    }
    if(myP<=0||enP<=0||myP*pd<enP*pn)continue;}

@@ -10,11 +10,13 @@
    - Shaggy: the dial (an event per phase). Moro / Broly / Ego: a pulse per quarter of their bar.
    Off in netplay and replays and with the option "mech_wheel" off (the old rules then, unchanged). */
 
+static int sR125BaseMax[EXH_N], sR125Chara[EXH_N], sR125Logged[EXH_N]; /* round 125: r125_tick */
 static int r124_on(void) { return !Port_NetActive() && !BattleReplay_IsActive() && Port_Setting("mech_wheel", 1); }
 
 static void r124_reset(int i) {
     if (i < 0 || i >= EXH_N) return;
     mech_r124_wheel_reset(&sR124W[i], MECH_R124_KIND_NONE);
+    sR125Chara[i] = 0; sR125BaseMax[i] = 0; sR125Logged[i] = 0;
 }
 
 static int r124_kind_of(int chara) {
@@ -158,6 +160,48 @@ static void r124_tick(int i) {
         else if (fx == MECH_R124_FX_AWAKEN) { BtlChar_SetFxBit(c, 0x38); BtlChar_SetFxBit(c, 0x15); }
         else if (fx == MECH_R124_FX_BREAK) BtlChar_SetFxBit(c, 0x38);
     }
+}
+
+/* Round 125: the life of the fighters whose mechanic raises their power follows it, as a transformation's does (the
+   rival transforms and gets a bigger life; 825 adapting to him kept his own and lost on life alone). Never lower, the
+   share of life kept (like a transformation):
+   - 825/826 and 827: their max life rises to the rival's max x their power against him (at most x1: at the rival's
+     level or above, the rival's life);
+   - Moro, Broly, Ego: max life x (1 + half their power bonus), at most x2 and the roster ceiling (2.5 x the median).
+   Gomah already grows his own (round 37). Option mech_hp_follow; off in netplay and replays. */
+
+static void r125_tick(int i) {
+    BtlActJChr *c; BtlActJMember *m; BtlActJGauge *g;
+    int k, mx, target = 0;
+    if (i < 0 || i >= EXH_N || Port_NetActive() || BattleReplay_IsActive() || !Port_Setting("mech_hp_follow", 1)) return;
+    c = BtlChar_Get(i); m = c ? BtlMember_GetActive(c) : NULL; g = c ? BtlMember_GetActiveGauge(c) : NULL;
+    if (!m || !g || g->health <= 0) return;
+    mx = *(int *)((unsigned char *)g + 4);
+    if (mx <= 0) return;
+    if (sR125Chara[i] != m->chara + 1) { sR125Chara[i] = m->chara + 1; sR125BaseMax[i] = mx; sR125Logged[i] = mx; }
+    k = r124_kind_of(m->chara);
+    if (k == MECH_R124_KIND_SAITAMA || k == MECH_R124_KIND_SHAGGY) {
+        int rv = r120_rival(i), pct;
+        BtlActJChr *rc = rv >= 0 ? BtlChar_Get(rv) : NULL;
+        BtlActJGauge *rg = rc ? BtlMember_GetActiveGauge(rc) : NULL;
+        if (!rg) return;
+        pct = mech_r123_vs_rival_pct(Port_ActorEffectivePower(i), r120_rival_power(i));
+        if (pct > 100) pct = 100;
+        target = (int)((long long)*(int *)((unsigned char *)rg + 4) * pct / 100);
+    } else if (k == MECH_R124_KIND_MORO || k == MECH_R124_KIND_BROLY || k == MECH_R124_KIND_EGO) {
+        int bonus, ceil = Port_Setting("hp_ceiling_median", 204000) / 2 * 5;
+        if (k == MECH_R124_KIND_MORO) { int s = sMoroAbsorbed[i]; bonus = s <= 200 ? s * 100 / 150 : 133 + (s - 200) / 4; }
+        else if (k == MECH_R124_KIND_BROLY) bonus = broly_tier(m->chara) == 2 ? sBrolyFury[i] : sBrolyFury[i] / 2;
+        else bonus = sUeEgo[i] * 3 / 4;
+        if (bonus > 200) bonus = 200;
+        target = (int)((long long)sR125BaseMax[i] * (100 + bonus / 2) / 100);
+        if (target > ceil) target = ceil;
+    } else return;
+    if (target <= mx) return;
+    g->health = (int)((long long)g->health * target / mx);
+    if (g->health < 1) g->health = 1;
+    *(int *)((unsigned char *)g + 4) = target;
+    if (target >= sR125Logged[i] / 100 * 105) { sR125Logged[i] = target; battle_log("HP-FOLLOW actor=%d kind=%d max=%d->%d hp=%d", i, k, mx, target, g->health); }
 }
 
 /* Port_MechHud o[6], o[7] (the wheel's words, mech_r124_pack_*), and Hildegarn's bar (kind 7: val adapt 0..45,
