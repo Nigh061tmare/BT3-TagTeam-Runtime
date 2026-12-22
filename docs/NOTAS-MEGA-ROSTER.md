@@ -358,3 +358,8 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - Peleas automaticas: con `auto_battles_relaunch` (activado; Reglas de combate > Peleas automaticas), tras un cierre por fallo o 90 s congelado el juego se vuelve a abrir solo y entra directo a la siguiente pelea (BT3_AUTOBATTLE_RESUME, sin logos ni video), sin ventana de error del sistema. Cada fallo se guarda en bt3_crash_history.txt. Si falla 4 veces seguidas en menos de 90 s desde que abre, se para. Si el juego lo abrio el vigilante .bat (BT3_AB_WATCHDOG), el juego no se relanza solo: lo hace el vigilante.
 - Barra de desgaste: color y efecto propios por familia de forma (`hud_form_wear_colors`): SSJ dorado, SSJ2/SSJ3 con chispas, God carmesi con brasas, Blue cian con brillo, Ultra Instinto plateado, Ultra Ego/Black morado, Kaioken rojo con calor, Blue Kaioken azul a rojo, Golden metalico, Ozaru marron, 100%/musculosas magenta con pulso, Cell verde. Al 25% tira a naranja y al 10% a rojo con un toque del color de la forma.
 - Limite de coste de ki imposible de la r114 subido a 100000 (una barra llena): God (332) tenia el Ultimate a 80000 y se le bajaba.
+
+## Round 116: Hit y Dyspo mas coherentes
+- Hit (Salto Temporal por niveles): su reloj x1,1 / x1,15 / x1,2 (antes x1,3 / x1,6 / x2). Hit es control del tiempo, no velocidad: las ventanas en las que el rival no le ve son mas largas (0,73 / 0,9 / 1 s, cada 2,8 / 2,5 / 2,5 s; nunca mas del 40% del tiempo).
+- Hit gasta ki mientras el salto esta activo: 150 / 300 / 500 por segundo segun el nivel. Sin ki baja un nivel (desde el nivel 1, se apaga). La CPU solo sube de nivel con al menos 2 barras de ki.
+- Dyspo, paso 3 de la velocidad de la luz: x2 (antes x2,1).

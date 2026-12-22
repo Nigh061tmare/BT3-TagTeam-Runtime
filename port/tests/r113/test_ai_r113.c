@@ -18,8 +18,8 @@ int main(void) {
     s = 0; ticks = 0; while (s < AI_R113_HT_FULL) { s += ai_r113_ht_fill(3, 2, 0); ticks++; }
     CHECK(ticks > 160 && ticks < 175, "T113_HT_PURE_PROGRESS_LONGER");
     CHECK(ai_r113_ht_fill(2, 0, 1) == 2 * ai_r113_ht_fill(2, 0, 0) && ai_r113_ht_blind(3, 1) == 0, "T113_HT_STRONG_RIVAL");
-    CHECK(ai_r113_ht_rate_pct(0) == 100 && ai_r113_ht_rate_pct(1) == 130 && ai_r113_ht_rate_pct(3) == 200, "T113_HT_RATES");
-    CHECK(ai_r113_ht_blind(1, 0) == 15 && ai_r113_ht_period(1) == 90 && ai_r113_ht_blind(3, 0) == 24 && ai_r113_ht_period(3) == 60, "T113_HT_BLIND_WINDOWS");
+    CHECK(ai_r113_ht_rate_pct(0) == 100 && ai_r113_ht_rate_pct(1) == 110 && ai_r113_ht_rate_pct(3) == 120 && ai_r113_ht_ki_per_s(0) == 0 && ai_r113_ht_ki_per_s(3) == 500, "T113_HT_RATES");
+    CHECK(ai_r113_ht_blind(1, 0) == 22 && ai_r113_ht_period(1) == 85 && ai_r113_ht_blind(3, 0) == 30 && ai_r113_ht_period(3) == 75, "T113_HT_BLIND_WINDOWS");
     CHECK(ai_r113_ht_maxlv(0) == 2 && ai_r113_ht_maxlv(1) == 3, "T113_HT_TOPS");
     CHECK(ai_r113_ht_left(0, 56) == 179 && ai_r113_ht_left(9990, 56) == 1 && ai_r113_ht_left(10000, 56) == 0, "T113_HT_LEFT");
     CHECK(ai_r113_ht_cooldown(AI_R113_HT_FULL) == 300 && ai_r113_ht_cooldown(5000) == 150 && ai_r113_ht_cooldown(100) == 60, "T113_HT_COOLDOWN");
@@ -28,7 +28,7 @@ int main(void) {
     CHECK(ok, "T113_HT_BLIND_SHARE");
 
     /* Dyspo: steps 1-2 as round 94, step 3 new */
-    CHECK(ai_r113_dy_speed_pct(1) == 140 && ai_r113_dy_speed_pct(2) == 180 && ai_r113_dy_speed_pct(3) == 210 && ai_r113_dy_speed_pct(9) == 210, "T113_DY_SPEED");
+    CHECK(ai_r113_dy_speed_pct(1) == 140 && ai_r113_dy_speed_pct(2) == 180 && ai_r113_dy_speed_pct(3) == 200 && ai_r113_dy_speed_pct(9) == 200, "T113_DY_SPEED");
     CHECK(ai_r113_dy_ki_per_s(1) == 300 && ai_r113_dy_ki_per_s(2) == 600 && ai_r113_dy_ki_per_s(3) == 1000 && ai_r113_dy_ki_per_s(0) == 0, "T113_DY_KI");
     CHECK(ai_r113_dy_power_pct(3) == 15 && ai_r113_dy_taken_pct(3) == 30 && AI_R113_DY_MAX_TICKS == 900, "T113_DY_STEP3");
 

@@ -1081,7 +1081,12 @@ static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJC
         if (per > 0 && sHtEl[i] % per == 0) { sTsBlind[i] = ai_r113_ht_blind(lv, sHtStrong[i]); sTsLanded[i] = 0; if (sTsBlind[i]) Port_SpeedStateLook(i, 0, 1 + lv); }
         sTsRate[i] = ai_r113_ht_rate_pct(lv);
         sTsLeft[i] = ai_r113_ht_left(sHtStrain[i], fill);
-        if (sHtStrain[i] >= AI_R113_HT_FULL || sTsLeft[i] <= 0) r113_ht_end(i);
+        if (sHtEl[i] % 30 == 0 && g && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) { /* round 116: the skip costs ki; without it, a step down */
+            int ki = ct_read(g, 12), nk = ki - ai_r113_ht_ki_per_s(lv);
+            *(int *)((unsigned char *)g + 12) = nk > 0 ? nk : 0;
+            if (nk <= 0) { battle_log("HIT-TIME actor=%d out of ki at step %d", i, lv); r113_ht_step(i, -1); }
+        }
+        if (sHtLv[i] > 0 && (sHtStrain[i] >= AI_R113_HT_FULL || sTsLeft[i] <= 0)) r113_ht_end(i);
     }
     if (sLagLeft[i] > 0) sLagLeft[i]--;
     if (sDyCd[i] > 0) sDyCd[i]--;
@@ -1091,7 +1096,7 @@ static void r93_tick(int i, int cid, BtlActJMember *m, BtlActJGauge *g, BtlActJC
         if (sHtLv[i] > 0 && combo >= 1) r113_ht_step(i, combo == 1 ? 1 : combo == 2 ? -1 : 0); /* round 113: up / down / held 1 s off */
         else if (combo == 1 || combo == 2) Port_HitTimeSkipStart(i, combo == 2);
         else if (sHtLv[i] == 0 && act >= 0x20 && act <= 0x24 && !(prev >= 0x20 && prev <= 0x24)) Port_HitTimeSkipStart(i, 0); /* a vanish opens his time (CPU and person) */
-        else if (combo < 0 && sHtLv[i] > 0 && sHtLv[i] < ai_r113_ht_maxlv(sHtAnime[i]) && sHtStrain[i] < 4500 && sHtEl[i] % 45 == 0) {
+        else if (combo < 0 && sHtLv[i] > 0 && sHtLv[i] < ai_r113_ht_maxlv(sHtAnime[i]) && sHtStrain[i] < 4500 && sHtEl[i] % 45 == 0 && ct_read(g, 12) >= 20000) { /* round 116: and ki for the next step */
             /* the CPU climbs a step every 1.5 s while the strain is under 45 %: always with Pure Progress, the Manga when hurt */
             int mx = ct_read(g, 4);
             if (sHtAnime[i] || (mx > 0 && (long long)g->health * 2 < mx)) r113_ht_step(i, 1);
