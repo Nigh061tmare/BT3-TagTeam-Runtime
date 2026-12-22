@@ -313,8 +313,16 @@ static void battle_log(const char *fmt, ...) {
     }
 }
 
-void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
-    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+/* Round 126: what a hit takes from the form's bar, per 1 % of life lost: 500 on a mastered or light form, 700 on an
+   ordinary one, 900 on the unstable ones (SSJ3, Kaioken, muscle). Every hit counts (before,
+   only those of 6 % or more, at 250): being beaten up tires the form. Techniques already had their own cost. */
+static int wear_hit_cost(int actor, int amount, int maxHp) {
+    int w = sFormDrainRate[actor] >= 1500 ? 900 : sFormDrainRate[actor] >= 450 ? 700 : 500;
+    long long d = (long long)amount * 100 * w / maxHp;
+    return d > 22000 ? 22000 : (int)d;
+}
+
+void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) { /* Round 126: runs with the wear off too: the Moro drain and the watch over stuck techniques are not wear */
 
     /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || (kind != 10 && BtlSeq_GetState() != 3)) return;
@@ -2651,6 +2659,15 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
         }
     }
     int pct = (int)((long long)amount * 100 / maxHp);
+    int wearHits = sFormDrainActive[actor] && sFormDrainRate[actor] > 0 && Port_Setting("form_wear_hits", 1); /* Round 126 */
+    if (wearHits) {
+        BtlActJChr *wc = BtlChar_Get(actor);
+        BtlActJMember *wm = wc ? BtlMember_GetActive(wc) : NULL;
+        int cost = wear_hit_cost(actor, amount, maxHp);
+        if (wm && broly_tier(wm->chara) == 2) cost = (cost * 70) / 100;
+        sFormStamina[actor] -= cost;
+        if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
+    }
     if (pct < 5) return;
     sRecentShock[actor] += pct;
     if (sRecentShock[actor] > 100) sRecentShock[actor] = 100;
@@ -2664,6 +2681,7 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
         int drain = pct * 250;
         if (drain > 22000) drain = 22000;
         if (m && broly_tier(m->chara) == 2) drain = (drain * 70) / 100;
+        if (wearHits) drain = 0; /* already counted above */
         sFormStamina[actor] -= drain;
         if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
         if (g) {
@@ -3106,7 +3124,7 @@ void Port_FormExhaustionTick(void) {
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
                              norm == 238 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
-        int is_dai_ni_dankai = (norm == 33);
+        int is_dai_ni_dankai = (norm == 33 || (!Port_IsBeta25() && cid == 42)); /* Round 126: Trunks too (83 s) */
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
                          norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509 ||
@@ -3127,8 +3145,8 @@ void Port_FormExhaustionTick(void) {
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 || cid == 372 ||
                        cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587 ||
                        cid == 590 || cid == 591 || cid == 593 || cid == 595 || cid == 617 || cid == 619 ||
-                       (!Port_IsBeta25() && (cid == 225 || cid == 235))); /* Beta 8 Gogetto / Gogetto Potara SSJ */
-        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589);
+                       (!Port_IsBeta25() && (cid == 225 || cid == 235 || cid == 40 || cid == 193 || cid == 243 || cid == 246))); /* Beta 8 Gogetto / Gogetto Potara SSJ; Round 126: Trunks, and Trunks / Goten / Gohan GT */
+        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589 || (!Port_IsBeta25() && cid == 43)); /* Round 126: Trunks (33 s) */
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 cid == 557 || cid == 559 || cid == 560 || /* 558 Android Yamcha: no Kaioken (round 30f) */
                                 cid == 581 || cid == 582 || cid == 583 || cid == 584 ||
@@ -3144,14 +3162,14 @@ void Port_FormExhaustionTick(void) {
                                    cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
                                    ((cid == 562 || cid == 563) && m->costume >= 5) ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
-        int is_experienced_ssj1 = (cid == 511 /* round 30g */ || cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
+        int is_experienced_ssj1 = (cid == 511 /* round 30g */ || (!Port_IsBeta25() && cid == 246) /* round 126: Gohan GT */ || cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
                                    cid == 419 || cid == 346 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                                    cid == 452 || cid == 458 || cid == 475 || cid == 530 || cid == 500 || cid == 507 || /* U.13 Vegeta / Kakarotto */
                                    ((cid == 483 || cid == 485) && m->costume >= 5) ||
                                    (cid == 487 && m->costume == 2));
         int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 ||
                                    (cid == 488 && m->costume == 2) ||
-                                   norm == 149 || norm == 222 || norm == 229 || cid == 598);
+                                   norm == 149 || norm == 222 || norm == 229 || cid == 598 || (!Port_IsBeta25() && cid == 42));
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
                                       cid == 557 || cid == 559);
         int is_full_control = (norm == 21 || cid == 813 /* round 30g: Trunks (U.12) masters his Ultra SSJ */ || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
@@ -3186,7 +3204,8 @@ void Port_FormExhaustionTick(void) {
              Rage and Ultra SSJ (Trunks) on the Blue / muscle looks. */
             int ws = 0;
             if (!Port_IsBeta25()) {
-                if (cid == 10 || cid == 38 || cid == 54 || cid == 233 || cid == 402 || cid == 613 || cid == 614 || cid == 795) ws = 14;
+                if (cid == 10 || cid == 38 || cid == 54 || cid == 233 || cid == 402 || cid == 613 || cid == 614 || cid == 795 ||
+                    cid == 305 || cid == 59 || cid == 199 || cid == 200 || cid == 202 || cid == 217 || cid == 223 || cid == 230 || cid == 241 || cid == 244 || cid == 250) ws = 14; /* second line: round 126 */
                 else if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 382 || cid == 370 || cid == 380 || cid == 381) ws = 15;
                 else if (cid == 357) ws = 16;
                 else if (cid == 21 || cid == 443 || cid == 477 || cid == 561 || cid == 406) ws = 17;
@@ -3197,6 +3216,17 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 509 || norm == 169) ws = 9;
                 else if (cid == 358 || cid == 550) ws = 5;
                 else if (cid == 813) ws = 11;
+                /* Round 126: forms still on amber. 21 absorbed Buu, 22 full control, 23 unlocked potential, 24 Gas,
+                   25 Babidi's power, 26 fifth form (Freezer / Cooler). */
+                else if (cid == 172 || cid == 732 || cid == 219 || cid == 248) ws = 3;
+                else if (cid == 556) ws = 2;
+                else if (cid == 143) ws = 9; /* Baby's golden Great Ape */
+                else if (cid == 115 || cid == 116 || cid == 294) ws = 21;
+                else if (cid == 456 || cid == 461 || cid == 532 || cid == 405) ws = 22;
+                else if (cid == 505 || cid == 558) ws = 23;
+                else if (cid == 611) ws = 24;
+                else if (cid == 736) ws = 25;
+                else if (cid == 801 || cid == 802 || cid == 295) ws = 26;
             }
             if (ws > 0 && sWearStyle[i] != 8 && sWearStyle[i] != 13) sWearStyle[i] = ws;
         }

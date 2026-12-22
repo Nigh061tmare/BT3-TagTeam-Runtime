@@ -1300,6 +1300,13 @@ s32 BtlAct_QueueReaction(BtlActJChr *chr, u32 reaction) {
     if (reaction < 2) {
         return 0;
     }
+#ifdef PORT
+    if (reaction >= 0x32) { /* Round 126: outside reactCount[0x32]: it wrote over the fighter's own data */
+        static int sSaid;
+        if (!sSaid) { sSaid = 1; fprintf(stderr, "bt3: reaction 0x%X does not exist: ignored\n", (unsigned)reaction); }
+        return 0;
+    }
+#endif
     if (reaction == 2 && !BtlChar_IsDead(chr)) {
         return 0;
     }

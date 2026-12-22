@@ -370,6 +370,8 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
 #include "ai_r113.h" /* Round 113: the audit file and its summary */ /* Round 111: the ladder calibrated (Neon): reading on top of the usual defence, openings, hit attribution, plan + stance */
 #include "ai_r117.h" /* Round 117: difficulty -> step, the read curve for openings, the rival book, punishing, step matrix (Neon) */
 static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with from its rival book (ct_r117_seed) */
+#include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
+static void ct_r126_fighter_reset(int i);static void ct_r126_tick(int i,BtlActJChr *c);static void ct_r126_assign(int i);static int ct_r126_testing(void);static void ct_r126_finish(int quit);static void ct_r126_report(FILE *f);
 #include "ai_r118.h" /* Round 118: reading by type and family with slow forgetting, the blocked-string window, the 1 v 1 matrix (Neon + Gemini) */
 static AiR118Read sR118R[CT_N];static AiR118BlockStr sR118Bs[CT_N];static int sR118On[CT_N];
 static AiR111OpenState sR111Op[CT_N];static AiR111HitWin sR111Hw[CT_N];static int sR111CurType[CT_N],sR111Plan[CT_N],sR111Uniq[CT_N],sR111A[CT_N][32],sR111Reported;
@@ -449,7 +451,7 @@ static int sR110Dash[CT_N];
 static AiR117RivalBook sR117Book[CT_R117_BOOKS];static int sR117BookLoaded,sR117BookDirty;
 static int sR117Key[CT_N],sR117Seeded[CT_N],sR117ObsWin[CT_N];static uint16_t sR117Cnt[CT_N][16];
 static AiR117PunishLearn sR117Pl[CT_N];
-static void ct_r117_fighter_reset(int i){if(i<0||i>=CT_N)return;sR117Key[i]=-1;sR117Seeded[i]=0;sR117ObsWin[i]=0;
+static void ct_r117_fighter_reset(int i){if(i<0||i>=CT_N)return;ct_r126_fighter_reset(i);sR117Key[i]=-1;sR117Seeded[i]=0;sR117ObsWin[i]=0;
  ai_r117_zero(sR117Cnt[i],(int)sizeof(sR117Cnt[i]));ai_r117_zero(sR117Sd[i],(int)sizeof(sR117Sd[i]));ai_r117_punish_learn_reset(&sR117Pl[i]);
  ai_r118_read_reset(&sR118R[i]);ai_r118_block_reset(&sR118Bs[i]);sR118On[i]=Port_Setting("cpu_read_r118",1)!=0;} /* Round 118 */
 static void ct_r117_book_load(void){FILE *f;int k,v[17],key;if(sR117BookLoaded)return;sR117BookLoaded=1;f=fopen("bt3_cpu_reads.txt","r");if(!f)return;
@@ -596,6 +598,7 @@ static void ct_r117_report(void){int n=BtlChar_GetCount(),i,j,win=ct_r117_winner
    else fprintf(f,"  %d contra %d: %d peleas (%d empates), el %d puntua el %d.%d%% -> %s\n",a,b,tot,sR118M.draws[a][b],a,r/10,r%10,v==1?"bien":v==2?"demasiado igualado":v==3?(a==b?"desequilibrado":"demasiado aplastante"):"sin datos");}
   {int any=0;for(a=1;a<=5;a++)for(b=1;b<=5;b++)any|=ai_r118_matrix_total(&sR118M,a,b);if(!any)fprintf(f,"  (todavia ninguna pelea 1 contra 1 desde la ronda 118)\n");}
   {int books=0,k2;for(k2=0;k2<CT_R117_BOOKS;k2++)books+=sR117Book[k2].fights>0;fprintf(f,"\nLIBROS DE RIVALES: la CPU recuerda como abren %d rivales (bt3_cpu_reads.txt)\n",books);}
+  ct_r126_report(f); /* Round 126 */
   h=fopen("bt3_crash_history.txt","r");if(h){char ln[256];while(fgets(ln,sizeof(ln),h))if(ln[0]=='='&&ln[1]=='='){int q,c2=0,h2=0;for(q=0;ln[q]&&ln[q+4];q++){if(ln[q]=='c'&&ln[q+1]=='r'&&ln[q+2]=='a'&&ln[q+3]=='s'&&ln[q+4]=='h')c2=1;if(ln[q]=='h'&&ln[q+1]=='a'&&ln[q+2]=='n'&&ln[q+3]=='g')h2=1;}crash+=c2;hang+=!c2&&h2;}fclose(h);}
   fprintf(f,"\nESTABILIDAD (peleas automaticas, historial completo): %d cierres por fallo y %d cuelgues, el juego volvio a abrirse solo (bt3_crash_history.txt)\n",crash,hang);}
  fclose(f);}
@@ -2358,12 +2361,13 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  /* the opponent transformed upward: a tag-in check follows */
  if(em->chara!=s->eChara){int f0=0,t0=0,f1=0,t1=0;ct_tier(s->eChara,&f0,&t0);ct_tier(em->chara,&f1,&t1);if(f1&&f1==f0&&t1>t0)s->enemyTfUntil=now+150;s->eChara=em->chara;}
 }
+#include "mod_r126_punish.inc" /* Round 126 */
 /* Defence and punish reactions are scheduled with a human delay; the target is re-checked when they fire. */
 static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int ea=s->eAct,la=s->eLastAct,delay,miss,pct,cid=m->chara,charAi=Port_Setting("cpu_character_ai",1);
  if(s->reactKind)return;
  /* Round 101 A: a whiffed Blast 2 / Ultimate: rush in, Dragon Dash in, or answer from range with a Blast 2 */
- if(s->winNew==1&&sR101Whiff[i]&&ct_r101_ok(i,0)&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
+ if(s->winNew==1&&sR101Whiff[i]&&!ct_r126_ok(i)/* Round 126 answers it */&&ct_r101_ok(i,0)&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
   AiR101PunishIn in;BtlActJGauge *mg=BtlMember_GetActiveGauge(c);int k,cost=0,r;memset(&in,0,sizeof(in));sR101Whiff[i]=0;
   for(k=2;k<4;k++)if(BtlAct_CanUseTechnique(c,k)){int kc=BtlSuper_GetKiCost(c,k);if(kc>0&&(!cost||kc<cost))cost=kc;}
   in.dist_q8=(int32_t)(s->d*256.0f);in.diff=(uint8_t)ct_band(i);in.ticks_in_recov=(uint16_t)ai_r101_diff_delay_60(in.diff);in.est_recov_total=(uint16_t)(in.ticks_in_recov+40);
@@ -2372,7 +2376,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
   r=ai_r101_punish_decide(&in);
   if(r==AI_R101_PACT_FAST_B2&&ct_free(c,i)&&ct_super(c,i,0)){ct_r101_begin(i,0);s->punishCd=ct_now()+ct_jit(i,0x9A2u,20);
    if(sR101Tries[i][0]<=6)fprintf(stderr,"bt3: cpu r101: actor%d answers actor%d's whiffed super with a Blast 2 (d=%d)\n",i,s->tgt,(int)s->d);return;}
-  if(r==AI_R101_PACT_SHORT_RUSH||r==AI_R101_PACT_DASH_RUSH){int dl=ct_jit(i,0x101Du,5);s->reactKind=3;s->reactDue=ct_now()+dl;ct_r101_begin(i,0);
+  if(r==AI_R101_PACT_SHORT_RUSH||r==AI_R101_PACT_DASH_RUSH){int dl=ct_jit(i,0x101Du,5);sR126Plan[i].act=0;s->reactKind=3;s->reactDue=ct_now()+dl;ct_r101_begin(i,0);
    if(sR101Tries[i][0]<=6)fprintf(stderr,"bt3: cpu r101: actor%d punishes actor%d's whiffed super (%s, d=%d)\n",i,s->tgt,r==AI_R101_PACT_DASH_RUSH?"dragon dash":"rush",(int)s->d);return;}}
  /* Round 101 B: a rival with a rush Blast 2 and the ki for it, waiting at its distance: step out of its line first */
  if(ct_r101_ok(i,1)&&s->sensed&&ct_due(sR101Cd[i])&&ct_due(s->defenseCd)&&ct_free(c,i)&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){
@@ -2393,7 +2397,9 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
      if(ct_queue(c,i,s->beamSide?0x1C:0x1D)){ct_r101_begin(i,1);
       if(sR101Tries[i][1]<=6)fprintf(stderr,"bt3: cpu r101: actor%d steps out of actor%d's rush line (d=%d, rival ki %d)\n",i,s->tgt,(int)s->d,in.opp_ki);}}
     sR101Cd[i]=ct_now()+60+ct_jit(i,0x101Fu,30);}}}
- if(s->winNew&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
+ if(s->winNew&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)&&ct_r126_ok(i)){if(ct_r126_sched(i,c,m))return;} /* Round 126 */
+ else if(s->winNew&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
+  sR126Plan[i].act=0;
   pct=ct_md(i)?100:ct_band_pct(i)*(s->aggr+40)/100;
   if(charAi&&cid==425&&Port_ActorEgo(i)>=80)pct=100;
   if(s->trait&CT_TR_COUNTER)pct+=25; /* Round 20: counter-punchers live for the opening */
@@ -2446,15 +2452,19 @@ static int ct_pick_vanish(int who){
  r=ct_rand(who,0x7A1u,sum);for(k=0;k<4;k++){if(r<w[k])return dir[k];r-=w[k];}
  return -1;
 }
-static void ct_punish(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int kind){
+/* A fighter's own answers to an opening (1: done). */
+static int ct_punish_char(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int kind){
  CtBrain *s=&sCtB[i];int cid=m->chara,ki=ct_read(g,12),charAi=Port_Setting("cpu_character_ai",1);
  if(charAi){
-  if(ct_is_hakai(cid)&&(s->eAct==0xEA||s->eHpPct<20)&&ct_super(c,i,1)){fprintf(stderr,"bt3: cpu brain: actor%d hakai finisher\n",i);return;}
-  if(ct_is_bergamo(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return;   /* burst Bergamo down before he stacks */
-  if(ct_is_gomah(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return;     /* and Gomah before he adapts */
-  if(!Port_IsBeta25()&&cid==599&&kind==4&&s->d>35.0f&&ct_hold(i,CT_BTN_BLAST,20,35,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT))return; /* Granolah snipes a charging foe */
+  if(ct_is_hakai(cid)&&(s->eAct==0xEA||s->eHpPct<20)&&ct_super(c,i,1)){fprintf(stderr,"bt3: cpu brain: actor%d hakai finisher\n",i);return 1;}
+  if(ct_is_bergamo(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return 1;   /* burst Bergamo down before he stacks */
+  if(ct_is_gomah(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return 1;     /* and Gomah before he adapts */
+  if(!Port_IsBeta25()&&cid==599&&kind==4&&s->d>35.0f&&ct_hold(i,CT_BTN_BLAST,20,35,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT))return 1; /* Granolah snipes a charging foe */
  }
- if((ct_md(i)&&s->eHpPct<25)||(ct_band(i)>=2&&(s->plan==3||kind==6)&&s->eHpPct<40)){if(ct_super(c,i,BtlChar_TestFlag(c,6)?1:0)){fprintf(stderr,"bt3: cpu brain: actor%d %s into window%d\n",i,s->supK==0?"ultimate":"super",kind);return;}}
+ if((ct_md(i)&&s->eHpPct<25)||(ct_band(i)>=2&&(s->plan==3||kind==6)&&s->eHpPct<40)){if(ct_super(c,i,BtlChar_TestFlag(c,6)?1:0)){fprintf(stderr,"bt3: cpu brain: actor%d %s into window%d\n",i,s->supK==0?"ultimate":"super",kind);return 1;}}
+ return 0;}
+static void ct_punish(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int kind){
+ CtBrain *s=&sCtB[i];int cid=m->chara,ki=ct_read(g,12);if(ct_punish_char(c,i,g,m,kind))return;
  /* Round 27ai: a guard crash, a foe collapsing out of a form and a foe charging ki far away are the openings
     strong players spend a Blast 2 on (logged: only 13 supers in ~260 finishing plans). */
  if(Port_Setting("cpu_expert_punish",1)&&ct_band(i)>=2&&(kind==4||kind==5||kind==6)&&ki>=30000&&cid!=277
@@ -2465,6 +2475,7 @@ static void ct_punish(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int k
 static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,int kind){
  CtBrain *s=&sCtB[i];int act=BtlAct_GetCurrent(c),ki=ct_read(g,12),now=ct_now(),ea,cid=m->chara,charAi=Port_Setting("cpu_character_ai",1);
  BtlActJChr *en=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;
+ if(kind==3&&sR126Plan[i].act>0&&ct_r126_ok(i)&&ct_idle_act(act)&&s->cbStep>=s->cbN&&ct_window_open(i))ct_hold_cancel(i); /* Round 126: a button held for something else (guard, ki) gives way to the opening; it dropped most punishes */
  if(!en||BtlChar_IsDead(en)||ct_in_hitstun(act)||!BtlChar_IsFree(c)||ct_read(c,0x94c)!=-1||ct_hold_active(i))return;
  ea=BtlAct_GetCurrent(en);
  if(kind==1){ /* incoming melee: guard hold / vanish step / side step */
@@ -2549,6 +2560,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
  }
  if(kind==3){ /* punish window */
   if(!ct_window_open(i)||!ct_idle_act(act))return;
+  if(sR126Plan[i].act>0&&ct_r126_ok(i)){ct_r126_exec(i,c,g,m);sR126Plan[i].act=0;return;} /* Round 126 */
   if(s->winKind==4&&sR110ChgCancel[i]){sR110ChgCancel[i]=0;s->punishCd=now+ct_jit(i,0x9A3u,45);return;} /* Round 110: the mid-way cancel (ChargeReactionCancel) */
   sR117ObsWin[i]=s->winKind;ct_r110_obs(i,3);
   if(s->winKind==4&&sR110Dash[i]){sR110Dash[i]=0;if(s->d>15.0f&&ct_queue(c,i,0x34)){fprintf(stderr,"bt3: cpu ladder: actor%d dashes at actor%d charging ki (d=%d)\n",i,s->tgt,(int)s->d);s->punishCd=now+ct_jit(i,0x9A3u,45);return;}}
@@ -3117,7 +3129,7 @@ static void ct_r28_moveset(int i,BtlActJChr *c,BtlActJMember *m){char b[260];int
  fprintf(stderr,"bt3: cpu moveset: actor%d %s:%s\n",i,nm?nm:"?",b);}
 static void ct_r28_watch(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int now=ct_now(),max=ct_read(g,4),n=BtlChar_GetCount(),k,nearN=0;
- if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;ct_r97_assign(i);ct_r101_assign(i);}
+ if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;ct_r97_assign(i);ct_r101_assign(i);ct_r126_assign(i);}
  s->stBand=ct_band(i);
  /* Round 34: a form change rescales the health: not damage taken (the report said 1453%) */
  if(m->chara!=s->stLastChara){s->stForms++;s->stLastChara=m->chara;}
@@ -3427,7 +3439,8 @@ typedef struct{int16_t champ[AI_R97_P],cand[AI_R97_P];int32_t sigma,gen,trials,a
 static CtR97 sR97[AI_R97_ARCH];
 static int sR97Loaded;
 static uint32_t sR97Rng=0x97A1u;
-static void ct_r97_new_cand(int a){ai_r97_mutate(sR97[a].champ,sR97[a].cand,sR97[a].sigma,&sR97Rng);sR97[a].cn=sR97[a].bn=0;sR97[a].csum=sR97[a].csq=sR97[a].bsum=sR97[a].bsq=0;}
+static AiR126Sprt sR126Tn[AI_R97_ARCH];static int sR126TpHave[CT_N],sR126TpArch[CT_N],sR126TpCand[CT_N],sR126TpSc[CT_N],sR126TpOk[CT_N]; /* Round 126: the candidate in pairs */
+static void ct_r97_new_cand(int a){ai_r97_mutate(sR97[a].champ,sR97[a].cand,sR97[a].sigma,&sR97Rng);sR97[a].cn=sR97[a].bn=0;sR97[a].csum=sR97[a].csq=sR97[a].bsum=sR97[a].bsq=0;ai_r126_sprt_init(&sR126Tn[a],30,40,40,250,768,-399);}
 static void ct_r97_load(void){FILE *f;int a,p;char tag[16];
  if(sR97Loaded)return;sR97Loaded=1;
  for(a=0;a<AI_R97_ARCH;a++){for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=256;sR97[a].sigma=256;sR97[a].gen=sR97[a].trials=sR97[a].accepts=sR97[a].toggle=0;}
@@ -3445,7 +3458,7 @@ static void ct_r97_load(void){FILE *f;int a,p;char tag[16];
     sR97[a].cn=cn;sR97[a].csum=cs;sR97[a].csq=cq;sR97[a].bn=bn;sR97[a].bsum=bs;sR97[a].bsq=bq;}}
   fclose(f);}
  for(a=0;a<AI_R97_ARCH;a++){int same=1;for(p=0;p<AI_R97_P;p++)if(sR97[a].cand[p]!=sR97[a].champ[p]||sR97[a].cand[p]==0)same=0;
-  {int zero=1;for(p=0;p<AI_R97_P;p++)if(sR97[a].cand[p])zero=0;if(zero||same)ct_r97_new_cand(a);}}
+  {int zero=1,nd=0;for(p=0;p<AI_R97_P;p++){if(sR97[a].cand[p])zero=0;if(sR97[a].cand[p]!=sR97[a].champ[p])nd++;}if(zero||same||nd>3)ct_r97_new_cand(a);}} /* Round 126: a candidate of before, with more than 3 changes, is drawn again */
  sR97Rng^=(uint32_t)ct_now()*2654435761u^(uint32_t)(sR97[0].gen*7919+sR97[1].gen*104729+sR97[2].cn*31+sR97[3].bn);}
 static void ct_r97_save(void){FILE *f=fopen("bt3_cpu_tune.txt.tmp","w");int a,p;
  if(!f)return;fprintf(f,"BT3_TUNE v2\n# Round 97/103: per archetype (0 rushdown, 1 balanced, 2 zoner, 3 giant): route odds, guard-grab wait, chase window, re-close, ki volley, approach dash, punish odds, punish dash reach, rush read odds, Blast 2 finish odds (Q8, 256 = as written)\n");
@@ -3460,11 +3473,14 @@ static void ct_r97_assign(int i){int a,p;CtBrain *s;
  ct_r97_load();s=&sCtB[i];
  a=Port_ActorIsGiant(i)?3:(s->trait&CT_TR_ZONER)?2:(s->trait&CT_TR_RELENTLESS)?0:1;
  sR97Arch[i]=a;sR97Cand[i]=0;
- if(ct_r97_tuning()){sR97[a].toggle^=1;sR97Cand[i]=sR97[a].toggle;}
+ if(ct_r97_tuning()&&!ct_r126_testing()){extern int Port_AutoBattlePairPhase(void);int ph=Port_AutoBattlePairPhase(); /* Round 126: the repeat of the pair, the other way round */
+  if(ph==2&&sR126TpHave[i]&&sR126TpArch[i]==a)sR97Cand[i]=!sR126TpCand[i];else{sR97[a].toggle^=1;sR97Cand[i]=sR97[a].toggle;if(ph==2)sR126TpHave[i]=0;}
+  if(ph==1){sR126TpHave[i]=1;sR126TpArch[i]=a;sR126TpCand[i]=sR97Cand[i];sR126TpOk[i]=0;}else if(ph!=2)sR126TpHave[i]=0;}
  for(p=0;p<AI_R97_P;p++)sR97Act[i][p]=sR97Cand[i]?sR97[a].cand[p]:sR97[a].champ[p];
  sR97Set[i]=1;}
-static void ct_r97_finish(void){int i,a,any=0;
- if(!ct_r97_tuning())return;
+static void ct_r97_finish(void){extern int Port_AutoBattlePairPhase(void);int i,a,any=0,ph=Port_AutoBattlePairPhase(),pn[AI_R97_ARCH];long long pd[AI_R97_ARCH];
+ for(a=0;a<AI_R97_ARCH;a++){pn[a]=0;pd[a]=0;}
+ if(!ct_r97_tuning()||ct_r126_testing())return;
  for(i=0;i<CT_N&&i<BtlChar_GetCount();i++){CtBrain *s=&sCtB[i];BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;int tk,sc,v;
   if(!sR97Set[i]||!s->r28At||!g)continue;
   tk=sCtTakenK[i][0]+sCtTakenK[i][1]+sCtTakenK[i][2];sc=ai_r97_score(s->stDealt,tk,g->health>0);a=sR97Arch[i];
@@ -3473,6 +3489,9 @@ static void ct_r97_finish(void){int i,a,any=0;
    if(m){sc-=ai_r100_power_adj(own,sum/m);if(sc<0)sc=0;if(sc>1000)sc=1000;}}
   if(sR97Cand[i]){sR97[a].cn++;sR97[a].csum+=sc;sR97[a].csq+=(long long)sc*sc;}else{sR97[a].bn++;sR97[a].bsum+=sc;sR97[a].bsq+=(long long)sc*sc;}
   any=1;sR97Set[i]=0;
+  if(ph==1&&sR126TpHave[i]){sR126TpSc[i]=sc;sR126TpOk[i]=1;}
+  else if(ph==2&&sR126TpHave[i]&&sR126TpOk[i]){pd[a]+=sR97Cand[i]?sc-sR126TpSc[i]:sR126TpSc[i]-sc;pn[a]++;sR126TpHave[i]=0;}
+  if(ph)continue; /* Round 126: in pairs the verdict comes from the pairs, below */
   v=ai_r97_decide(sR97[a].cn,sR97[a].csum,sR97[a].csq,sR97[a].bn,sR97[a].bsum,sR97[a].bsq,40,160); /* Round 100: 40 a side */
   if(v){int p;sR97[a].trials++;
    if(v>0){sR97[a].accepts++;sR97[a].gen++;for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=sR97[a].cand[p];}
@@ -3481,6 +3500,11 @@ static void ct_r97_finish(void){int i,a,any=0;
            sR97[a].champ[0],sR97[a].champ[1],sR97[a].champ[2],sR97[a].champ[3],sR97[a].champ[4],sR97[a].champ[5],sR97[a].gen);
    if(sR97[a].trials>=5){sR97[a].sigma=ai_r97_sigma(sR97[a].sigma,sR97[a].trials,sR97[a].accepts);sR97[a].trials=sR97[a].accepts=0;}
    ct_r97_new_cand(a);}}
+ for(a=0;a<AI_R97_ARCH;a++)if(pn[a]){int v,p;ai_r126_sprt_add(&sR126Tn[a],(int)(pd[a]/pn[a]));v=(int)ai_r126_sprt_verdict(&sR126Tn[a]);if(!v)continue;
+  sR97[a].trials++;if(v==1){sR97[a].accepts++;sR97[a].gen++;for(p=0;p<AI_R97_P;p++)sR97[a].champ[p]=sR97[a].cand[p];}
+  fprintf(stderr,"bt3: cpu tune: archetype %d candidate %s after %d pairs (mean %lld per mille), generation %d\n",a,v==1?"TAKES OVER":"dropped",sR126Tn[a].n,sR126Tn[a].sum_d/sR126Tn[a].n,sR97[a].gen);
+  if(sR97[a].trials>=5){sR97[a].sigma=ai_r97_sigma(sR97[a].sigma,sR97[a].trials,sR97[a].accepts);sR97[a].trials=sR97[a].accepts=0;}
+  ct_r97_new_cand(a);}
  if(any)ct_r97_save();}
 /* ---------------- Round 101: the tactics' A/B test and their tally ---------------- */
 typedef struct{int onN,offN,disabled,pN;long long onS,onQ,offS,offQ,pS,pQ;}CtR101Gate;
@@ -3514,7 +3538,7 @@ static void ct_r101_assign(int i){int a,k;CtBrain *s;
  for(k=0;k<5;k++)sR101Tries[i][k]=sR101Hits[i][k]=0;sR102GuardAt[i]=0;
  if(!Port_Setting("cpu_r101_tactics",1)||Port_NetActive()||BattleReplay_IsActive()||Port_TargetHuman(i))return;
  ct_r101_load();s=&sCtB[i];a=Port_ActorIsGiant(i)?3:(s->trait&CT_TR_ZONER)?2:(s->trait&CT_TR_RELENTLESS)?0:1;sR101Arch[i]=a;
- if(ct_r97_tuning()){extern int Port_AutoBattlePairPhase(void);int ph=Port_AutoBattlePairPhase();
+ if(ct_r97_tuning()&&!ct_r126_testing()&&sR101G[a].pN<200){extern int Port_AutoBattlePairPhase(void);int ph=Port_AutoBattlePairPhase(); /* Round 126: settled after 200 pairs (1.600 said no difference), and one test at a time */
   if(ph==2&&sR103PairHave[i]&&sR103PairArch[i]==a)sR101On[i]=!sR103PairOn[i]; /* Round 103: the repeat, switched the other way */
   else{sR101Toggle[a]^=1;sR101On[i]=sR101Toggle[a];}
   sR101Ab[i]=1;
@@ -3551,6 +3575,7 @@ static void ct_r101_finish(void){int i,any=0;
   if(was!=G->disabled)fprintf(stderr,"bt3: cpu r101: archetype %d tactics %s (on %lld over %d fights, off %lld over %d)\n",a,G->disabled?"SWITCHED OFF: they do worse":"back on",
      G->onN?G->onS/G->onN:0,G->onN,G->offN?G->offS/G->offN:0,G->offN);}
  if(any)ct_r101_save();}
+#include "mod_r126_ab.inc" /* Round 126 */
 /* ---------------- Round 98: the player's habits ---------------- */
 static int ct_r98_human(int i){extern int Port_ActorHumanDriven(int);extern int Port_AutoBattleRunning(void);
  if(i<0||i>=BtlChar_GetCount()||Port_AutoBattleRunning())return 0;return Port_TargetHuman(i)||Port_ActorHumanDriven(i);}
@@ -3595,6 +3620,7 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
  if(sR28Reported)return;sR28Reported=1;if(Port_HitchFightReport)Port_HitchFightReport(); /* Round 29b */
  if(!sR28Quit)ct_r97_finish(); /* Round 97 (a fight left half way does not count) */
  ct_r101_finish(); /* Round 101 */
+ ct_r126_finish(sR28Quit); /* Round 126 */
  ct_r98_save(); /* Round 98 */
  for(i=0;i<CT_N;i++){CtBrain *s=&sCtB[i];int k,cbT=0,cbO=0;const char *nm;
   if(!s->r28At||(!sR28Quit&&i>=BtlChar_GetCount())){s->r28At=0;continue;} /* round 35: no fighter of an earlier fight (round 37: a fight left half way is reported from its own counters) */
@@ -3643,6 +3669,7 @@ static void ct_brain_tick(void){
   if(!Port_TargetHuman(i))ct_lrn_seed(i,m->chara); /* Round 42 */
   ct_sense(i,c,g);
   ct_r110_tick(i,c,g,m); /* Round 110 */
+  ct_r126_tick(i,c); /* Round 126 */
   ct_r28_watch(i,c,g,m); /* Round 28 */
   if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i)){s->reactKind=0;continue;}
   if(!s->sensed)continue;

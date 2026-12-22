@@ -458,3 +458,23 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - CPU:
   - la presion por dominio de poder mide a 825-827 por su poder en combate y aprieta en cuanto supera al rival en un 20 %;
   - estilos de lucha propios: 825/826 tranquilo e incansable (contraataca y nunca retrocede) y 827 tramposo.
+
+### Ronda 126: castigos que llegan a tiempo, aprendizaje fiable, desgaste y estabilidad (diseno de Neon, adaptado)
+- Partida: unas 490 peleas automaticas. La CPU castigaba 1,2 veces por pelea y acertaba el 40 %; el ajustador no habia aceptado ninguna variante; dos cuelgues y cuatro cierres.
+- **Castigos** (`cpu_punish_r126`, activado; escalones 2 a 5; apagado en red y repeticiones). `ai_r126.h` (puro) y `mod_r126_punish.inc`:
+  - la CPU elige el golpe que llega dentro de lo que queda de apertura despues de su reaccion (distancia, ki, guardia, suelo, aire, tipo de luchador), lo revisa al ejecutarlo y lo juzga a su tiempo: acierto propio, de un companero, bloqueado, esquivado, fuera de alcance, tarde o interrumpido. Antes siempre lanzaba el ataque generico y miraba el resultado a los 30 ticks fijos;
+  - aprende por tipo de luchador, apertura y accion (`bt3_cpu_r126.txt`), con resumen en `bt3_cpu_informe.txt`;
+  - medido en los registros: una tecnica tarda 46 ticks (mediana de 105) en dispararse, no 10. Se usa 42 como arranque, asi que solo se elige en aperturas largas o, como antes, contra quien carga ki, tiene la guardia rota o ha perdido la forma;
+  - un boton mantenido por otra cosa (guardia, carga de ki) cede ante la apertura. Antes el castigo se descartaba sin aviso.
+- **Aprendizaje**: en las peleas automaticas los castigos nuevos se comparan con los antiguos en parejas (mismo sorteo, bandos cambiados) con una prueba secuencial. Se apagan solos si empeoran. Se prueba una cosa cada vez: mientras tanto esperan el ajustador y las tacticas de la ronda 101 (ya medidas: sin diferencia; se dan por cerradas desde 200 parejas). El ajustador mueve como mucho 3 numeros por variante y tambien decide en parejas.
+- **Desgaste**:
+  - colores propios para las formas que seguian en ambar: SSJ4, SSJ3 de fusion, Buu con absorbidos, control total, potencial liberado, Gas, poder de Babidi y 5.a forma;
+  - ahora se desgastan Trunks SSJ, Trunks GT y Goten GT SSJ (222 s), Gohan GT SSJ (1000 s), Trunks Dai Ni Dankai (83 s) y Trunks Dai San Dankai (33 s);
+  - `form_wear_hits` (activado): todo golpe gasta barra segun la vida que quita (500, 700 o 900 puntos de 100.000 por cada 1 %, segun lo inestable de la forma). Antes solo contaban los del 6 % o mas. Las tecnicas ya tenian su coste;
+  - apagar el desgaste ya no apaga la vigilancia de tecnicas atascadas ni el drenaje de Moro.
+- **Estabilidad**:
+  - cuelgue en las lineas de velocidad con una posicion rota (`EftSpdLine_SpawnBodyTrails`). El recorrido normal no cambia, tampoco los numeros aleatorios que consume;
+  - cierres: reaccion inexistente (`BtlAct_QueueReaction`), colocacion de escena fuera de la tabla (`BtlSuper_GetStagePlacement`) y grupo sin datos (`EftDisc_SpawnParts`);
+  - `Hud_ClearTexMarks`: si algo pisa la cabecera de una hoja, se salta y se anota. La causa sigue sin conocerse;
+  - si el juego se vuelve a abrir solo en las peleas automaticas, sus mensajes siguen en `data/game.log` (con rotacion a 64 MB).
+- Tests: `port/tests/r126/test_ai_r126.c` (41/41) y `test_punish_sim.py` (los castigos dentro del cerebro real, con sanitizadores).

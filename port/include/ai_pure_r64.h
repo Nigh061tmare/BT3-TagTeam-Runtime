@@ -305,19 +305,21 @@ static inline uint32_t ai_r97_rng(uint32_t *st) {
 /* A child of the champion: each parameter moves with odds 1/2 by a triangular -3..+3 steps scaled by sigma (Q8);
    at least one moves. */
 static inline void ai_r97_mutate(const int16_t *par, int16_t *out, int32_t sigmaQ8, uint32_t *rng) {
-    int p, moved = 0;
-    for (p = 0; p < AI_R97_P; p++) {
+    int p, q, moved = 0, n3 = 0; /* Round 126: at most 3 numbers move at a time (10 at once: 0 of 14 taken, and no way to tell which one helped) */
+    for (p = 0; p < AI_R97_P; p++) out[p] = par[p];
+    q = (int)(ai_r97_rng(rng) % AI_R97_P);
+    while (n3 < 3 && moved < AI_R97_P) {
         uint32_t r = ai_r97_rng(rng);
-        out[p] = par[p];
-        if ((r % 100u) < 50u) {
+        p = (q + moved++) % AI_R97_P;
+        if ((r % 100u) < 40u) {
             int32_t tri = (int32_t)((r >> 8) & 3u) - (int32_t)((r >> 10) & 3u), mag = tri < 0 ? -tri : tri;
             int32_t n = (mag * sigmaQ8 + 128) >> 8;
             if (n == 0 && tri != 0) n = 1;
             out[p] = ai_r97_clamp(p, par[p] + (tri < 0 ? -n : n) * AI_R97_STEP);
         }
-        if (out[p] != par[p]) moved = 1;
+        if (out[p] != par[p]) n3++;
     }
-    if (!moved) {
+    if (!n3) {
         uint32_t r = ai_r97_rng(rng);
         p = (int)(r % AI_R97_P);
         out[p] = ai_r97_clamp(p, par[p] + ((r >> 8) & 1u ? AI_R97_STEP : -AI_R97_STEP));

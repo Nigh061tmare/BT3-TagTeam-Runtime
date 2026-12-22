@@ -114,7 +114,7 @@ static void mh_state_bar(ImDrawList *d,float cx,float y,float k,float f,ImU32 c0
 /* Round 115: each form family's colours (dark end, bright end) and its effect over the bar: 0 none, 1 sparks, 2 embers,
    3 shimmer, 4 pulse, 5 heat. */
 struct MhWearLook{unsigned char r0,g0,b0,r1,g1,b1,fx;};
-static const MhWearLook kMhWear[21]={
+static const MhWearLook kMhWear[27]={
  {235,150,0,255,215,90,0},   /* 0 amber */
  {235,175,10,255,238,120,0}, /* 1 SSJ gold */
  {235,170,0,255,245,150,1},  /* 2 SSJ2 gold, sparks */
@@ -136,6 +136,12 @@ static const MhWearLook kMhWear[21]={
  {230,90,10,255,190,90,4},   /* 18 Orange, pulse */
  {140,140,155,255,90,90,2},  /* 19 Beast silver-red, embers */
  {220,60,10,255,220,150,5},  /* 20 Jiren / full power orange-red, heat */
+ {165,28,92,255,148,206,4},  /* 21 round 126: absorbed Buu pink, pulse */
+ {12,92,98,120,245,224,3},   /* 22 full control teal, shimmer */
+ {64,86,128,232,242,255,3},  /* 23 unlocked potential steel-white, shimmer */
+ {118,84,34,242,226,178,2},  /* 24 Gas bone and gold, embers */
+ {38,16,108,178,126,255,1},  /* 25 Babidi's power indigo, sparks */
+ {42,66,104,198,224,248,5},  /* 26 fifth form ice, heat */
 };
 static float mh_hash(float x){float s=sinf(x*12.9898f)*43758.5453f;return s-floorf(s);}
 /* the effect over a state bar's fill (lo..fe): small, under 2 px of the bar, never over the text */
@@ -307,7 +313,7 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
    mh_text(d,ImVec2(c.x,y),6*k,IM_COL32(190,160,230,220),sb,true,130*k);y-=10*k;}
   if(a.wearBar>=0){ /* round 114: amber -> orange -> red, softer while the form is fresh, a trail of what was just lost */
    static float trW[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.wearBar/1000.f),al=f>.6f?.62f:1.f;bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
-   ImU32 c0,c1;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<21?a.wearStyle:0]; /* round 115: the form's own colours */
+   ImU32 c0,c1;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<27?a.wearStyle:0]; /* round 115: the form's own colours */
    if(a.wearWarn==2){c0=IM_COL32(170,10,25,blink?150:255);c1=IM_COL32((L.r1+255*2)/3,(L.g1+60*2)/3,(L.b1+60*2)/3,blink?150:255);} /* critical: red, a hint of the form */
    else{int A0=(int)(240*al);float m=a.wearWarn==1?.45f:f<.5f?.18f:0.f; /* at the limit and under half: towards orange */
     c0=IM_COL32((int)(L.r0+(220-L.r0)*m),(int)(L.g0+(80-L.g0)*m),(int)(L.b0+(10-L.b0)*m),A0);

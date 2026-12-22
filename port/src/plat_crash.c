@@ -279,6 +279,19 @@ __attribute__((constructor(101))) static void crash_init(void) {
         freopen("CONOUT$", "w", stdout);
         freopen("CONOUT$", "w", stderr);
     }
+    /* Round 126: the copy started again by the auto battles inherits no output, so all it printed was lost. Its messages
+       go on in data/game.log (over 64 MB, the old one is kept as game.log.old). A launcher's own redirection stays. */
+    {char r[4]; HANDLE e = GetStdHandle(STD_ERROR_HANDLE);
+     if (GetEnvironmentVariableA("BT3_AUTOBATTLE_RESUME", r, sizeof(r)) > 0 && (e == NULL || e == INVALID_HANDLE_VALUE || GetFileType(e) == FILE_TYPE_UNKNOWN)) {
+        WIN32_FILE_ATTRIBUTE_DATA a; HANDLE h;
+        if (GetFileAttributesExA("data/game.log", GetFileExInfoStandard, &a) && (a.nFileSizeHigh || a.nFileSizeLow > 64u * 1024u * 1024u))
+            MoveFileExA("data/game.log", "data/game.log.old", MOVEFILE_REPLACE_EXISTING);
+        if (freopen("data/game.log", "a", stderr) != NULL) {
+            h = CreateFileA("data/game.log", FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h != INVALID_HANDLE_VALUE) SetStdHandle(STD_ERROR_HANDLE, h); /* the crash report writes here too */
+            fprintf(stderr, "bt3: auto battles: the game started again by itself\n");
+        }
+     }}
     /* nothing held back in a buffer: what was printed before a crash is in the log */
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);

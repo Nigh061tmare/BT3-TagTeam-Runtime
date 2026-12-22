@@ -1487,6 +1487,17 @@ void BtlSuper_GetStagePlacement(BtlTechBChr *chr, s32 slot, s32 n, Vec4 *pos, Ve
     if((u32)n>=5)return;
     BtlTechPlaceTbl *tbl;
 
+#ifdef PORT
+    /* Round 126 (crash in the auto battles): the table carries no count and some techniques' files hold fewer stages:
+       reading past the end of the file crashed. Without a place of its own the scene is staged at the origin. */
+    if ((u32)(slot - 2) < 3 && chr->place[slot - 2] != NULL) {
+        extern int Port_MemReadable(const void *, size_t);
+        const BtlTechPlace *e;
+        if (stage < 0 || stage > 255) return;
+        e = &chr->place[slot - 2]->rec[0] + (stage * 5 + n);
+        if (!Port_MemReadable(e, sizeof(*e)) || !(e->x > -1e6f && e->x < 1e6f) || !(e->y > -1e6f && e->y < 1e6f) || !(e->z > -1e6f && e->z < 1e6f)) return;
+    }
+#endif
     if ((u32)(slot - 2) < 3 && (tbl = chr->place[slot - 2]) != NULL) {
         pos->x = tbl->rec[stage * 5 + n].x;
         pos->y = tbl->rec[stage * 5 + n].y;
