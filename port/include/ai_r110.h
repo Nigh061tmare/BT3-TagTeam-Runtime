@@ -494,8 +494,8 @@ static inline int ai_r110_ladder_parse(AiR110LadderState *st, const char *text) 
         if (got >= 1) {
             st->current_level     = ai_r110_clamp(lv, 1, 5);
             st->fixed_level       = (got >= 2) ? ai_r110_clamp(fx, 0, 5) : 0;
-            st->player_win_streak = (got >= 3) ? ai_r110_clamp(ps, 0, 1) : 0;
-            st->cpu_win_streak    = (got >= 4) ? ai_r110_clamp(cs, 0, 1) : 0;
+            st->player_win_streak = (got >= 3) ? ai_r110_clamp(ps, 0, 9) : 0; /* round 117: 3 CPU wins to step down */
+            st->cpu_win_streak    = (got >= 4) ? ai_r110_clamp(cs, 0, 9) : 0;
             st->total_fights      = (got >= 5 && tf > 0) ? tf : 0;
             if (st->fixed_level > 0) st->current_level = st->fixed_level;
             return 1;

@@ -363,3 +363,20 @@ Las funciones puras siguen el diseño propuesto por Neon (60 ticks/s, Q8, solo e
 - Hit (Salto Temporal por niveles): su reloj x1,1 / x1,15 / x1,2 (antes x1,3 / x1,6 / x2). Hit es control del tiempo, no velocidad: las ventanas en las que el rival no le ve son mas largas (0,73 / 0,9 / 1 s, cada 2,8 / 2,5 / 2,5 s; nunca mas del 40% del tiempo).
 - Hit gasta ki mientras el salto esta activo: 150 / 300 / 500 por segundo segun el nivel. Sin ki baja un nivel (desde el nivel 1, se apaga). La CPU solo sube de nivel con al menos 2 barras de ki.
 - Dyspo, paso 3 de la velocidad de la luz: x2 (antes x2,1).
+
+## Round 117: la dificultad decide el escalon, la CPU recuerda a sus rivales, castiga mas, arreglos de la noche
+- Datos de la noche del 22-12 (492 peleas automaticas, escalon 5, 1448 luchadores): defensa 85 %, lecturas 5,4 por pelea y 0 al maximo, castigo 33 % con 1 intento por pelea, reflejos 3 ticks. Crash en `EftRushShot_Draw` (puntero nulo) y dos cuelgues en `Mathf_WrapAngle` (millones de vueltas con un angulo enorme).
+- Arreglos: `EftRushShot_Draw` no dibuja sin modelo, mascara o parte; `Mathf_WrapAngle` calcula el resto exacto (fmod) cuando el angulo pasa de 4096 vueltas.
+- Escalera (`cpu_ladder`): 7 = segun la dificultad (nuevo valor por defecto; Muy facil 1 ... Muy dificil 5). La Automatica (6) se mueve entre la dificultad y un escalon mas: sube con 2 victorias seguidas del jugador y baja con 3 de la CPU. Las rachas guardadas llegan hasta 9.
+- Lectura (`cpu_read_r117`): el olvido empieza a los 3 s y quita 1 Q8 cada 2 ticks (antes 4 por tick desde los 2 s). La curva de Neon va por aperturas: x2 a las 4 y el tope del escalon a las 9.
+- Libro de rivales (`cpu_learn_rivals`, `bt3_cpu_reads.txt`): por personaje rival, o 1024+asiento si es una persona, con las aperturas de cada pelea (las anteriores x0,9). Al empezar, la CPU siembra parte segun el escalon (escalon 5: como mucho 3 aperturas por tipo) y nunca llega al tope sin confirmarlo en la pelea.
+- Castigo (`cpu_punish_r117`):
+  - ventana nueva cuando el combo del rival acaba contra nuestra guardia (20 ticks);
+  - suelo de probabilidad por escalon (3: 20 %, 4: 35 %, 5: 50 %, 6+: 65 %);
+  - el castigo que falla 3 veces seguidas contra ese rival se usa menos (Neon).
+- Lo que funciono: en Dificil o mas, la CPU se fia mas de su historial por personaje (hasta 10 intentos en vez de 6) para las tecnicas y rutas de combo que acertaron o fallaron.
+- Auditoria:
+  - `bt3_cpu_audit_r117.tsv`: una fila por CPU, con el bando ganador y el escalon del rival;
+  - `bt3_cpu_matrix.txt`: escalon contra escalon;
+  - `bt3_cpu_informe.txt`: informe en espanol que se reescribe tras cada pelea (escalones, escalon contra escalon con veredicto, libros y fallos).
+- Cabecera `ai_r117.h` y test de Neon (31/31). Corregido un valor esperado del test: 51, no 50. Una variable de bucle se declara arriba por la compilacion ptr32.

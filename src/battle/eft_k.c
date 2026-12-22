@@ -2217,7 +2217,7 @@ void EftRushShot_UpdateSparks(EftTask *task) {
 
 /* Steps every emitter of the model (19 groups) and spawns its particles at the projectile. */
 void EftRushShot_Draw(s32 objId, EftTask *task, EftModel *model) {
-    EftRushShotWork *w = task->work;
+    EftRushShotWork *w = task ? task->work : NULL;
     Vec4 pos;
     s32 endAlt = 0;
     s32 alt = 0;
@@ -2226,6 +2226,9 @@ void EftRushShot_Draw(s32 objId, EftTask *task, EftModel *model) {
     s32 part;
     s32 sub;
 
+    /* Round 117: the shot's model or its mask already gone (a NULL read here crashed an auto battle on 2026-12-22,
+       Mary Sue against Raditz): nothing to draw this frame. */
+    if (w == NULL || model == NULL || model->mask == NULL) return;
     Vec4_Copy(&pos, &w->pos);
     fast = w->flags & EFT_RUSHSHOT_FAST_END;
     end = w->flags & EFT_RUSHSHOT_END;
@@ -2246,6 +2249,7 @@ void EftRushShot_Draw(s32 objId, EftTask *task, EftModel *model) {
         if (*model->mask & (1 << part)) {
             EftModelPartDef *def = model->part[part].def;
 
+            if (def == NULL) continue; /* round 117 */
             for (sub = 0; sub < def->count; sub++) {
                 s32 idx = model->part[part].first + sub;
                 s32 spawn;
