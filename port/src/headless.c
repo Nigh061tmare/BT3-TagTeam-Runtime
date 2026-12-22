@@ -137,12 +137,21 @@ int Port_AutoBattleResume(void) {
     return v != NULL && v[0] == '1' && Port_AutoBattleOn();
 }
 int Port_AutoBattleDone(void) { return sAbNum; }
+/* Round 115: armed once an auto battle has begun with "auto_battles_relaunch" on, unless the .bat watchdog (which
+   relaunches the game itself) started this copy. Read from the crash handler and the hang watch (plat_crash.c). */
+static int sAbRelaunch;
+int Port_AutoBattleRelaunchArmed(void) {
+    char w[4];
+    if (!sAbRelaunch || sAbNum <= 0 || Port_NetActive()) return 0;
+    (void)w; return getenv("BT3_AB_WATCHDOG") == NULL;
+}
 /* Round 103: paired fights (mod_select_game.inc repeats a draw once): 0 alone, 1 the first, 2 its repeat. */
 static int sAbPair;
 void Port_AutoBattlePairSet(int phase) { sAbPair = phase; }
 int Port_AutoBattlePairPhase(void) { return sAbPending ? sAbPair : 0; }
 static void ab_pending_flush(void); static void ab_pending_write(const char *line); /* round 40 */
 void Port_AutoBattleBegin(const char *lineup) {
+    sAbRelaunch = Port_Setting("auto_battles_relaunch", 1) != 0 && Port_AutoBattleOn(); /* round 115 */
     sAbPending = 1;
     sAbNum++;
     sAbFrames = 0;

@@ -224,7 +224,7 @@ static void read_actors(FpState *st){
   {extern void Port_KaiokenHud(int,int*,int*);Port_KaiokenHud(i,&a->kaioken,&a->kaiokenTension);} /* round 45 */
   {extern int Port_KaiokenNoTint(int);a->kaiokenAndroid=Port_KaiokenNoTint(i);} /* round 61 */
   {extern void Port_SpeedHud(int,int*);int o[7];Port_SpeedHud(i,o);a->speedKind=o[0];a->speedLv=o[1];a->speedLvMax=o[2];a->speedBar=o[3];a->speedCd=o[4];a->speedBlind=o[5];a->speedPp=o[6];} /* round 113 */
-  {extern void Port_WearHud(int,int*,int*);Port_WearHud(i,&a->wearBar,&a->wearWarn);} /* round 113 */
+  {extern void Port_WearHud(int,int*,int*,int*);Port_WearHud(i,&a->wearBar,&a->wearWarn,&a->wearStyle);} /* round 113/115 */
   {extern void Port_KaiokenHudEx(int,int*,int*,int*);Port_KaiokenHudEx(i,&a->kaiokenSore,&a->kaiokenLock,&a->kaiokenTop);} /* round 49 */
   {extern int Port_FusionReadyMask(void GAME_PTR),Port_FusionConsentHud(int),Port_FusionClockProgress(int);a->fusionReadyMask=Port_FusionReadyMask(c);a->fusionAccept=Port_FusionConsentHud(i);a->fusionProgress=Port_FusionClockProgress(i);}
   sHudLastAlive[i]=*a;

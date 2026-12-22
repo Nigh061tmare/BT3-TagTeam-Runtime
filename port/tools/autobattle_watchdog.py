@@ -84,6 +84,7 @@ def main():
             return 0
         env = app.game_environment()
         env['BT3_AUTOBATTLE_RESUME'] = '1'
+        env['BT3_AB_WATCHDOG'] = '1'  # round 115: the game does not relaunch itself, this watchdog does
         runs += 1
         log(f'Abriendo el juego (vez {runs}), directo a la siguiente pelea.')
         started = time.time()

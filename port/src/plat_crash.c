@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h> /* round 115: atoi */
 #include <signal.h>
 extern const char *Port_DataSummary(void); /* plat_verify.c */
 
@@ -19,6 +20,39 @@ extern const char *volatile gPortStage; /* plat_mem.c: how far the start got */
    does not like (the game runs on its own stack below 4 GB) is still reported. The handler only reports; what
    happens to the exception afterwards is unchanged. */
 static HANDLE sCrashOut[2];
+/* Round 115: during the auto battles a crash or a hang starts the game again (straight to the next fight, as the
+   watchdog .bat does) and ends this copy at once (no system error window waiting all night). The report is kept in
+   bt3_crash_history.txt. Four times in a row within 90 s of starting and it stops relaunching (something is broken). */
+static DWORD sStartTick;
+extern int Port_AutoBattleRelaunchArmed(void);
+static void ab_keep_report(const char *why) {
+    HANDLE in = CreateFileA("bt3_crash.txt", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE out = CreateFileA("bt3_crash_history.txt", FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    char buf[4096], head[128]; DWORD n, w; SYSTEMTIME st;
+    if (out == INVALID_HANDLE_VALUE) { if (in != INVALID_HANDLE_VALUE) CloseHandle(in); return; }
+    GetLocalTime(&st);
+    n = (DWORD)snprintf(head, sizeof(head), "\r\n===== %04d-%02d-%02d %02d:%02d:%02d auto battles: %s =====\r\n", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, why);
+    WriteFile(out, head, n, &w, NULL);
+    if (in != INVALID_HANDLE_VALUE) { while (ReadFile(in, buf, sizeof(buf), &n, NULL) && n > 0) WriteFile(out, buf, n, &w, NULL); CloseHandle(in); }
+    CloseHandle(out);
+}
+static void ab_relaunch(const char *why) {
+    char quick[16], exe[MAX_PATH], dir[MAX_PATH]; int q = 0; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    if (!Port_AutoBattleRelaunchArmed()) return;
+    if (GetEnvironmentVariableA("BT3_AB_QUICK", quick, sizeof(quick)) > 0) q = atoi(quick);
+    q = ((DWORD)(GetTickCount() - sStartTick) < 90000u) ? q + 1 : 0;
+    ab_keep_report(why);
+    if (q >= 4) return; /* broken at start: leave it to the person */
+    snprintf(quick, sizeof(quick), "%d", q);
+    SetEnvironmentVariableA("BT3_AB_QUICK", quick);
+    SetEnvironmentVariableA("BT3_AUTOBATTLE_RESUME", "1");
+    if (!GetModuleFileNameA(NULL, exe, sizeof(exe)) || !GetCurrentDirectoryA(sizeof(dir), dir)) return;
+    ZeroMemory(&si, sizeof(si)); si.cb = sizeof(si); ZeroMemory(&pi, sizeof(pi));
+    if (CreateProcessA(exe, GetCommandLineA(), NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        TerminateProcess(GetCurrentProcess(), 3);
+    }
+}
 
 static void crash_put(const char *s) {
     DWORD n = 0, done, k;
@@ -125,6 +159,7 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     if (sCrashOut[1] != INVALID_HANDLE_VALUE) {
         CloseHandle(sCrashOut[1]);
     }
+    ab_relaunch("crash"); /* round 115 */
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -219,6 +254,7 @@ static DWORD WINAPI hang_watch(LPVOID unused) {
         if (b != last) { last = b; still = 0; continue; }
         still++;
         if (!said && still >= 15 && sinceFight <= still + 5) { said = 1; hang_report(); }
+        if (still >= 90) ab_relaunch("hang (90 s frozen)"); /* round 115 */
     }
     return 0;
 }
@@ -248,6 +284,8 @@ __attribute__((constructor(101))) static void crash_init(void) {
     setvbuf(stderr, NULL, _IONBF, 0);
     signal(SIGABRT, on_sigabrt);
     AddVectoredExceptionHandler(1, on_crash);
+    sStartTick = GetTickCount();
+    {char r[4];if(GetEnvironmentVariableA("BT3_AUTOBATTLE_RESUME",r,sizeof(r))>0)SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);} /* round 115: no error window between auto battles */
 }
 #else
 #include <execinfo.h>

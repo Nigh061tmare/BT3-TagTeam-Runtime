@@ -111,6 +111,42 @@ static void mh_state_bar(ImDrawList *d,float cx,float y,float k,float f,ImU32 c0
  for(int q=1;q<4;q++){float x=lo.x+W*q*.25f;d->AddLine(ImVec2(x,lo.y+.6f*k),ImVec2(x,hi.y-.6f*k),IM_COL32(0,0,0,(int)(A*.55f)),1.f*k);}
  d->AddRect(ImVec2(lo.x-1*k,lo.y-1*k),ImVec2(hi.x+1*k,hi.y+1*k),IM_COL32(255,235,200,(int)(A*.35f)),R+1*k,0,1.f*k);
 }
+/* Round 115: each form family's colours (dark end, bright end) and its effect over the bar: 0 none, 1 sparks, 2 embers,
+   3 shimmer, 4 pulse, 5 heat. */
+struct MhWearLook{unsigned char r0,g0,b0,r1,g1,b1,fx;};
+static const MhWearLook kMhWear[14]={
+ {235,150,0,255,215,90,0},   /* 0 amber */
+ {235,175,10,255,238,120,0}, /* 1 SSJ gold */
+ {235,170,0,255,245,150,1},  /* 2 SSJ2 gold, sparks */
+ {225,130,0,255,225,80,1},   /* 3 SSJ3 deep gold, sparks */
+ {170,10,45,255,95,105,2},   /* 4 God crimson, embers */
+ {10,110,235,120,235,255,3}, /* 5 Blue cyan, shimmer */
+ {150,160,195,250,252,255,3},/* 6 Ultra Instinct silver, shimmer */
+ {95,20,170,215,130,255,2},  /* 7 Ultra Ego / Black purple, embers */
+ {175,10,10,255,90,50,5},    /* 8 Kaioken red, heat */
+ {200,140,10,255,248,190,3}, /* 9 Golden metal, shimmer */
+ {120,55,25,215,125,60,4},   /* 10 Oozaru brown, pulse */
+ {165,40,150,255,120,230,4}, /* 11 100 % / muscle magenta, pulse */
+ {25,150,70,160,255,150,4},  /* 12 Cell / Dai Ni green, pulse */
+ {20,120,240,255,80,60,5},   /* 13 Blue Kaioken blue to red, heat */
+};
+static float mh_hash(float x){float s=sinf(x*12.9898f)*43758.5453f;return s-floorf(s);}
+/* the effect over a state bar's fill (lo..fe): small, under 2 px of the bar, never over the text */
+static void mh_bar_fx(ImDrawList *d,int fx,ImVec2 lo,float fe,float H,float k,float t,int actor,ImU32 hot,float alpha){
+ float w=fe-lo.x;int A=(int)(255*alpha);if(w<2*k||fx<=0)return;
+ if(fx==1){ /* sparks: two short zigzags that flicker along the fill */
+  for(int j=0;j<2;j++){float ph=floorf(t*9+j*3.7f+actor);if(mh_hash(ph+j)<.45f)continue;float x=lo.x+w*mh_hash(ph*1.7f+j),y=lo.y-1.5f*k;
+   ImVec2 p0(x,y-2.6f*k),p1(x+1.6f*k,y-.8f*k),p2(x-.6f*k,y+.4f*k),p3(x+1.2f*k,y+H+1.2f*k);
+   d->AddLine(p0,p1,IM_COL32(255,255,210,A),1.1f*k);d->AddLine(p1,p2,IM_COL32(255,255,210,A),1.1f*k);d->AddLine(p2,p3,IM_COL32(255,250,170,(int)(A*.8f)),1.f*k);}}
+ else if(fx==2||fx==5){ /* embers / heat: specks rising off the fill */
+  for(int j=0;j<4;j++){float life=fmodf(t*(fx==5?1.4f:.9f)+j*.27f+actor*.13f,1.f),x=lo.x+w*mh_hash((float)j*7.1f+floorf(t*(fx==5?1.4f:.9f)+j*.27f+actor*.13f)),y=lo.y-life*7*k;
+   d->AddCircleFilled(ImVec2(x,y),(fx==5?1.1f:.9f)*k*(1-life*.5f),(hot&0x00FFFFFFu)|((ImU32)(A*(1-life))<<24),6);}}
+ else if(fx==3){ /* shimmer: a bright band sweeping the fill */
+  float x=lo.x+fmodf(t*.55f+actor*.21f,1.4f)*w-w*.2f,bw=w*.18f;if(x+bw>lo.x&&x<fe){float a0=x<lo.x?lo.x:x,a1=x+bw>fe?fe:x+bw;
+   d->AddRectFilledMultiColor(ImVec2(a0,lo.y),ImVec2(a1,lo.y+H),IM_COL32(255,255,255,0),IM_COL32(255,255,255,(int)(A*.55f)),IM_COL32(255,255,255,(int)(A*.55f)),IM_COL32(255,255,255,0));}}
+ else if(fx==4){ /* pulse: the fill breathes */
+  float p=.5f+.5f*sinf(t*4+actor);d->AddRectFilled(lo,ImVec2(fe,lo.y+H),IM_COL32(255,255,255,(int)(A*.16f*p)),2*k);}
+}
 static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bool layered,float t,bool effects,bool label,int actor){
  float hp=layered?(a.hp>0?(float)((a.hp-1)%10000+1)/10000:0):a.hpMax>0?(float)a.hp/a.hpMax:0;
  int layers=a.hp>0?(a.hp-1)/10000:0;float ki=a.kiMax>0?(float)a.ki/a.kiMax:0;
@@ -216,12 +252,13 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
    mh_text(d,ImVec2(c.x,y),6*k,IM_COL32(190,160,230,220),sb,true,130*k);y-=10*k;}
   if(a.wearBar>=0){ /* round 114: amber -> orange -> red, softer while the form is fresh, a trail of what was just lost */
    static float trW[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.wearBar/1000.f),al=f>.6f?.62f:1.f;bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
-   ImU32 c0,c1;
-   if(a.wearWarn==2){c0=IM_COL32(170,10,25,blink?150:255);c1=IM_COL32(255,70,60,blink?150:255);}
-   else if(a.wearWarn==1){c0=IM_COL32(220,70,10,250);c1=IM_COL32(255,150,60,250);}
-   else if(f<.5f){c0=IM_COL32(230,110,0,(int)(240*al));c1=IM_COL32(255,175,40,(int)(240*al));}
-   else{c0=IM_COL32(235,150,0,(int)(235*al));c1=IM_COL32(255,215,90,(int)(235*al));}
+   ImU32 c0,c1;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<14?a.wearStyle:0]; /* round 115: the form's own colours */
+   if(a.wearWarn==2){c0=IM_COL32(170,10,25,blink?150:255);c1=IM_COL32((L.r1+255*2)/3,(L.g1+60*2)/3,(L.b1+60*2)/3,blink?150:255);} /* critical: red, a hint of the form */
+   else{int A0=(int)(240*al);float m=a.wearWarn==1?.45f:f<.5f?.18f:0.f; /* at the limit and under half: towards orange */
+    c0=IM_COL32((int)(L.r0+(220-L.r0)*m),(int)(L.g0+(80-L.g0)*m),(int)(L.b0+(10-L.b0)*m),A0);
+    c1=IM_COL32((int)(L.r1+(255-L.r1)*m),(int)(L.g1+(160-L.g1)*m),(int)(L.b1+(60-L.b1)*m),A0);}
    mh_state_bar(d,c.x,y+10*k,k,f,c0,c1,&trW[ai],a.wearWarn==2,t,al);
+   if(effects&&a.wearWarn<2&&f>0)mh_bar_fx(d,L.fx,ImVec2(c.x-29*k,y+10*k),c.x-29*k+58*k*f,4.2f*k,k,t,ai,IM_COL32(L.r1,L.g1,L.b1,255),al);
    if(a.wearWarn){float p=a.wearWarn==2?(.55f+.45f*sinf(t*9)):1.f;
     mh_text(d,ImVec2(c.x,y+1*k),(a.wearWarn==2?6.6f:6.f)*k,a.wearWarn==2?IM_COL32(255,(int)(90*p),(int)(90*p),255):IM_COL32(255,165,80,245),
      a.wearWarn==2?(es?"¡FORMA AL LÍMITE!":"FORM GIVING WAY!"):(es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT"),true,130*k);}}

@@ -47,6 +47,7 @@ static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
 static int sTsLeft[EXH_N], sTsBlind[EXH_N], sTsRate[EXH_N], sTsLanded[EXH_N], sLagLeft[EXH_N], sLagRate[EXH_N];
 static int sHtLv[EXH_N], sHtStrain[EXH_N], sHtEl[EXH_N], sHtStrong[EXH_N], sHtTier[EXH_N], sHtAnime[EXH_N]; /* round 113: Hit's time by steps */
 static int sWearFat[EXH_N], sR113Up[EXH_N]; /* round 113: form wear fatigue (Q8) */
+static int sWearStyle[EXH_N]; /* round 115: the wear bar's colour family (see Port_WearHud) */
 static int sPpStacks[EXH_N], sR93PrevAct[EXH_N], sR93Said[EXH_N];
 static int sDyTier[EXH_N], sDyTicks[EXH_N], sDyCd[EXH_N];
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
@@ -1191,11 +1192,12 @@ int Port_SpeedAuraOn(int actor) {
     return (sHtLv[actor] > 0 || sDyTier[actor] > 0) ? 1 : 0;
 }
 /* Round 113: the form wear bar (0..1000, -1 none) and its warning (1 at 25 %, 2 at 10 %). */
-void Port_WearHud(int actor, int *bar, int *warn) {
-    *bar = -1; *warn = 0;
+void Port_WearHud(int actor, int *bar, int *warn, int *style) {
+    *bar = -1; *warn = 0; *style = 0;
     if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return;
     if (!Port_Setting("form_exhaustion_enabled", 1) || !Port_Setting("hud_form_wear_bar", 1) || !sFormDrainActive[actor] || sFormDrainRate[actor] <= 0) return;
     *bar = ai_r113_clamp(sFormStamina[actor] / 100, 0, 1000); *warn = ai_r113_wear_warn(*bar);
+    *style = Port_Setting("hud_form_wear_colors", 1) ? sWearStyle[actor] : 0; /* round 115 */
 }
 int Port_HitTimeSkipReady(int actor) {
     if (actor < 0 || actor >= EXH_N) return 0;
@@ -3112,6 +3114,14 @@ void Port_FormExhaustionTick(void) {
                               is_biological_form ? 0 :
                               (is_full_control || is_ssj_god || is_dbs_branch_ui_ue || is_ssj2 || is_experienced_ssj2 ||
                                is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
+        /* Round 115: the wear bar's look, from the same form classes: 1 SSJ gold, 2 SSJ2 gold + sparks, 3 SSJ3 deep gold
+           + sparks, 4 God crimson + embers, 5 Blue cyan + shimmer, 6 Ultra Instinct silver + shimmer, 7 Ultra Ego /
+           Black purple, 8 Kaioken red + heat, 9 Golden metal + shimmer, 10 Oozaru brown + pulse, 11 100 % / muscle
+           magenta + pulse, 12 Cell / Dai Ni green, 13 Blue Kaioken blue-red, 0 amber (the rest). */
+        sWearStyle[i] = (cid == 363 || cid == 364) ? 13 : (is_kaioken_heavy || is_kaioken) ? 8 :
+                        is_dbs_branch_ui_ue ? ((cid == 425 || norm == 239) ? 7 : 6) : is_blue_divine ? 5 : is_ssj_god ? 4 :
+                        is_ssj3 ? 3 : is_golden ? 9 : is_oozaru ? 10 : (is_muscle_100 || is_dai_san_dankai) ? 11 :
+                        (is_cell_sp || is_dai_ni_dankai) ? 12 : (is_ssj2 || is_experienced_ssj2) ? 2 : is_ssj1 ? 1 : 0;
 
         if (!sFormDrainActive[i] && sWearFat[i] > 0 && sWearFat[i] < AI_R113_FAT_ONE && BtlChar_FrameMod(15) == 0) sWearFat[i]++; /* round 113: rest */
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:

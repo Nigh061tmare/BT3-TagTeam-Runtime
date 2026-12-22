@@ -1921,8 +1921,8 @@ void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
             if (dmg > 0) { s->damage[2] = dmg; s->guardDamage[2] = gdmg; }
             Port_BattleAttackLog(10, chara, 4, oldId, s->id[2]);
         }
-        /* a ki cost no gauge can pay (over 7 bars or negative) blocks the technique for good: the family's slot cost */
-        for (i = 0; i < 3; i++) if (s->ki[i] < 0 || s->ki[i] > 70000) { int old = s->ki[i]; s->ki[i] = i == 2 ? 50000 : 25000; Port_BattleAttackLog(16, chara, i + 2, old, s->ki[i]); }
+        /* a ki cost no gauge can pay (over a full gauge or negative) blocks the technique for good: the family's slot cost */
+        for (i = 0; i < 3; i++) if (s->ki[i] < 0 || s->ki[i] > 100000) { /* round 115: a full gauge is 100000 (round 114 used 70000 and cut God's 80000 ultimate) */ int old = s->ki[i]; s->ki[i] = i == 2 ? 50000 : 25000; Port_BattleAttackLog(16, chara, i + 2, old, s->ki[i]); }
     }
     /* Round 41: Jaco (526): his Blast 2 0x187 (the non-hitting type 1 shot above) and 0x1B7 (begun, never fired: 2 of 2,
        frozen 8..11 s) become the two that work in the logs (0x1D2, 0x1B3). */
