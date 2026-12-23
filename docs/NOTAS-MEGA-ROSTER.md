@@ -550,3 +550,21 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - **Cierre en Combate libre:** un luchador con los datos danados ya no cierra el juego al leer sus parametros.
 - Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r129/`: reglas puras (32), cerebro real de la CPU (10) y Gohan (6).
 - Pendiente de medir: que la CPU gane mas con esto. Las pruebas demuestran que aprende y que guarda bien lo aprendido; si pelea mejor lo dira la prueba de campeon contra aspirante.
+
+### Ronda 130: fallar cuesta, entrenar aparte y peleas que ya no se quedan a medias (23-12-2026)
+
+Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje guardaba y puntuaba bien, pero el primer aspirante perdio su prueba (-58 por mil en 42 parejas) y el segundo iba empatado (-7 +- 25 en 69).
+
+- **Aprendizaje** (`ai_r130.h`, `mod_r129_learn.inc`).
+  - Un ataque que no toca a nadie ahora resta (antes valia 0). Tras tres fallos seguidos con la misma opcion contra el mismo rival, baja a la mitad, a la cuarta parte y a la octava; con cinco golpes fallados entran agarre, ki y tecnica.
+  - Las parejas van de tres en tres: dos se miden y una es de entrenamiento, con los dos bandos aprendiendo y tres de cada diez elecciones dedicadas a la opcion menos probada. Las parejas medidas ya no exploran.
+  - La prueba pide 80 parejas como minimo y la misma seguridad para perder que para ganar. Simulado con el ruido de las peleas reales: una mejora de 60 por mil se corona en unas 110 parejas; sin mejora, se corona por error un 5 %.
+  - Perder una prueba ya no borra todo: queda una cuarta parte, o lo que sepa el campeon. El registro de la ronda 129 se conserva a medio peso y su prueba empieza de nuevo.
+  - En las peleas normales manda la CPU anterior hasta que lo aprendido gane una prueba.
+- **Rutas que fallan** (toda la CPU). Cinco combos seguidos al aire contra el mismo rival y prueba, por turnos, tecnica, rafaga de ki o paso lateral (en un registro, 35 de 36 combos iguales no tocaron a nadie).
+- **Uno contra varios.** Solo cuentan los sorteos igualados, la ventaja del sorteo se ajusta mas deprisa y el que va solo busca al rival separado del resto.
+- **Salida del ring con mas de dos luchadores** (opcion `ring_out_only_him`). El juego solo miraba a los dos primeros y terminaba la pelea entera, en todos contra todos sin ganador (8 «empates» de 225). Ahora queda fuera el que se sale y los demas siguen.
+- **Peleas paradas.** Una tecnica que dispara y no termina se suelta a los 15 s. En las automaticas, si nadie se mueve, los luchadores se sueltan a los 10 y a los 20 s, y el registro apunta que hacia cada uno.
+- **Cierre.** Los efectos que se dibujaban sin comprobar si su paquete tenia datos (causa del cierre en `EftRingShot_Draw`) ahora se saltan.
+- **Gohan.** La primera ira se llena el doble de rapido; las siguientes, igual que antes.
+- **Sin comprobar en pantalla:** la salida del ring con varios, el aspecto de la ira y que las peleas congeladas se recuperen. Que la CPU gane mas sigue sin demostrarse hasta que un aspirante venza.

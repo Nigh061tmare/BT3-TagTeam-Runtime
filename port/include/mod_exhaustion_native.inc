@@ -2778,8 +2778,17 @@ void Port_FormExhaustionTick(void) {
         int a, cnt = BtlChar_GetCount();
         for (a = 0; a < cnt && a < 8; a++) {
             BtlActJChr *bc;
-            if (!sStallAt[a] || !sStallInit[a] || sStallFired[a] || sBattleLogFrame - sStallAt[a] < 120) continue;
+            if (!sStallAt[a] || !sStallInit[a] || sBattleLogFrame - sStallAt[a] < 120) continue;
             bc = BtlChar_Get(a);
+            if (sStallFired[a]) { /* round 130 (log: fights frozen right after an ultimate): fired, and still in it 15 s later */
+                if (bc == NULL || sBattleLogFrame - sStallAt[a] < 450 || Port_ClashActorBusy(a) || ChrCam_IsCutActive(bc) || BtlChar_IsFrozen(bc)) continue;
+                if (BtlAct_IsTechniqueId(BtlAct_GetCurrent(bc))) {
+                    BtlAct_Request(bc, 0);
+                    battle_log("TECH-ENDLESS actor=%d action=0x%X frames=%d", a, sStallAct[a], sBattleLogFrame - sStallAt[a]);
+                    fprintf(stderr, "bt3: technique watchdog: actor%d still in technique 0x%X 15 s after it began: let go\n", a, sStallAct[a]);
+                }
+                sStallAt[a] = 0; continue;
+            }
             if (bc == NULL || Port_ClashActorBusy(a) || ChrCam_IsCutActive(bc) || BtlChar_IsFrozen(bc)) continue;
             if (!BtlAct_IsTechniqueId(BtlAct_GetCurrent(bc))) { sStallAt[a] = 0; continue; }
             {
@@ -3388,7 +3397,7 @@ void Port_FormExhaustionTick(void) {
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
                         sExhaustionPendingRefusals[i] = 0;
-                        sExhaustionRollCooldown[i] = 180;
+                        sExhaustionRollCooldown[i] = 600; /* round 130 (log: 23 refused collapses in one fight) */
                     }
                 }
             }

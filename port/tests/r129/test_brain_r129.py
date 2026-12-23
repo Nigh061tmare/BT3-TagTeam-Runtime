@@ -25,7 +25,7 @@ static void one_fight(int phase, int bonus) { /* the learning side takes `bonus`
     ct_l129_finish(0); }
 int main(void) {
     int i, k, m0, m1; setup(2); state = 3; frame += 1000; open_fight(0, 8); gauges[0].ki = gauges[1].ki = 90000; gauges[0].kiMax = gauges[1].kiMax = 100000;
-    assert(ct_band(0) >= 3); sL129Loaded = 1; ai_r126_sprt_init(&sL129Ab,30,40,40,400,768,-399);
+    assert(ct_band(0) >= 3); sL129Loaded = 1; CT_L130_SPRT(&sL129Ab);
     ct_l129_assign(0); ct_l129_assign(1); assert(sL129Mode[0] == 1 && ct_l129_on(0));
     /* the odds as written, in the real brain */
     many(200, 6, 300); assert(kinds[1] + kinds[2] > 200 && !kinds[7]);
@@ -42,8 +42,8 @@ int main(void) {
     /* champion and challenger, over pairs */
     kAuto = 1; sL129PairSeq = 0; for (i = 0; i < 2; i++) sCtB[i].r28At = 1;
     kPhase = 1; ct_l129_assign(0); ct_l129_assign(1); m0 = sL129Mode[0]; m1 = sL129Mode[1]; assert(m0 != m1); kPhase = 2; ct_l129_assign(0); ct_l129_assign(1); assert(sL129Mode[0] == m1 && sL129Mode[1] == m0);
-    for (i = 0; i < 120 && !sL129Gen; i++) { one_fight(1, 60); one_fight(2, 60); } assert(sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); printf("PASS 129E: better, champion after %d pairs\n", i);
-    ai_l129_learn(&sL129A, 1, 5, 1, 0, 3, 300); for (k = 0; k < 120 && !sL129Losses; k++) { one_fight(1, -80); one_fight(2, -80); } assert(sL129Losses == 1 && sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); printf("PASS 129F: worse, back to the champion after %d pairs\n", k);
+    for (i = 0; i < 250 && !sL129Gen; i++) { one_fight(1, 60); one_fight(2, 60); } assert(sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); printf("PASS 129E: better, champion after %d pairs\n", i);
+    ai_l129_learn(&sL129A, 1, 5, 1, 0, 3, 300); for (k = 0; k < 250 && !sL129Losses; k++) { one_fight(1, -80); one_fight(2, -80); } assert(sL129Losses == 1 && sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); printf("PASS 129F: worse, back to the champion after %d pairs\n", k);
     m0 = sL129Ab.n; one_fight(1, 0); one_fight(0, 0); assert(sL129Ab.n == m0); puts("PASS 129G: a fight without its repeat does not count");
     sL129Loaded = 0; memset(&sL129C, 0, sizeof sL129C); ct_l129_load(); assert(sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); puts("PASS 129H: the champion is kept between sessions");
     { FILE *f = tmpfile(); ct_l129_report(f); fclose(f); }

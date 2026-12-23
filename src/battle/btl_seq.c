@@ -1785,6 +1785,13 @@ extern s32 Port_Team(s32 i); /* btl_char_flag_opp.c */
 extern int Port_TagTourActive(void);
 #define PORT_ENDDBG(n) (Port_Dbg2("the fight ends by rule", n, (int)result->reason), Port_Dbg2("the fight ends: winner (1 player 1, 2 player 2) / fighters", (int)result->winner, BtlChar_GetCount()))
 #include "mod_select.h"
+/* Round 130: with more than two fighters only fighters 0 and 1 were looked at, and one of them out of the ring ended the
+   whole fight (without a winner in a free-for-all). Now he is out, and the fight goes on for the rest. */
+static s32 Port_RingOutOnlyHim(void) {
+    extern int Port_Setting(const char *, int), Port_NetActive(void), BattleReplay_IsActive(void), Port_StoryActive(void);
+    return BtlChar_GetCount() > 2 && Battle_GetMode() != 1 && !Port_NetActive() && !BattleReplay_IsActive() &&
+           !Port_StoryActive() && Port_Setting("ring_out_only_him", 1);
+}
 #define PORT_SEQ_TEAMS 16 /* (PORT_TEAM_MAX, port/include/port_fighters.h) */
 extern s32 BtlCharApi_GetHp(s32 objId);
 /* More than two fighters, the time is up: the team with the most health left in all its fighters has won (the
@@ -1877,13 +1884,13 @@ s32 BtlSeq_CheckBattleEnd(void) {
         { PORT_ENDDBG(2); return 1; }
     }
 #ifdef PORT
-    if(Port_TagTourActive()) {
+    if(Port_TagTourActive() || Port_RingOutOnlyHim()) {
         s32 i;
         extern void BtlCtrl_LowerHp(s32,s32,f32);
         extern s32 BtlCtrl_GetActiveMember(s32);
         for(i=0;i<BtlChar_GetCount();i++)if(BtlCtrl_TestFlag7(i)&&BtlCharApi_GetHp(i)>0){
             BtlCtrl_LowerHp(i,BtlCtrl_GetActiveMember(i),0.0f);
-            Port_Dbg2("tag tournament: ring-out fighter / team",i,Port_Team(i));
+            Port_Dbg2("ring-out fighter / team",i,Port_Team(i));
         }
         if(Grand_Count()){
             int alive=0,count=BtlChar_GetCount();

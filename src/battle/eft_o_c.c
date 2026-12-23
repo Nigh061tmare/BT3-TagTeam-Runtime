@@ -130,7 +130,7 @@ void EftBodyFx_UpdateParts(s32 objId, EftOTask *task, EftOSet *set) {
     s32 p;
 
     for (g = 0; g < 19; g++) {
-        if (*set->mask & (1 << g)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << g))) { /* round 130: an effect pack without this effect */
             EftOGroupDef *gd = set->grp[g].def;
 #ifdef PORT
             /* A mask can name a group with no emitter definition. */

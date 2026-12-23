@@ -77,11 +77,12 @@ static inline int mech_r129_add(MechR129Gohan *s, int add) { /* 1: it bursts now
 }
 /* A blow taken (or given): twice as much under 40 % health, half as much again when he is the last of his team. */
 static inline int mech_r129_hit(MechR129Gohan *s, int taken, int other, int action, int now, int pct, int hp_pct, int last) {
-    int want, top = taken ? 140 : 70;
+    int want, first, top = taken ? 140 : 70;
     if (s->tier <= 0 || s->phase != MECH_R129_CHARGE) return 0;
     want = taken ? 28 + mech_r128_clamp(pct, 0, 100) * 7 : 12 + mech_r128_clamp(pct, 0, 100) * 3;
     if (hp_pct < 40) want *= 2; else if (last) want += want / 2;
-    return mech_r129_add(s, mech_r128_gate(taken ? &s->taken : &s->dealt, taken ? &MECH_R129_TAKEN : &MECH_R129_DEALT, other, action, now, want > top ? top : want));
+    first = s->used ? 1 : 2; /* round 130: the first one comes sooner (logged: teen Gohan never filled it in 6 fights of 15 to 90 s) */
+    return mech_r129_add(s, first * mech_r128_gate(taken ? &s->taken : &s->dealt, taken ? &MECH_R129_TAKEN : &MECH_R129_DEALT, other, action, now, want > top ? top : want));
 }
 /* A friend falls: once each; one of his own (Piccolo, Goku, his family) half as much again. */
 static inline int mech_r129_fallen(MechR129Gohan *s, int ally, int close) {

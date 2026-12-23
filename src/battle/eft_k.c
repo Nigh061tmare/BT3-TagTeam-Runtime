@@ -1281,7 +1281,7 @@ void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
         endOnTarget = end;
     }
     for (g = 0; g < 19; g++) {
-        if (*set->mask & (1 << g)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << g))) { /* round 130: an effect pack without this effect */
             u8 *info = set->grp[g].info;
 
             if (!info) {
@@ -2246,7 +2246,7 @@ void EftRushShot_Draw(s32 objId, EftTask *task, EftModel *model) {
         }
     }
     for (part = 0; part < 0x13; part++) {
-        if (*model->mask & (1 << part)) {
+        if (model != NULL && model->mask != NULL && (*model->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftModelPartDef *def = model->part[part].def;
 
             if (def == NULL) continue; /* round 117 */

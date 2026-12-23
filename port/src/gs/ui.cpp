@@ -2285,6 +2285,7 @@ static void mod_training_settings(){
  cpuToggle("gomah_adaptation",1,"Gomah: adapts to damage while he wears the Evil Third Eye (Super Gomah, giant)","Gomah: se adapta al dano mientras lleva el ojo demoniaco (Super Gomah y gigante)");
  cpuToggle("mech_one_attack",1,"Mechanics that grow with damage: one attack counts once, whatever its hits","Mecanicas que crecen con el dano: un ataque cuenta una vez, tenga los golpes que tenga");
  cpuToggle("cpu_learn_r129",1,"CPU: learns fight by fight (what pays off, by kind of fighter, rival and distance)","CPU: aprende pelea a pelea (lo que le sale a cuenta, segun su tipo, lo que hace el rival y la distancia)");
+ cpuToggle("ring_out_only_him",1,"More than two fighters: out of the ring, only that one is out","Mas de dos luchadores: el que sale del ring queda fuera y la pelea sigue");
  cpuToggle("mech_gohan_rage",1,"Gohan: his anger bar (blows, fallen friends, Skill 2) and its bursts","Gohan: barra de ira (golpes, companeros caidos, Habilidad 2) y sus estallidos");
  cpuToggle("hud_one_frame",1,"Fighter bars: mechanic and form stamina in one frame","Barras del luchador: mecanica y aguante de la forma en un solo marco");
  cpuToggle("cpu_mp_guard",1,"CPU: in MAX POWER it keeps its ki for the ultimate","CPU: en MAX POWER guarda el ki para el Ultimate");

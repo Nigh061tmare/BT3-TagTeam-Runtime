@@ -372,6 +372,7 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
 #include "ai_r117.h" /* Round 117: difficulty -> step, the read curve for openings, the rival book, punishing, step matrix (Neon) */
 static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with from its rival book (ct_r117_seed) */
 #include "ai_r128.h" /* Round 128: MAX POWER for the ultimate, even draws, why a punish missed (Neon) */
+#include "ai_r130.h" /* Round 130: misses, training fights, what a lost test keeps */
 #include "ai_r129.h" /* Round 129: learning in three layers, the options, one against several (Neon, Gemini) */
 #include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
 static void ct_r126_fighter_reset(int i);static void ct_r126_tick(int i,BtlActJChr *c);static void ct_r126_assign(int i);static int ct_r126_testing(void);static void ct_r126_finish(int quit);static void ct_r126_report(FILE *f);
@@ -741,6 +742,7 @@ static int ct_ucb(int ok,int tries,int total){int lg=1;unsigned tt=(unsigned)(to
    route, a rival that tends to guard next meets a smash. Reset at every fight start; offline only (the brain is). */
 static uint8_t sCtBig[CT_N][16][16];
 static AiHabitQ8 sCtHabit[CT_N]; /* Round 80: 8x8 compressed bigram + unigram fallback */
+static int sR130Rt[CT_N][9],sR130RtTgt[CT_N]; /* Round 130: drops in a row by route, [8] of any route, against sR130RtTgt - 1 */
 static int sR80RangeSkip[CT_N], sR80GuardSeen[CT_N], sR80GrabTry[CT_N];
 static int sR80SupDmg0[CT_N], sR80SupAct[CT_N], sR80HabitCd[CT_N];
 static int sR80cHabitRec[CT_N], sR80cHabitHit[CT_N], sR80cGuardAny[CT_N];
@@ -822,6 +824,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
    ct_stance_set(s,ST_COVER,35,now); /* round 67: a whiff covers */
    {const CtR98 *hp=ct_r98_of(s->tgt);if(hp&&s->sensed&&ct_is_guard_act((uint16_t)s->eAct)&&ai_r98_share_q8(hp->pb,AI_R98_PB,0)>=102){ct_stance_set(s,ST_DEFEND,30,now); /* Round 98 */
     if(sR98Said[who]++<3)fprintf(stderr,"bt3: cpu learn: actor%d reads the player (actor%d strikes back after his guard): guards\n",who,s->tgt);}}
+   if(k==1&&who>=0&&who<CT_N&&sR130RtTgt[who]==s->tgt+1){sR130Rt[who][s->cbRoute&7]++;sR130Rt[who][8]++;} /* Round 130 */
    fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm, d=%d, rival action 0x%X)\n",who,kCbName[s->cbRoute&7],k,s->sensed?(int)s->d:-1,s->eAct);s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;
    if(who>=0&&who<CT_N&&g){sR89DropAt[who]=now?now:1;sR89DropHp[who]=g->health;sR89DropMax[who]=ct_read(g,4);sR89DropRoute[who]=s->cbRoute&7;} /* Round 89 */
    /* Round 91: the rival stepped away: close in again with a dash instead of standing there */
@@ -847,6 +850,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
  }
  if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;ct_stance_set(s,ST_PRESS,50,now); /* round 67 */
   if(s->lrBucket>0){sLrOk[s->lrBucket-1]++;s->lrBucket=0;}
+  if(who>=0&&who<CT_N)sR130Rt[who][s->cbRoute&7]=sR130Rt[who][8]=0; /* Round 130 */
   if(who>=0&&who<CT_N&&Port_Setting("cpu_route_chase",1))sR86ChaseAt[who]=now?now:1; /* Round 86 */
   {BtlActJChr *fe2=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;BtlActJGauge *fg2=fe2?BtlMember_GetActiveGauge(fe2):0;int mx=fg2?ct_read(fg2,4):0; /* Round 89 */
    if(fg2&&mx>0&&who>=0&&who<CT_N&&sR89StartHp[who]>0){int dpm=(int)((long long)(sR89StartHp[who]-fg2->health)*1000/mx); /* from the route's start (cbHp moves each step) */
@@ -969,6 +973,13 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   if(ai_habit_predict(&sCtHabit[who],(uint8_t)ct_r69_cls(s->eAct),102,&pm,&conf)){sR80cHabitHit[who]++;
    if(pm==0u){static int saidB[CT_N];if(saidB[who]<6){saidB[who]++;fprintf(stderr,"bt3: cpu brain: actor%d reads the rival's habit (attacks next, %d%%): lets it come\n",who,conf);}ct_stance_set(s,ST_DEFEND,20,ct_now());return 0;}
    s->r69Guard=(pm==1u);}}
+ /* Round 130 (log: 35 of 36 rushes of one fighter hit nothing, 120 s without damage): five drops in a row and it tries
+    something else, in turn: its technique, a ki volley, a step to the side. */
+ if(!s->cbForce&&sR130RtTgt[who]==s->tgt+1&&sR130Rt[who][8]>=5){int q=ai_r130_other_way(sR130Rt[who][8]),done=0;
+  if(q==1)done=ct_super(c,who,0);else if(q==2)done=ki>=20000&&ct_press(who,CT_BTN_BLAST,3);
+  else{s->sideStep^=1;done=ct_queue(c,who,s->sideStep?0x1D:0x1C);}
+  sR130Rt[who][8]++;if(sR130Rt[who][8]>60)sR130Rt[who][8]=5;
+  if(done){static int said[CT_N];if(said[who]++<4)fprintf(stderr,"bt3: cpu combo: actor%d keeps missing actor%d (%d in a row): tries something else\n",who,s->tgt,sR130Rt[who][8]-1);return 1;}}
  if(!s->cbForce&&!ct_l129_on(who)&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  if(ct_l129_close(c,who,ki)>=0)return 1; /* Round 129: the arbiter chose something else than a route */
  s->cbForce=0;
@@ -1008,6 +1019,8 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   /* Round 98: a player who vanishes most of what comes at him (and has the 2 bars) gets the safe routes */
   {const CtR98 *hp=ct_r98_of(s->tgt);if(hp&&fg&&ct_read(fg,12)>=40000&&ai_r98_ratio_q8(hp->vanU,hp->vanO,64,1024)>=141){w[1]/=3;w[6]/=3;w[0]+=6;w[4]+=6;
    if(sR98Said[who]++<3)fprintf(stderr,"bt3: cpu learn: actor%d reads the player (actor%d vanishes often): no Blast 2 after a vanishable finish\n",who,s->tgt);}}} /* Round 78: only penalize B2 routes when rival has >= 2 bars to vanish */
+ if(sR130RtTgt[who]!=s->tgt+1){sR130RtTgt[who]=s->tgt+1;for(k=0;k<9;k++)sR130Rt[who][k]=0;} /* Round 130: a route that keeps missing this rival */
+ for(k=0;k<8;k++)if(w[k]>0){w[k]/=ai_r130_cut(sR130Rt[who][k]);if(w[k]<1)w[k]=1;}
  ct_l129_mask(who,w); /* Round 129: the kind of route the arbiter chose */
  {int arch=selfGiant?3:(s->trait&CT_TR_ZONER)?2:(s->trait&CT_TR_RELENTLESS)?0:1;
  for(k=0;k<8;k++){
@@ -1255,7 +1268,7 @@ static int ct_r44_predict(int i,int *conf){unsigned char *row;int q,sum=0,best=-
  *conf=sum>=6?bv*100/sum:0;return best;}
 static int sCtDmgK[CT_N][3]; /* round 43: damage dealt by source: 0 melee, 1 ki blasts, 2 Blast 2 / ultimate (per mille of the victim's health) */
 static int sCtTakenK[CT_N][3]; /* Round 85: damage taken by the same sources (the melee net balance: dealt - taken) */
-static void ct_brain_reset(void){int i;{int q;for(q=0;q<CT_N;q++)ct_lrn_bank(q);ct_lrn_save();} /* Round 42 */static const CtBrain z;sR28Quit=!sR28Reported;ct_r28_report();ct_l129_reset();{int q;for(q=0;q<CT_N;q++){if(sR44Reads[q]&&sCtB[q].r28At)fprintf(stderr,"bt3: cpu read: actor%d guarded %d predicted rushes this fight\n",q,sR44Reads[q]);sR44Cd[q]=sR44Said[q]=sR44Reads[q]=0;sR44Prev[q][0]=sR44Prev[q][1]=0;}{unsigned char *zb=&sR44Bg[0][0][0];unsigned zn;for(zn=0;zn<(unsigned)sizeof(sR44Bg);zn++)zb[zn]=0;}}{int q,r;for(q=0;q<CT_N;q++)for(r=0;r<3;r++){sCtDmgK[q][r]=0;sCtTakenK[q][r]=0;}}sR28Quit=0;sR28Reported=0;sR28Started=0;sR28EndTicks=0;{int q;for(q=0;q<CT_N;q++)sSupTgtAt[q]=sSupTgtBy[q]=0;}ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
+static void ct_brain_reset(void){int i;{int q;for(q=0;q<CT_N;q++)ct_lrn_bank(q);ct_lrn_save();} /* Round 42 */static const CtBrain z;sR28Quit=!sR28Reported;ct_r28_report();ct_l129_reset();{int q,r;for(q=0;q<CT_N;q++){sR130RtTgt[q]=0;for(r=0;r<9;r++)sR130Rt[q][r]=0;}}{int q;for(q=0;q<CT_N;q++){if(sR44Reads[q]&&sCtB[q].r28At)fprintf(stderr,"bt3: cpu read: actor%d guarded %d predicted rushes this fight\n",q,sR44Reads[q]);sR44Cd[q]=sR44Said[q]=sR44Reads[q]=0;sR44Prev[q][0]=sR44Prev[q][1]=0;}{unsigned char *zb=&sR44Bg[0][0][0];unsigned zn;for(zn=0;zn<(unsigned)sizeof(sR44Bg);zn++)zb[zn]=0;}}{int q,r;for(q=0;q<CT_N;q++)for(r=0;r<3;r++){sCtDmgK[q][r]=0;sCtTakenK[q][r]=0;}}sR28Quit=0;sR28Reported=0;sR28Started=0;sR28EndTicks=0;{int q;for(q=0;q<CT_N;q++)sSupTgtAt[q]=sSupTgtBy[q]=0;}ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -3512,15 +3525,27 @@ void Port_CpuCreditDamage(int owner,int victim,int amount,int maxHp){
    Called once a fight frame with that frame's number (0 = a new fight). 1 = stalled: nobody has lost or gained
    health for auto_battles_stall_sec seconds of fight (120 by default), or no fighter has moved for a quarter of
    that (frozen). Game time, so it works the same in turbo. */
-int Port_AutoBattleStalled(int frame){static int hpAt,mvAt,lastHp;static float lp[CT_N][3];int i,n=BtlChar_GetCount(),hp=0,moved=0,lim;
+/* Round 130: what each one was doing, and a way out. level 1: the ones in an action are sent back to neutral; 2: everybody
+   but the knocked out; 0: only the note. */
+static void ct_r130_unstick(int level,int secs){int i;
+ fprintf(stderr,"bt3: auto battle: stuck for %d s of fight:%s\n",secs,level?" lets the fighters go":" noted");
+ for(i=0;i<BtlChar_GetCount()&&i<CT_N;i++){BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;BtlActJMember *m=c?BtlMember_GetActive(c):0;CtBrain *s=&sCtB[i];int a;
+  if(!g||!m)continue;a=BtlAct_GetCurrent(c);
+  fprintf(stderr,"bt3: auto battle: stuck: actor%d chara %d action 0x%X hp %d ki %d frozen %d clash %d scene %d target %d d %d combo %d/%d hold 0x%X press 0x%X\n",i,m->chara,a,g->health,ct_read(g,12),BtlChar_IsFrozen(c)!=0,Port_ClashActorBusy(i)!=0,ct_read(c,0x1278),s->tgt,(int)s->d,s->cbStep,s->cbN,(unsigned)s->holdButtons,(unsigned)s->press);
+  if(!level||g->health<=0||BtlChar_IsDead(c))continue;
+  s->cbN=s->cbStep=0;s->cbAt=0;s->holdButtons=0;s->press=0;
+  if(level>1||(a!=0&&!BtlChar_IsFrozen(c)))BtlAct_Request(c,0);}}
+int Port_AutoBattleStalled(int frame){static int hpAt,mvAt,lastHp,kick,noted;static float lp[CT_N][3];int i,n=BtlChar_GetCount(),hp=0,moved=0,lim;
  lim=Port_Setting("auto_battles_stall_sec",120);if(lim<=0)return 0;if(lim<20)lim=20;lim*=60;
- if(frame<=1){hpAt=mvAt=0;lastHp=-1;for(i=0;i<CT_N;i++)lp[i][0]=lp[i][1]=lp[i][2]=0;}
+ if(frame<=1){hpAt=mvAt=0;kick=noted=0;lastHp=-1;for(i=0;i<CT_N;i++)lp[i][0]=lp[i][1]=lp[i][2]=0;}
  if(frame%30)return 0;
  for(i=0;i<n&&i<CT_N;i++){BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;float *p=c?(float*)BtlChar_GetPos(c):0;
   if(g)hp+=g->health;
   if(p){float d=(p[0]-lp[i][0])*(p[0]-lp[i][0])+(p[1]-lp[i][1])*(p[1]-lp[i][1])+(p[2]-lp[i][2])*(p[2]-lp[i][2]);if(d>0.04f)moved=1;lp[i][0]=p[0];lp[i][1]=p[1];lp[i][2]=p[2];}}
- if(hp!=lastHp){lastHp=hp;hpAt=frame;}
- if(moved)mvAt=frame;
+ if(hp!=lastHp){lastHp=hp;hpAt=frame;noted=0;}
+ if(moved){mvAt=frame;kick=0;}
+ {int u=ai_r130_unstick(frame-mvAt,lim);if(u>kick&&u<3){kick=u;ct_r130_unstick(u,(frame-mvAt)/60);}}
+ if(!noted&&frame-hpAt>=lim/2){noted=1;ct_r130_unstick(0,(frame-hpAt)/60);}
  if(frame-hpAt>=lim){fprintf(stderr,"bt3: auto battle: no damage for %d s of fight: next fight\n",lim/60);return 1;}
  if(frame-mvAt>=lim/4){fprintf(stderr,"bt3: auto battle: nobody moved for %d s (frozen): next fight\n",lim/240);return 1;}
  return 0;}
@@ -3961,6 +3986,7 @@ int Port_CpuBrainTarget(int who,int cur){
   if(ct_r29_armor(who,k)>=2)sc-=40.0f; /* Round 29: a rival my hits cannot flinch is a poor target */
   if(s->sgOn||alone)sc+=(float)(100-hp)*0.6f; /* (round 129: and one against several) */ /* Round 29: besieged: thin the swarm, the weakest first */
   for(j=0;j<n&&j<CT_N;j++)if(j!=who&&!Port_IsEnemy(who,j)&&gPortTarget[j]==k&&ct_dist_ab(j,k)<=15.0f){BtlActJChr *a=BtlChar_Get(j);if(a&&!BtlChar_IsDead(a))crowd++;}
+  if(alone)for(j=0;j<n&&j<CT_N;j++)if(j!=k&&ct_alive_enemy(who,j)&&ct_dist_ab(j,k)<=16.0f)sc-=14.0f; /* Round 130: alone, the one who is away from the others */
   if(crowd>=2)sc-=12.0f*(float)(crowd-1);
   /* Round 42: every one for himself: at the start all four picked actor0. A rival two others already go for is
      left to them (unless it is about to fall: then it is a race for the KO). */

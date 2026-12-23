@@ -428,6 +428,7 @@ static int ms_auto_pick_even(MsView *v,int slot,int target,int tol,int *got){
 /* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
 /* Round 103: the paired A/B of the CPU tactics: a draw is fought twice in a row (cpu_paired_ab, on by default). */
 static MsView sMsPairV;static int sMsPairWant,sMsPairTeams,sMsPairSizes[4],sMsPairFair;
+int Port_AutoBattleFair(void){return sMsPairFair;} /* Round 130: the last draw was an even one */
 static int ms_pairs(void){return Port_Setting("cpu_paired_ab",1)&&(Port_Setting("cpu_r101_use",0)||Port_Setting("cpu_punish_r126",1)||Port_Setting("cpu_learn_r129",1));}
 /* What a team of `mine` gives away to one of `other`. One against several: from what the lone ones have won (round 129). */
 static int ms_size_q8(int mine,int other,int teams){extern int Port_R129SoloQ8(int);
@@ -464,7 +465,7 @@ static int ms_auto_draft(MsView *v){
     if(!ms_auto_pick_even(v,i,want,tol,&got))return 0;diff=got-want;
     fprintf(stderr,"bt3: auto battle draw: %d (outfit %d) strength %d.%02d for %d.%02d\n",v->pick[i].chara,v->pick[i].costume+1,got/256,(got%256)*100/256,want/256,(want%256)*100/256);}}
   else for(i=1;i<total;i++)if(!(fair?ms_auto_pick_near(v,i,ref):ms_auto_pick(v,i)))return 0;
-  kind=fair;}
+  kind=sMsPairFair=fair;}
  if(!ms_commit_draft(v))return 0;
  ms_ab_recent_add(v); /* round 56 */
  if(ms_pairs()){ /* Round 103: kept for its repeat */

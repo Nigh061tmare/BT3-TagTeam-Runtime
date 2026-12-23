@@ -621,7 +621,7 @@ void EftClashSpark_SpawnParts(s32 objId, EftRTask *task, EftRSet *set) {
     s32 sub;
 
     for (part = 0; part < 0x13; part++) {
-        if (*set->mask & (1 << part)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftRPartDef *def = set->part[part].def;
 
             for (sub = 0; sub < def->count; sub++) {
@@ -845,7 +845,7 @@ void EftCharge_SpawnParts(s32 objId, EftRTask *task, EftRSet *set) {
 
     Vec4_Set(&dir, 0.0f, -1.0f, 0.0f, 1.0f);
     for (part = 0; part < 0x13; part++) {
-        if (*set->mask & (1 << part)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftRPartDef *def = set->part[part].def;
 
             for (sub = 0; sub < def->count; sub++) {
@@ -1129,7 +1129,7 @@ void EftKiBlast_SpawnParts(s32 objId, EftRTask *task, EftRSet *set, s32 reset) {
         return;
     }
     for (part = 0; part < 0x13; part++) {
-        if (*set->mask & (1 << part)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftRPartDef *def = set->part[part].def;
 
             for (sub = 0; sub < def->count; sub++) {
@@ -1407,7 +1407,7 @@ void EftBlastCharge_SpawnParts(s32 objId, EftRTask *task, EftRSet *set) {
     }
 #endif
     for (part = 0; part < 0x13; part++) {
-        if (*set->mask & (1 << part)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftRPartDef *def = set->part[part].def;
 
 #ifdef PORT
