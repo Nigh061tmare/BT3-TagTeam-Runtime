@@ -1548,6 +1548,13 @@ void BtlTaskList_Destroy(BtlTaskList *list) {
 BtlTask *BtlTaskList_AddFirst(BtlTaskList *list, BtlTaskCls *cls, void *arg) {
     BtlTask *task = list->free;
 
+#ifdef PORT
+    /* round 132: no free task: the callers of AddTail / AddHead already take NULL for a full list. (A training copy
+       crashed here when a technique started with its list used up.) */
+    if (task == NULL) {
+        return NULL;
+    }
+#endif
     list->tail = task;
     list->head = task;
     task->prev = NULL;

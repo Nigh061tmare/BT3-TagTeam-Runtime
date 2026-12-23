@@ -449,10 +449,10 @@ static void mod_battle_hud_draw(){
     mh_text(d,ImVec2(lo.x+8*sy,hi.y-26*sy),10*sy,IM_COL32(124,255,192,255),hint,false,hi.x-lo.x-16*sy);
    }
   }
-  if(v.me>=0&&v.me<st.actorCount&&st.actor[v.me].chaseKind){const FpActor&a=st.actor[v.me];bool es=sMhConfig.es,fin=a.chaseKind==2; /* round 131: team chase */
+  if(v.me>=0&&v.me<st.actorCount&&st.actor[v.me].chaseKind){const FpActor&a=st.actor[v.me];bool es=sMhConfig.es,fin=a.chaseKind==2,go=a.chaseKind==3; /* round 131: team chase; round 132: after a throw or a clash */
    const float cx=lo.x+(hi.x-lo.x)*.5f,cy=lo.y+(hi.y-lo.y)*.70f,hw=46*sy,gl=mh_clamp(a.chaseLeft/1000.f);const ImU32 col=fin?IM_COL32(255,214,92,255):IM_COL32(150,226,255,255);
-   mod_pad_glyph(d,fin?MP_TRIANGLE:MP_CROSS,ImVec2(cx,cy-13*sy),sy);
-   mh_text(d,ImVec2(cx,cy),11*sy,col,fin?(es?"¡REMATE EN EQUIPO!":"TEAM FINISH!"):(es?"¡PERSECUCIÓN!":"CHASE!"),true,hi.x-lo.x-16*sy);
+   mod_pad_glyph(d,fin?MP_TRIANGLE:MP_CROSS,ImVec2(go?cx-11*sy:cx,cy-13*sy),sy);if(go)mod_pad_glyph(d,MP_TRIANGLE,ImVec2(cx+11*sy,cy-13*sy),sy);
+   mh_text(d,ImVec2(cx,cy),11*sy,col,fin?(es?"¡REMATE EN EQUIPO!":"TEAM FINISH!"):go?(es?"¡SIGUE EL COMBO!":"KEEP GOING!"):(es?"¡PERSECUCIÓN!":"CHASE!"),true,hi.x-lo.x-16*sy);
    d->AddRectFilled(ImVec2(cx-hw,cy+13*sy),ImVec2(cx+hw,cy+16*sy),IM_COL32(12,24,35,200),sy);d->AddRectFilled(ImVec2(cx-hw,cy+13*sy),ImVec2(cx-hw+2*hw*gl,cy+16*sy),col,sy);
   }
   if(v.takeover){bool es=sMhConfig.es;

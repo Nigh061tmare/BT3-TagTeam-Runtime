@@ -2729,6 +2729,8 @@ modern_restart:
          if(!scenarioLocked&&Port_AutoBattleRunning()){
           /* Round 33: auto battles: a random stage and song, chosen at once */
           gTeamSel->stage->stage=TS_STAGE_RANDOM;
+          {extern int Port_AutoBattlePairStage(void);int ps=Port_AutoBattlePairStage(),j; /* Round 132: the repeat, on the same one */
+           for(j=0;ps>=0&&j<gTeamSel->stageCount;j++)if(gTeamSel->stageIds[j]==ps){gTeamSel->stage->stage=ps;break;}}
           for(i=0;i<gTeamSel->bgmCount;i++)if(gTeamSel->bgmIds[i]==TS_BGM_RANDOM){gTeamSel->stage->bgm=gTeamSel->stage->bgmCursor=i;break;}
           scenarioLocked=1;gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);
          }}

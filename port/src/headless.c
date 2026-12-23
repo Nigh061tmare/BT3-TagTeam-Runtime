@@ -149,6 +149,17 @@ int Port_AutoBattleRelaunchArmed(void) {
 static int sAbPair;
 void Port_AutoBattlePairSet(int phase) { sAbPair = phase; }
 int Port_AutoBattlePairPhase(void) { return sAbPending ? sAbPair : 0; }
+/* Round 132: the repeat is fought on the same stage (it was drawn again: noise in what the pair measures). */
+static int sAbStage = -1;
+int Port_AutoBattlePairStage(void) { return sAbPending && sAbPair == 2 ? sAbStage : -1; }
+/* Who trains against whom: apart from the game's own generators, different in each copy. */
+int Port_TrainRand(int n) {
+    static unsigned x;
+    if (x == 0) x = (unsigned)time(NULL) * 2654435761u ^ (unsigned)Port_Setting("auto_battles_runs", 1) * 2246822519u ^ 0x132u;
+    if (x == 0) x = 0x132C0DE1u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return n > 0 ? (int)((x >> 1) % (unsigned)n) : 0;
+}
 static void ab_pending_flush(void); static void ab_pending_write(const char *line); /* round 40 */
 void Port_AutoBattleBegin(const char *lineup) {
     sAbRelaunch = Port_Setting("auto_battles_relaunch", 1) != 0 && Port_AutoBattleOn(); /* round 115 */
@@ -234,6 +245,7 @@ static void ab_finish(void) {
     FILE *f;
 
     if (!sAbPending) return;
+    if (sAbPair == 1) sAbStage = Battle_GetStage();
     sAbPending = 0;
     remove("bt3_autobattle_pending.txt");
     now = time(NULL);

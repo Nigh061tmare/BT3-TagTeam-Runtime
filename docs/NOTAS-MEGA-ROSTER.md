@@ -551,6 +551,19 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r129/`: reglas puras (32), cerebro real de la CPU (10) y Gohan (6).
 - Pendiente de medir: que la CPU gane mas con esto. Las pruebas demuestran que aprende y que guarda bien lo aprendido; si pelea mejor lo dira la prueba de campeon contra aspirante.
 
+### Ronda 132: entrenar sin pantalla, combos que siguen y una camara para mirar (23-12-2026)
+
+- **Entrenar la CPU sin pantalla** (`port/tools/entrenar.py`, «Entrenar la CPU sin pantalla.bat»). Abre varias copias del juego sin ventana ni sonido, junta lo que aprende cada una y publica el resultado en el juego, solo con el juego cerrado. Con 3 copias, unas 600 peleas por hora (en pantalla, unas 100). Necesita Python. Se para cerrando la ventana y sigue otro dia donde lo dejo.
+- **Una prueba que no se mueve** (`ai_r132.h`, `mod_r129_learn.inc`). Antes, el aspirante seguia aprendiendo mientras se le examinaba. Ahora se mide una copia congelada y tiene que ganar al campeon, repetirlo con 80 parejas nuevas y no perder con claridad contra ningun rival de la liga: seis estilos (agresiva, a distancia, contragolpe...) y hasta ocho campeones anteriores. Simulado: sin mejora real se corona por error menos de un 1 %.
+- **Repeticion de pareja en el mismo escenario.** La vuelta con los bandos cambiados sorteaba otro escenario y metia ruido.
+- **Seguir el combo** (`follow_r132.h`, `mod_follow.inc`; opcion `combo_follow`, encendida). Tras soltar un agarre o ganar un choque hay medio segundo: Dash persigue y golpea, Blast aparece junto al rival y golpea. Cuesta Ki (12000 y 20000; mas la segunda vez), hace un 80 % de dano (55 % la segunda) y son dos por combo como mucho. El que vuela puede recuperarse con Guardia por 10000 de Ki. La CPU lo usa segun la dificultad. Fuera: red, repeticiones, historia, modos Grand y gigantes.
+- **Camara de espectador** (`cam_r132.h`, `mod_spectator.inc`; opcion `spectator_camera`, encendida). En las peleas de CPU contra CPU encuadra a los dos rivales y cambia al duelo mas interesante. En tecnicas y choques vuelve la camara del juego. Se puede fijar a un luchador.
+- **Dos cierres arreglados** (`EftShot_Start`, `BtlTaskList_AddFirst`). Al transformarse en plena pelea, una tecnica podia cambiar de tipo y quedarse con el grupo de efectos del anterior; al lanzarla, el juego se cerraba. Ahora esa vez no sale y se devuelve el Ki. Aparecio entrenando: 2 cierres en unas 150 peleas.
+- **Comprobado:** 212 registros sin pantalla frente a 450 en pantalla dan la misma duracion (125 y 129 s), los mismos golpes (15 y 17) y las mismas ocasiones (12 y 13).
+- **Sin comprobar en pantalla:** la camara, los avisos y el aspecto de los combos; se han medido con peleas reales sin ventana. La CPU aun no ha coronado a ningun campeon: que juegue mejor por lo aprendido sigue sin demostrarse.
+- **Pendiente:** un cierre raro al cargar una pelea (memoria del juego danada, 1 en unas 250 peleas; no se ha podido repetir). El entrenador deja activado el comprobador de memoria para localizarlo y vuelve a abrir la copia que se cierre.
+- **Creditos.** Neon: maquina de los combos, director de la camara y tabla de estilos. Gemini: critica del plan, liga de rivales y ritmo de los planos. Ideas de estudio: oice, IndexAI y la camara de NauTaro (DBZ BT4 Tag Team Decomp).
+
 ### Ronda 131: ragdolls activos, persecucion en equipo y una CPU que va a reanimar (23-12-2026)
 
 Tres ideas y un arreglo del fork de tehmufti, «Budokai Tenkaichi 3 Tag Team Mod (PC Recomp)» Beta .8 (GNU AGPL 3, la misma licencia que este repositorio), adaptados a nuestros luchadores, objetivos y ayudas.

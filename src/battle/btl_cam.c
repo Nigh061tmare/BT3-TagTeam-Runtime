@@ -570,6 +570,29 @@ void BtlCam_UpdateView(s32 side) {
       Port_Dbg3("story view subject",side,objId,view->priority,(s32)view->pos.x);
       Port_Dbg3("story view position",side,(s32)view->pos.x,(s32)view->pos.y,(s32)view->pos.z);
      }}
+    if (side == 0 || side == 1) { /* round 132: the fights nobody plays */
+        extern s32 Port_SpectatorCamera(s32, void *, void *, s32 *);
+        extern s32 Port_FighterObjId(s32);
+        extern void Port_SpectatorCheck(void);
+        s32 who = -1;
+        s32 way = Port_SpectatorCamera(side, &view->pos, &view->rot, &who);
+
+        if (way == 1) {
+            view->priority = 0;
+        } else if (way == 2 && Port_FighterObjId(who) >= 0) {
+            objId = Port_FighterObjId(who);
+            sPortViewObj[side] = objId;
+            BtlCharApi_GetCamPose(objId, &view->pos, &view->rot);
+            view->priority = BtlCharApi_HasCamPriority(objId);
+        }
+        if (way == 1) {
+            BtlCam_BuildView(view, 1);
+            if (side == 0) {
+                Port_SpectatorCheck();
+            }
+            return;
+        }
+    }
 #endif
     BtlCam_BuildView(view, 1);
 }

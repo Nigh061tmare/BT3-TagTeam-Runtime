@@ -2356,6 +2356,17 @@ static void mod_struggle_settings(){
   if(ImGui::SliderInt(es?"Ki que cuesta":"Ki cost",&ki,0,100,"%d%%")){Port_SettingSave("team_chase_ki_cost_percent",ki);Port_SettingsWrite();}
   if(ImGui::SliderInt(es?"Descanso entre persecuciones":"Rest between chases",&rest,1,60,"%d s")){Port_SettingSave("team_chase_rest_s",rest);Port_SettingsWrite();}
   const ModPadHint h[]={{MP_CROSS,es?"Perseguir":"Chase"},{MP_TRIANGLE,es?"Remate":"Finish"}};mod_pad_hint_items(h,2);}
+ {bool es=Port_Setting("mod_language",1)==1;ImGui::SeparatorText(es?"Seguir el combo":"Combo follow-up"); /* round 132 */
+  bool fo=Port_Setting("combo_follow",1)!=0,fc=Port_Setting("combo_follow_cpu",1)!=0;
+  if(ImGui::Checkbox(es?"Seguir tras un agarre o un choque ganado":"Go on after a throw or a won clash",&fo)){Port_SettingSave("combo_follow",fo);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es?"Medio segundo para seguir. Cuesta ki y hace menos daño que un golpe normal. El rival puede recuperarse en el aire con Guardia.":"Half a second to go on. It costs Ki and does less damage than a free blow. The enemy can recover in the air with Guard.");
+  if(ImGui::Checkbox(es?"La CPU también sigue":"The CPU does it too",&fc)){Port_SettingSave("combo_follow_cpu",fc);Port_SettingsWrite();}
+  const ModPadHint h[]={{MP_CROSS,es?"Perseguir":"Chase"},{MP_TRIANGLE,es?"Aparecer y golpear":"Vanish and strike"}};mod_pad_hint_items(h,2);}
+ {bool es=Port_Setting("mod_language",1)==1;ImGui::SeparatorText(es?"Cámara de espectador":"Spectator camera"); /* round 132 */
+  bool on=Port_Setting("spectator_camera",1)!=0;int fo=Port_Setting("spectator_camera_follow",0);
+  if(ImGui::Checkbox(es?"Cámara propia en CPU contra CPU":"Its own camera in COM vs COM",&on)){Port_SettingSave("spectator_camera",on);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es?"Encuadra a los dos rivales y cambia al duelo más interesante. Apagada: la cámara normal detrás del luchador.":"Keeps both rivals in the picture and moves to the most interesting duel. Off: the normal camera behind the fighter.");
+  if(ImGui::SliderInt(es?"Seguir a":"Follow",&fo,0,10,fo?"%d":(es?"Automático":"Automatic"))){Port_SettingSave("spectator_camera_follow",fo);Port_SettingsWrite();}}
  ImGui::SeparatorText(mod_l10n("Team assists"));
  bool formation=Port_Setting("assist_formation_enabled",1)!=0,follow=Port_Setting("assist_follow_camera",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Helpers fly into formation"),&formation)){Port_SettingSave("assist_formation_enabled",formation);Port_SettingsWrite();}

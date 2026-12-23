@@ -148,6 +148,7 @@ int Port_ActorBrolyFury(int a) { (void)a; return 0; }
 int Port_ActorBrolyFuryPeak(int a) { (void)a; return 0; }
 int Port_AutoBattleRunning(void) { return 0; }
 int Port_AutoBattlePairPhase(void) { return 0; }
+int Port_TrainRand(int n) { static unsigned s = 12345u; s = s * 1103515245u + 12345u; return n > 0 ? (int)((s >> 8) % (unsigned)n) : 0; } /* round 132 */
 int Port_R111LastHitBy(int v, int n) { (void)v; (void)n; return -2; }
 int Port_ActorHumanDriven(int a) { (void)a; return 0; }
 int Port_ActorMoroStacks(int a) { (void)a; return 0; }
@@ -395,7 +396,7 @@ def main():
             r = subprocess.run(base, capture_output=True, text=True)
         if r.returncode:
             print(r.stdout, r.stderr); return 1
-        r = subprocess.run([str(p / 't')], capture_output=True, text=True)
+        r = subprocess.run([str(p / 't')], capture_output=True, text=True, cwd=str(p))  # (round 132: not on what other tests left in this folder)
         print(r.stdout.strip())
         if r.returncode:
             print(r.stderr[-3000:]); return r.returncode

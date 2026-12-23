@@ -21,7 +21,7 @@ static void many(int st, int d, int n) { int k, i; for (k = 0; k < 8; k++) kinds
         ct_combo_pick(&actors[0], 0, 90000); for (k = 0; k < 4; k++) if (sL129T[0][k].at) kinds[sL129T[0][k].opt]++; }
     printf("   act 0x%X d%d:", st, d); for (k = 0; k < 8; k++) printf(" %d", kinds[k]); puts(""); }
 static void one_fight(int phase, int bonus) { /* the learning side takes `bonus` per mille more */
-    int i; kPhase = phase; sR28Reported = 0; for (i = 0; i < 2; i++) { sCtB[i].r28At = 1; sCtB[i].stDealt = 300; ct_l129_assign(i); if (sL129Mode[i] == 1) sCtB[i].stDealt += bonus; sCtTakenK[i][0] = 300; sCtTakenK[i][1] = sCtTakenK[i][2] = 0; }
+    int i; kPhase = phase; sR28Reported = 0; for (i = 0; i < 2; i++) { sCtB[i].r28At = 1; sCtB[i].stDealt = 300; ct_l129_assign(i); if (sL129Mode[i] == 3 || (sL129Mode[i] == 1 && !sL132HaveX)) sCtB[i].stDealt += bonus; sCtTakenK[i][0] = 300; sCtTakenK[i][1] = sCtTakenK[i][2] = 0; }
     ct_l129_finish(0); }
 int main(void) {
     int i, k, m0, m1; setup(2); state = 3; frame += 1000; open_fight(0, 8); gauges[0].ki = gauges[1].ki = 90000; gauges[0].kiMax = gauges[1].kiMax = 100000;
@@ -42,10 +42,11 @@ int main(void) {
     /* champion and challenger, over pairs */
     kAuto = 1; sL129PairSeq = 0; for (i = 0; i < 2; i++) sCtB[i].r28At = 1;
     kPhase = 1; ct_l129_assign(0); ct_l129_assign(1); m0 = sL129Mode[0]; m1 = sL129Mode[1]; assert(m0 != m1); kPhase = 2; ct_l129_assign(0); ct_l129_assign(1); assert(sL129Mode[0] == m1 && sL129Mode[1] == m0);
-    for (i = 0; i < 250 && !sL129Gen; i++) { one_fight(1, 60); one_fight(2, 60); } assert(sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); printf("PASS 129E: better, champion after %d pairs\n", i);
-    ai_l129_learn(&sL129A, 1, 5, 1, 0, 3, 300); for (k = 0; k < 250 && !sL129Losses; k++) { one_fight(1, -80); one_fight(2, -80); } assert(sL129Losses == 1 && sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); printf("PASS 129F: worse, back to the champion after %d pairs\n", k);
+    static AiL129Table x0; if (!sL132HaveX) ct_l132_challenger(); x0 = sL132X; /* Round 132: the frozen copy is what is measured and crowned */
+    ai_l129_learn(&sL129A, 1, 5, 1, 0, 3, 300); for (i = 0; i < 250 && !sL129Gen; i++) { one_fight(1, 60); one_fight(2, 60); } assert(sL129Gen == 1 && !memcmp(&sL129C, &x0, sizeof x0) && memcmp(&sL129A, &x0, sizeof x0) && !memcmp(&sL132X, &sL129A, sizeof x0)); printf("PASS 129E: better, champion after %d pairs\n", i);
+    ai_l129_learn(&sL129A, 1, 5, 1, 0, 3, 300); for (k = 0; k < 250 && !sL129Losses; k++) { one_fight(1, -80); one_fight(2, -80); } assert(sL129Losses == 1 && sL129Gen == 1 && !memcmp(&sL129C, &x0, sizeof x0)); printf("PASS 129F: worse, back to the champion after %d pairs\n", k);
     m0 = sL129Ab.n; one_fight(1, 0); one_fight(0, 0); assert(sL129Ab.n == m0); puts("PASS 129G: a fight without its repeat does not count");
-    sL129Loaded = 0; memset(&sL129C, 0, sizeof sL129C); ct_l129_load(); assert(sL129Gen == 1 && !memcmp(&sL129C, &sL129A, sizeof sL129C)); puts("PASS 129H: the champion is kept between sessions");
+    sL129Loaded = 0; memset(&sL129C, 0, sizeof sL129C); ct_l129_load(); assert(sL129Gen == 1 && !memcmp(&sL129C, &x0, sizeof x0)); puts("PASS 129H: the champion is kept between sessions");
     { FILE *f = tmpfile(); ct_l129_report(f); fclose(f); }
     /* MAX POWER: the native AI too */
     kAuto = 0; kPhase = 0; frame += 500; open_fight(0, 20); gauges[0].ki = 100000; gauges[0].maxPower = 30000; flag6[0] = 1; assert(Port_CpuMpTechGate(&actors[0], 3) == 1 && Port_CpuMpTechGate(&actors[0], 4) == 0); human[0] = 1; assert(!Port_CpuMpTechGate(&actors[0], 3)); human[0] = 0; flag6[0] = 0; assert(!Port_CpuMpTechGate(&actors[0], 3)); puts("PASS 129I: no Blast 2 of the native AI in MAX POWER, people are free to");

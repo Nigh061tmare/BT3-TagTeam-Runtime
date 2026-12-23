@@ -2394,7 +2394,7 @@ void BtlChars_UpdateMain(void) {
            its model again) and out of the camera. */
         extern void Port_ExtraConsumedUpdate(void);
         Port_ExtraConsumedUpdate();
-        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TeamChaseTick(void),Port_CpuReviveTick(void);Port_TeamChaseTick();Port_CpuReviveTick();}{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();{extern void Port_FormExhaustionTick(void);Port_FormExhaustionTick();}}}}} }
+        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TeamChaseTick(void),Port_CpuReviveTick(void);Port_TeamChaseTick();Port_CpuReviveTick();{extern void Port_FollowTick(void);Port_FollowTick();}}{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();{extern void Port_FormExhaustionTick(void);Port_FormExhaustionTick();}}}}} }
     }
 #endif
 }

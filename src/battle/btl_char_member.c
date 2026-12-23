@@ -861,6 +861,7 @@ int Port_DmgSrcSet(int src){int o=sPortDmgSrc;sPortDmgSrc=src;return o;}
 int Port_DmgSrcGet(void){return sPortDmgSrc;}
 int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){
     int o=sPortDmgSrc,r;
+    {extern int Port_FollowDamage(int,int);if(!(flags&0x3E00000))amount=Port_FollowDamage(attacker,amount);} /* round 132 */
     if(flags&0x3E00000)sPortDmgSrc=2;
     r=combat_damage_with_profile(victim,amount,flags,attacker,-1,0);
     sPortDmgSrc=o;return r;

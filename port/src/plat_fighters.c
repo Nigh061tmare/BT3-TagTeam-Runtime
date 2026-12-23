@@ -2393,6 +2393,8 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
 #include "mod_cpu_threat_native.inc"
 #include "mod_assists_native.inc"
 #include "mod_team_chase.inc" /* round 131 */
+#include "mod_follow.inc" /* round 132 */
+#include "mod_spectator.inc" /* round 132 */
 #include "mod_training_health_native.inc"
 
 

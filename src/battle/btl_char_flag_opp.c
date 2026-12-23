@@ -349,6 +349,7 @@ void Port_TargetReset(void) {
 
     sComView = -1;
     { extern void Port_TeamChaseReset(void), Port_CpuReviveReset(void); Port_TeamChaseReset(); Port_CpuReviveReset(); } /* round 131 */
+    { extern void Port_FollowReset(void), Port_SpectatorReset(void); Port_FollowReset(); Port_SpectatorReset(); } /* round 132 */
 
     for (i = 0; i < PORT_FIGHTERS; i++) {
         gPortTarget[i] = i == 0 ? 1 : 0;

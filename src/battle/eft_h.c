@@ -373,6 +373,16 @@ void EftShot_Start(EftHStartArg *arg) {
         return;
     }
     group = s->task;
+#ifdef PORT
+    /* Round 132: a form taken during the fight can change the technique's type while the slot keeps the group task of
+       the old one, which may have no list for its shots (two training copies crashed here). It does not come out; the
+       Ki is given back as for any technique that makes nothing. */
+    if (group == NULL || group->children == NULL) {
+        static int said;
+        if (said++ < 20) fprintf(stderr, "bt3: technique without its effect group: object %d slot %d type %d\n", arg->chr, arg->slot, s->param->type);
+        return;
+    }
+#endif
     s->arg = *arg;
     s->unk40 = 0;
     s->param->life = arg->time * 30.0f;

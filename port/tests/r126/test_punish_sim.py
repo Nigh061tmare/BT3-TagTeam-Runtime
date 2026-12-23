@@ -14,7 +14,7 @@ def sub(a, b):
     global HEAD
     assert HEAD.count(a) == 1, a
     HEAD = HEAD.replace(a, b)
-sub('    return d;\n}\nstatic void rd', '    if (!strcmp(k, "cpu_punish_r126")) return set126;\n    if (!strcmp(k, "cpu_ladder_auto_battles")) return 5;\n    return d;\n}\nstatic void rd')
+sub('    return d;\n}\nstatic void rd', '    if (!strcmp(k, "cpu_punish_r126")) return set126;\n    if (!strcmp(k, "cpu_ladder_auto_battles")) return 5;\n    if (!strcmp(k, "cpu_tuner")) return 1; /* parked since round 129 */\n    return d;\n}\nstatic void rd')
 sub('static int set_cpu_input_hold = 1,', 'static int set126 = 1, sPhase, sAuto = 1, sBy = -2;\nstatic int set_cpu_input_hold = 1,')
 sub('int Port_AutoBattleRunning(void) { return 0; }', 'int Port_AutoBattleRunning(void) { return sAuto; }')
 sub('int Port_AutoBattlePairPhase(void) { return 0; }', 'int Port_AutoBattlePairPhase(void) { return sPhase; }')
@@ -36,7 +36,7 @@ static void fight(int hitBy) {
         if (t % 120 == 20) acts[foe] = rn(3) == 0 ? 0x37 : 0x106;
         if (t % 120 == 50 && acts[foe] == 0x106) acts[foe] = 0;
         if (t % 120 == 80) acts[foe] = 0;
-        sBy = -2; for (k = 0; k < 2; k++) if (sR126Run[k]) { sUsed[k] = 1; if (hitBy >= 0 && sR126El[k] == sR126Est[k]) { gauges[1 - k].health -= 1500; sBy = hitBy == 0 ? k : 5; } }
+        sBy = -2; for (k = 0; k < 2; k++) if (sR126Run[k]) { sUsed[k] = 1; if (hitBy >= 0 && sR126El[k] == sR126Est[k]) { gauges[1 - k].health -= 1500; sBy = hitBy == 0 ? k : 5; } if (hitBy < 0) acts[k] = 0x70; } /* (since round 128 a blow has to begin to count as a miss) */
         if (gauges[0].health < 20000) gauges[0].health = 100000;
         if (gauges[1].health < 20000) gauges[1].health = 100000;
         gauges[0].ki = gauges[1].ki = 60000;

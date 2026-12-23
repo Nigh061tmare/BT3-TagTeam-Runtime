@@ -215,6 +215,7 @@ static int ct_md(int i){int m=Port_Setting("cpu_very_hard_mode",0);if(m>=2)retur
 /* 0: Very Easy (<6), 1: Easy (6..12), 2: Normal (13..20), 3: Hard (21..28), 4: Very Hard / max difficulty. */
 static int ct_band(int i){int l;if(ct_md(i))return 4;l=ct_level(i);return l>=21?3:l>=13?2:l>=6?1:0;}
 extern int Port_TeamPlayBusy(int) __attribute__((weak)); /* round 131: mod_team_chase.inc */
+extern int Port_FollowBusy(int) __attribute__((weak)); /* round 132: mod_follow.inc */
 int Port_CpuBand(int i){return i>=0&&i<CT_N?ct_band(i):0;}
 static int ct_band_pct(int i){static const int p[5]={10,50,65,80,100};return p[ct_band(i)];}
 /* Round 97: this fight's tuned multipliers of each CPU (256 = as written), set when it enters the fight. */
@@ -374,6 +375,7 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
 #include "ai_r117.h" /* Round 117: difficulty -> step, the read curve for openings, the rival book, punishing, step matrix (Neon) */
 static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with from its rival book (ct_r117_seed) */
 #include "ai_r128.h" /* Round 128: MAX POWER for the ultimate, even draws, why a punish missed (Neon) */
+#include "ai_r132.h" /* Round 132: a frozen challenger, the styles (Neon, Gemini) */
 #include "ai_r130.h" /* Round 130: misses, training fights, what a lost test keeps */
 #include "ai_r129.h" /* Round 129: learning in three layers, the options, one against several (Neon, Gemini) */
 #include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
@@ -674,6 +676,7 @@ static int ct_act_ok(int who,int act){
  CtBrain *s;int k,n=0,now;
  if(act>=0x25&&act<=0x2A)return 0; /* air recover, never an attack */
  if(who<0||who>=CT_N)return 1;s=&sCtB[who];now=ct_now();
+ if(Port_FollowBusy&&Port_FollowBusy(who))return 0; /* Round 132: after the one it threw */
  if(Port_TeamPlayBusy&&Port_TeamPlayBusy(who))return 0; /* Round 131: in a team chase, or on its way to a fallen teammate */
  /* Round 57 (logged: MAX POWER entered with 100000 ki for a 100000 ultimate, faded with 20000..60000): in MAX POWER
     the CPU's own dashes ate the ultimate's ki. No dash then unless 25000 ki are left over the ultimate's cost. */
@@ -1997,6 +2000,7 @@ static int ct_can_reach_power(BtlActJChr *c,long long threat){
 }
 static int Port_CpuTransformSlot(BtlActJChr *c){
  if(c&&Port_TeamPlayBusy&&Port_TeamPlayBusy(ct_read(c,0)))return -1; /* round 131 */
+ if(c&&Port_FollowBusy&&Port_FollowBusy(ct_read(c,0)))return -1; /* round 132 */
  static const int queues[]={0x94c,0x954,0x958,0x95c,0x960};
  CpuTacticsState *s;BtlActJChr *enemy;BtlActJMember *m,*em;BtlActJGauge *g,*eg;
  int who=c->player,target,scope,preset,action,k,current,family,tier;

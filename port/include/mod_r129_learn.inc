@@ -11,8 +11,17 @@
    costs; a lost test keeps part; at least 80 pairs and the same proof to win as to lose.
    Files: bt3_cpu_learn_r129.txt, bt3_cpu_champion_r129.txt. Off online and in replays. Option cpu_learn_r129. */
 #define CT_L129_WINDOW 75
-typedef struct{int at,arch,chara,st,dist,opt,dealt,taken;}CtL129Try;
+typedef struct{int at,arch,chara,st,dist,opt,dealt,taken,ki,hp,ehp,d;}CtL129Try;
 static AiL129Table sL129A,sL129C; /* the one that learns, the champion */
+/* Round 132: the challenger is a frozen copy (X): until now it went on learning while it was measured. The training
+   fights have a league of rivals (six styles, the champion, old champions). A copy of the game started by the trainer
+   (setting train_worker, port/tools/entrenar.py) writes nothing but its diary: a line for each choice and each pair;
+   the trainer puts the diaries of all the copies together, judges, and hands the new tables out. */
+#define CT_L132_BUF 4096
+static AiL129Table sL132X,sL132Old[AI_R132_OLD];static int sL132HaveX,sL132XDirty,sL132OldN,sL132Seq=-1,sL132ExamOn=1,sL132BufN;
+static AiR132Rivals sL132Train,sL132Panel;static int sL132Rival,sL132RivalFor;static short sL132Buf[CT_L132_BUF][11];
+extern int Port_TrainRand(int);
+static int ct_l132_worker(void){return Port_Setting("train_worker",0)!=0;}
 static AiL129Intra sL129In[CT_N][CT_N];static AiL129Human sL129H[4];static CtL129Try sL129T[CT_N][4];
 static AiR130Miss sL130Miss[CT_N];static int sL130MissT[CT_N],sL130Train,sL130New,sL130Fights;
 #define CT_L130_SPRT(p) ai_r126_sprt_init(p,30,40,80,600,768,-768)
@@ -41,12 +50,48 @@ static void ct_l129_read(const char *path,AiL129Table *t,int main_file){FILE *f=
    for(q=0;q<AI_L129_HUMAN_N;q++){if(fscanf(f,"%d",&x)!=1)break;if(h)h[q]=(uint16_t)ai_l129_clamp(x,0,60000);}if(q<AI_L129_HUMAN_N)break;}
   else break;}
  fclose(f);if(bad)fprintf(stderr,"bt3: cpu learn: %d damaged lines left out of %s\n",bad,path);}
-static void ct_l129_load(void){if(sL129Loaded)return;sL129Loaded=1;sL130New=0;CT_L130_SPRT(&sL129Ab);
+static int ct_l132_champ(void){return sL129Gen>0?2:0;}
+/* The trainer's orders: a number, whether there is an exam, who to train and be measured against. 1: something new. */
+static int ct_l132_orders(void){FILE *f=fopen("bt3_train_sync.txt","r");char tag[16];int ver=0,seq=-1,ex=0,old=0,m,w;AiR132Rivals t,p;
+ if(!f)return 0;
+ t.n=p.n=0;
+ if(fscanf(f," BT3_SYNC v%d %d",&ver,&seq)!=2||ver!=1||seq==sL132Seq){fclose(f);return 0;}
+ while(fscanf(f," %15s",tag)==1){
+  if(!strcmp(tag,"exam")){if(fscanf(f,"%d",&ex)!=1)break;}
+  else if(!strcmp(tag,"olds")){if(fscanf(f,"%d",&old)!=1)break;}
+  else if(!strcmp(tag,"train")||!strcmp(tag,"panel")){if(fscanf(f,"%d %d",&m,&w)!=2)break;if(m<AI_R132_M_OLD||m-AI_R132_M_OLD<old)ai_r132_rival_add(tag[0]=='t'?&t:&p,m,w);}
+  else break;}
+ fclose(f);sL132Seq=seq;sL132ExamOn=ex!=0;sL132OldN=ai_l129_clamp(old,0,AI_R132_OLD);sL132Train=t;sL132Panel=p;return 1;}
+static void ct_l132_challenger(void){sL132X=sL129A;sL132HaveX=1;sL132XDirty=1;CT_L130_SPRT(&sL129Ab);}
+static void ct_l129_load(void){int k;char nm[40];if(sL129Loaded)return;sL129Loaded=1;sL130New=0;CT_L130_SPRT(&sL129Ab);
  ct_l129_read("bt3_cpu_learn_r129.txt",&sL129A,1);
  if(!sL130New){if(sL129Pairs)fprintf(stderr,"bt3: cpu learn: record of round 129: kept at half weight, the test starts again\n");
   ai_r130_back(&sL129A,0,2);CT_L130_SPRT(&sL129Ab);ai_l129_zero(&sL129Solo,(int)sizeof(sL129Solo));sL130New=1;} /* a miss was free and random draws counted */
- if(sL129Gen>0)ct_l129_read("bt3_cpu_champion_r129.txt",&sL129C,0);}
+ if(sL129Gen>0)ct_l129_read("bt3_cpu_champion_r129.txt",&sL129C,0);
+ if(ct_l132_worker()){ct_l132_orders();for(k=0;k<sL132OldN;k++){snprintf(nm,sizeof(nm),"bt3_cpu_old_%d.txt",k);ct_l129_read(nm,&sL132Old[k],0);}}
+ else{sL132OldN=0;sL132ExamOn=1;sL132Panel.n=sL132Train.n=0; /* on its own: a third of the training with each */
+  for(k=0;k<AI_R132_STYLES;k++)ai_r132_rival_add(&sL132Train,AI_R132_M_STYLE+k,1);ai_r132_rival_add(&sL132Train,ct_l132_champ(),6);}
+ {FILE *f=fopen("bt3_cpu_challenger_r132.txt","r");if(f){fclose(f);ct_l129_read("bt3_cpu_challenger_r132.txt",&sL132X,0);sL132HaveX=1;}
+  else if(!ct_l132_worker()){if(sL129Ab.n)fprintf(stderr,"bt3: cpu learn: %d pairs were against a challenger that kept changing: the test starts again with a frozen one\n",sL129Ab.n);ct_l132_challenger();sL129Dirty=1;}}}
+/* The diary of a worker: t = a choice (kind of fighter, character, state, distance, option, reward, ki in thousands,
+   own and rival's health %, distance, who chose), p = a measured pair (orders, rival, difference), w = a training fight. */
+static void ct_l132_flush(void){FILE *f;int i,k;
+ if(!sL132BufN)return;
+ f=fopen("bt3_train_diary.txt","a");
+ if(f){for(i=0;i<sL132BufN;i++){fputs("t",f);for(k=0;k<11;k++)fprintf(f," %d",(int)sL132Buf[i][k]);fputs("\n",f);}fclose(f);}
+ sL132BufN=0;}
+static void ct_l132_note(const char *tag,int a,int b,int c){FILE *f=fopen("bt3_train_diary.txt","a");if(!f)return;fprintf(f,"%s %d %d %d\n",tag,a,b,c);fclose(f);}
+/* Between two pairs, never inside one: new tables from the trainer. */
+static void ct_l132_refresh(void){int s=sL132Seq;AiR132Rivals a=sL132Train,b=sL132Panel;
+ if(!ct_l132_worker()||!ct_l132_orders())return;
+ fprintf(stderr,"bt3: train: orders %d -> %d\n",s,sL132Seq);(void)a;(void)b;
+ ai_l129_zero(&sL129A,(int)sizeof(sL129A));ai_l129_zero(&sL129C,(int)sizeof(sL129C));ai_l129_zero(&sL132X,(int)sizeof(sL132X));ai_l129_zero(sL132Old,(int)sizeof(sL132Old));
+ sL129Loaded=0;sL132HaveX=0;sL132Seq=-1;ct_l129_load();}
 static void ct_l129_save(void){FILE *f;int k,q;
+ if(ct_l132_worker()){ct_l132_flush();sL129Dirty=sL129CDirty=sL132XDirty=0;return;}
+ if(sL132XDirty){sL132XDirty=0;f=fopen("bt3_cpu_challenger_r132.txt.tmp","w");
+  if(f){fprintf(f,"BT3_L129 v1\n# Round 132: the frozen challenger, the one being measured\n");ct_l129_cells(f,&sL132X);
+   if(fclose(f)==0){remove("bt3_cpu_challenger_r132.txt");rename("bt3_cpu_challenger_r132.txt.tmp","bt3_cpu_challenger_r132.txt");}}}
  if(sL129Dirty){sL129Dirty=0;f=fopen("bt3_cpu_learn_r129.txt.tmp","w");
   if(f){fprintf(f,"BT3_L129 v1\n# Round 129. ab: pairs of the running test, sum and squares (learning - champion), champion's generation, not trusted yet, tests won, lost, pairs in all\n# solo: rivals, fights, won. act: rival's action, tries, landed. seat: what the person at that pad does. c: a cell (0 kind of fighter, 1 character), mean x16, tries, check\n");
    fprintf(f,"ab %d %lld %lld %d %d %d %d %d\n",sL129Ab.n,sL129Ab.sum_d,sL129Ab.sum_d2,sL129Gen,sL129Distrust,sL129Wins,sL129Losses,sL129Pairs);
@@ -83,27 +128,30 @@ static int ct_l129_alone(int i){int m,q;return ct_l129_allowed()&&ct_l129_foes(i
 /* ---- the choice ---- */
 static int ct_l129_testing(void);
 static int ct_l129_on(int who){return who>=0&&who<CT_N&&sL129Mode[who]&&ct_l129_allowed()&&ct_band(who)>=2;}
-static void ct_l129_begin(int who,int st,int dist,int opt){int k,old=0;CtL129Try *t;BtlActJChr *c=BtlChar_Get(who);BtlActJMember *m=c?BtlMember_GetActive(c):0;
+static void ct_l129_begin(int who,int st,int dist,int opt){int k,old=0;CtL129Try *t;BtlActJChr *c=BtlChar_Get(who);BtlActJMember *m=c?BtlMember_GetActive(c):0;BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;
  if(!m||!ct_l129_allowed())return;
  for(k=0;k<4;k++){if(!sL129T[who][k].at){old=k;break;}if(sL129T[who][k].at<sL129T[who][old].at)old=k;}
  t=&sL129T[who][old];t->at=ct_now()>0?ct_now():1;t->arch=ct_l129_arch(who);t->chara=m->chara;t->st=st;t->dist=dist;t->opt=opt;
+ if(g){k=ct_read(g,4);t->ki=ct_read(g,12)/1000;t->hp=k>0?(int)((long long)g->health*100/k):0;t->ehp=sCtB[who].eHpPct;t->d=(int)sCtB[who].d;}
  t->dealt=sCtB[who].stDealt;t->taken=sCtTakenK[who][0]+sCtTakenK[who][1]+sCtTakenK[who][2];}
 static void ct_l129_end(int i,CtL129Try *t){int d=sCtB[i].stDealt-t->dealt,k=sCtTakenK[i][0]+sCtTakenK[i][1]+sCtTakenK[i][2]-t->taken;
  t->at=0;if(d<0||k<0)return;ct_l129_load();
+ if(ct_l132_worker()){short *b;if(sL132BufN>=CT_L132_BUF)ct_l132_flush();b=sL132Buf[sL132BufN++];b[0]=(short)t->arch;b[1]=(short)t->chara;b[2]=(short)t->st;b[3]=(short)t->dist;b[4]=(short)t->opt;b[5]=(short)ai_r130_reward(t->opt,d,k);b[6]=(short)t->ki;b[7]=(short)t->hp;b[8]=(short)t->ehp;b[9]=(short)ai_l129_clamp(t->d,0,999);b[10]=(short)sL129Mode[i];}
  ai_l129_learn(&sL129A,t->arch,t->chara,t->st,t->dist,t->opt,ai_r130_reward(t->opt,d,k));if(!t->dist)ai_r130_miss_add(&sL130Miss[i],t->opt,d);sL129Dirty=1;sL129Seen++;sL129Use[t->opt][0]++;sL129Use[t->opt][1]+=d>k;}
 static int ct_l129_draw(BtlActJChr *c,int who,int ki,int st,int dist){
- CtBrain *s=&sCtB[who];AiL129Ask q;AiR129In in;int b[AI_L129_OPTS],w[AI_L129_OPTS],m,near;BtlActJMember *me=BtlMember_GetActive(c);
+ CtBrain *s=&sCtB[who];AiL129Ask q;AiR129In in;int b[AI_L129_OPTS],w[AI_L129_OPTS],m,near,md=sL129Mode[who];BtlActJMember *me=BtlMember_GetActive(c);
  ct_l129_load();ct_l129_foes(who,&m,&near);
  in.state=st;in.super_ready=!s->supAt&&!BtlChar_TestFlag(c,6)&&(BtlAct_CanUseTechnique(c,2)||BtlAct_CanUseTechnique(c,3))&&ct_r29_super_ok(who,0);
  in.ki_ok=ki>=30000&&!BtlChar_TestFlag(c,6);in.giant_rival=Port_ActorIsGiant(s->tgt)||ct_r29_armor(who,s->tgt)>=2;in.flanked=near>=2;in.charged_rival=0;
+ if(md>=AI_R132_M_STYLE&&md<AI_R132_M_OLD){ai_r132_style(md-AI_R132_M_STYLE,&in,dist,!s->cbForce&&s->d>9.0f,s->backSeen,w);return ai_r129_draw(w,ct_rand(who,0x12901u,1<<20));}
  if(dist)ai_r129_mid(&in,b);else ai_r129_close(&in,b);
  if(!dist&&s->backSeen)b[7]=0;
  if(!dist&&!s->cbForce&&s->d>9.0f)b[2]=b[3]=0; /* from there only the fast route reaches */
- q.band=ct_band(who);q.arch=ct_l129_arch(who);q.chara=me?me->chara:-1;q.state=st;q.dist=dist;q.low_hp=s->eHpPct<30;q.explore=ct_r97_tuning()&&(sL130Train||!ct_l129_testing());
+ q.band=ct_band(who);q.arch=ct_l129_arch(who);q.chara=me?me->chara:-1;q.state=st;q.dist=dist;q.low_hp=s->eHpPct<30;q.explore=md==1&&ct_r97_tuning()&&(sL130Train||!ct_l129_testing());
  if(sL130MissT[who]!=s->tgt+1){sL130MissT[who]=s->tgt+1;ai_l129_zero(&sL130Miss[who],(int)sizeof(sL130Miss[who]));}
  if(!dist)ai_r130_miss_odds(&sL130Miss[who],in.ki_ok,in.super_ready,in.giant_rival,b);
  q.ctx=ct_l129_ctx(s->eAct,(int)s->d,s->eHpPct);
- ai_l129_weights(&q,b,&sL129In[who][s->tgt],sL129Mode[who]==2?&sL129C:&sL129A,s->tgt<4&&ct_r98_human(s->tgt)?&sL129H[s->tgt]:0,w);
+ ai_l129_weights(&q,b,&sL129In[who][s->tgt],md==2?&sL129C:md==3?&sL132X:md>=AI_R132_M_OLD?&sL132Old[(md-AI_R132_M_OLD)&7]:&sL129A,s->tgt<4&&ct_r98_human(s->tgt)?&sL129H[s->tgt]:0,w);
  if(q.explore){m=ai_r130_train(&sL129A,q.arch,st,dist,w,ct_rand(who,0x13001u,1000));if(m>=0)return m;}
  return ai_r129_draw(w,ct_rand(who,0x12901u,1<<20));}
 /* Up close. -1: a route (sL129Opt says which kind), 1: done, something else was started. */
@@ -159,11 +207,15 @@ static void ct_l129_reset(void){int i,k;for(i=0;i<CT_N;i++){sL129PrevTgt[i]=-1;s
 static int ct_l129_testing(void){return ct_l129_allowed()&&ct_r97_tuning()&&Port_Setting("cpu_paired_ab",1);}
 static void ct_l129_assign(int i){extern int Port_AutoBattlePairPhase(void);int ph,old;if(i<0||i>=CT_N)return;
  sL129Mode[i]=sL129Meas[i]=0;if(!ct_l129_allowed()||Port_TargetHuman(i))return;
- ct_l129_load();old=sL129Gen>0?2:0;sL129Mode[i]=sL129Distrust&&!ct_r97_tuning()?old:1;if(!ct_l129_testing())return;
- ph=Port_AutoBattlePairPhase();sL130Train=ph&&ai_r130_is_training(sL129PairSeq);if(sL130Train){sL129Mode[i]=1;sL129Have[i]=sL129POk[i]=0;return;}
+ ct_l129_load();old=ct_l132_champ();sL129Mode[i]=sL129Gen>0&&!ct_r97_tuning()?2:sL129Distrust&&!ct_r97_tuning()?old:1;if(!ct_l129_testing())return; /* Round 132: outside the training, the proven one */
+ ph=Port_AutoBattlePairPhase();sL130Train=ph&&(ai_r130_is_training(sL129PairSeq)||!sL132ExamOn||!sL132HaveX);
+ if(ph==1&&sL132RivalFor!=sL129PairSeq+1){sL132RivalFor=sL129PairSeq+1;sL132Rival=ai_r132_rival_pick(sL130Train?&sL132Train:&sL132Panel,Port_TrainRand(1<<24),old);
+  fprintf(stderr,"bt3: cpu learn: pair %d: %s against %d (0 round 128, 2 champion, 10+ a style, 20+ an old champion)\n",sL129PairSeq,sL130Train?"training":"measured",sL132Rival);}
+ if(sL130Train){sL129Mode[i]=ai_r132_side_mode(ph,(Port_Team(i)^sL129PairSeq)&1,1,sL132Rival,old);sL129Have[i]=sL129POk[i]=0;return;}
  /* the sides switch every two pairs: independent of round 126's own test, so both run at once */
- if(ph==1){sL129Mode[i]=((Port_Team(i)^(sL129PairSeq>>1))&1)?1:old;sL129PMode[i]=sL129Mode[i];sL129Have[i]=1;sL129POk[i]=0;sL129Meas[i]=1;}
- else if(ph==2&&sL129Have[i]){sL129Mode[i]=sL129PMode[i]==1?old:1;sL129Meas[i]=1;}
+ if(ph==1){int mine=(Port_Team(i)^(sL129PairSeq>>1))&1;sL129Mode[i]=ai_r132_side_mode(1,mine,0,sL132Rival,old);sL129PMode[i]=sL129Mode[i];sL129POk[i]=0;sL129Have[i]=sL129Meas[i]=sL132Rival==old||mine;}
+ else if(ph==2&&sL129Have[i]){sL129Mode[i]=sL129PMode[i]==3?old:3;sL129Meas[i]=1;}
+ else if(ph==2&&sL132Rival!=old)sL129Mode[i]=sL132Rival; /* the rival stays */
  else sL129Have[i]=0;}
 static int ct_l129_score(int i,BtlActJGauge *g){int j,m=0,sc;long long own=Port_ActorEffectivePower(i),ps=0;
  sc=ai_r97_score(sCtB[i].stDealt,sCtTakenK[i][0]+sCtTakenK[i][1]+sCtTakenK[i][2],g->health>0&&!BtlChar_TestFlag(BtlChar_Get(i),7)); /* (7: out of the ring) */
@@ -183,21 +235,24 @@ static void ct_l129_finish(int quit){extern int Port_AutoBattlePairPhase(void);i
  ct_l129_load();
  for(i=0;i<CT_N&&i<BtlChar_GetCount();i++)for(k=0;k<4;k++)if(sL129T[i][k].at)ct_l129_end(i,&sL129T[i][k]);
  if(!quit){ct_l129_solo();if(sL130Train)sL130Fights++;
+  if(sL130Train&&ct_l132_worker()){int me=0,he=0;for(i=0;i<CT_N&&i<BtlChar_GetCount();i++){BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;if(g&&g->health>0&&!BtlChar_IsDead(c)){if(sL129Mode[i]==1)me=1;else he=1;}}
+   ct_l132_note("w",sL132Seq,sL132Rival,me==he?-1:me);}
   if(ct_l129_testing()){
    for(i=0;i<CT_N&&i<BtlChar_GetCount();i++){BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;int sc;
     if(!sL129Meas[i]||!sCtB[i].r28At||!g||ct_band(i)<2)continue;
     sL129Meas[i]=0;sc=ct_l129_score(i,g);
     if(ph==1){sL129PSc[i]=sc;sL129POk[i]=1;}
-    else if(ph==2&&sL129Have[i]&&sL129POk[i]){sum+=sL129Mode[i]==1?sc-sL129PSc[i]:sL129PSc[i]-sc;n++;}}
+    else if(ph==2&&sL129Have[i]&&sL129POk[i]){sum+=sL129Mode[i]==3?sc-sL129PSc[i]:sL129PSc[i]-sc;n++;}}
    if(ph==2){
-    if(n){ai_r126_sprt_add(&sL129Ab,(int)(sum/n));sL129Pairs++;sL129Dirty=1;v=(int)ai_r126_sprt_verdict(&sL129Ab);
+    if(n&&ct_l132_worker())ct_l132_note("p",sL132Seq,sL132Rival,(int)(sum/n));
+    else if(n){ai_r126_sprt_add(&sL129Ab,(int)(sum/n));sL129Pairs++;sL129Dirty=1;v=(int)ai_r126_sprt_verdict(&sL129Ab);
      if(v<0&&sL129Ab.sum_d>-10LL*sL129Ab.n)v=2;
      if(v){fprintf(stderr,"bt3: cpu learn: after %d pairs what it learnt is %s than generation %d (mean %lld per mille)\n",sL129Ab.n,v==1?"BETTER: the new champion":v<0?"WORSE: back to the champion":"no different: it goes on learning",sL129Gen,sL129Ab.sum_d/sL129Ab.n);
-      if(v==1){sL129C=sL129A;sL129Gen++;sL129Wins++;sL129Distrust=0;sL129CDirty=1;}
+      if(v==1){sL129C=sL132X;sL129Gen++;sL129Wins++;sL129Distrust=0;sL129CDirty=1;}
       else if(v<0){sL129Losses++;if(sL129Gen<=0)sL129Distrust=1;ai_r130_back(&sL129A,sL129Gen>0?&sL129C:0,4);}
-      CT_L130_SPRT(&sL129Ab);}}
+      ct_l132_challenger();}}
     sL129PairSeq++;for(i=0;i<CT_N;i++)sL129Have[i]=sL129POk[i]=0;}}}
- ct_l129_save();}
+ ct_l129_save();if(ph!=1)ct_l132_refresh();}
 static void ct_l129_report(FILE *f){
  static const char *const ar[4]={"Agresivo","Equilibrado","De distancia","Gigante"},*const st[6]={"tocado","libre","atacando","en dash","cargando ki","en guardia"},*const op[8]={"tanteo corto","combo corto","combo largo","golpe cargado","agarre","rafaga de ki","tecnica","esquivar"};
  int a,b,d,o,k,n=0,ch=0;if(!f)return;ct_l129_load();
