@@ -561,7 +561,7 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - **Dos cierres arreglados** (`EftShot_Start`, `BtlTaskList_AddFirst`). Al transformarse en plena pelea, una tecnica podia cambiar de tipo y quedarse con el grupo de efectos del anterior; al lanzarla, el juego se cerraba. Ahora esa vez no sale y se devuelve el Ki. Aparecio entrenando: 2 cierres en unas 150 peleas.
 - **Comprobado:** 212 registros sin pantalla frente a 450 en pantalla dan la misma duracion (125 y 129 s), los mismos golpes (15 y 17) y las mismas ocasiones (12 y 13).
 - **Sin comprobar en pantalla:** la camara, los avisos y el aspecto de los combos; se han medido con peleas reales sin ventana. La CPU aun no ha coronado a ningun campeon: que juegue mejor por lo aprendido sigue sin demostrarse.
-- **Pendiente:** un cierre raro al cargar una pelea (memoria del juego danada, 1 en unas 250 peleas; no se ha podido repetir). El entrenador deja activado el comprobador de memoria para localizarlo y vuelve a abrir la copia que se cierre.
+- **Cierre arreglado:** Pumbukin Ozaru (592) y Tottepo Ozaru (594) leian como retrato un archivo de 80 KB en un hueco de 4 KB y danaban la memoria. El entrenador deja activado el comprobador de memoria y vuelve a abrir la copia que se cierre.
 - **Creditos.** Neon: maquina de los combos, director de la camara y tabla de estilos. Gemini: critica del plan, liga de rivales y ritmo de los planos. Ideas de estudio: oice, IndexAI y la camara de NauTaro (DBZ BT4 Tag Team Decomp).
 
 ### Ronda 131: ragdolls activos, persecucion en equipo y una CPU que va a reanimar (23-12-2026)

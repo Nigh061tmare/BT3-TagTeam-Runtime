@@ -374,6 +374,10 @@ static void ms_ab_recent_add(const MsView *v){FILE *f;int i,j;
    one time in three one of its forms on the select. */
 static int ms_auto_pick(MsView *v,int slot){
  int tries,c,cost,n;
+ /* Round 132 (the tests): BT3_AB_FIRST=<character>: the first fighter of every draw, to try one without a window */
+ if(slot==0){extern char *getenv(const char *);const char *e=getenv("BT3_AB_FIRST");
+  if(e!=NULL&&*e>='0'&&*e<='9'){c=0;while(*e>='0'&&*e<='9'&&c<1024)c=c*10+(*e++-'0');
+   if(Port_ModSelectCostumeOk(c,0)){v->slot=0;v->preset=0;v->pick[0].chara=c;v->pick[0].costume=0;ms_items(v,c,v->pick[0].items);return 1;}}}
  for(tries=0;tries<40;tries++){
   v->cursor=Rand_Range(v->roster_count);c=v->roster[v->cursor];if(c<0)continue;
   n=ChrTbl_WrapCostume(c,NULL);if(n>8)n=8;cost=n>1?Rand_Range(n):0;

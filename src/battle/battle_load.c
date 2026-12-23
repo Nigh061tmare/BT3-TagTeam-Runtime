@@ -68,6 +68,14 @@ static s32 Port_BattleMemberFile(s32 chara,s32 side){
   if(stock>=0)chara=stock;
   else if(chara<0||chara>160)chara=0;
  }
+ /* Round 132: the stand-in of some forms (the added Great Apes: 592 -> 174) is an added character itself. The disc
+    has this block for 0..160 only: the file taken for 174 is another thing, far larger, and it was written over the
+    block's 0x1000 bytes and the heap behind them. */
+ if(chara<0||chara>160){
+  mapped=Port_Beta8MemberFileId(chara,side);
+  if(mapped>=0)return mapped;
+  chara=0;
+ }
  return chara*2+side+BTL_FILE_CHARA_DATA;
 }
 extern int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay, int script);
