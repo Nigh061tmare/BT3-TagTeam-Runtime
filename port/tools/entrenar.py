@@ -119,6 +119,69 @@ def write_table(path, t, head='', other=()):
     put(path, '\n'.join(out) + '\n')
 
 
+class Tactics:
+    """Round 133: how much each tactic gives over not using it (port/include/ai_r133_context.h, mod_r133_tactics.inc)."""
+    RULES, KEEP, FEATS = 47, 48, 23
+
+    def __init__(self, path=None):
+        self.r, self.k, self.g, self.t = {}, {}, {}, {}
+        try:
+            lines = Path(path).read_text('utf-8', 'replace').splitlines() if path else []
+        except OSError:
+            lines = []
+        for line in lines[1:]:
+            f = line.split()
+            if not f or f[0] not in 'rkgt':
+                continue
+            try:
+                v = [int(x) for x in f[1:]]
+            except ValueError:
+                continue
+            if f[0] == 't' and len(v) == 5:
+                self.t[v[0]] = v[1:4]
+            elif f[0] != 't' and len(v) == 4 and v[3] > 0:
+                getattr(self, f[0])[(v[0], v[1])] = (v[2], v[3])
+
+    @staticmethod
+    def _add(cells, key, r, cap):
+        m, n = cells.get(key, (0, 0))
+        n = min(n + 1, 60000)
+        den = min(n, cap)
+        d = max(-320, min(320, r)) * 16 - m
+        m += tdiv(d + den // 2 if d >= 0 else d - den // 2, den)
+        cells[key] = (max(-5120, min(5120, m)), n)
+
+    def learn(self, v):
+        rule, done, arch, st, dist, ki, hp, habit, chara, r = v
+        if not 0 <= rule < 64:
+            return
+        if done:
+            t = self.t.setdefault(rule, [0, 0, 0])
+            t[0], t[1], t[2] = t[0] + 1, t[1] + (r > 0), t[2] + r
+        if rule >= self.RULES or not 0 <= arch < 4:
+            return
+        g = self.g.get((rule, arch), (0, 0))
+        if not done:
+            self._add(self.g, (rule, arch), r, 256)
+            return
+        if g[1] < 8:
+            return
+        r -= tdiv(g[0], 16)
+        bins = [min(max(x, 0), n - 1) + o for x, n, o in ((arch, 4, 0), (st, 6, 4), (dist, 3, 10), (ki, 3, 13), (hp, 3, 16), (habit, 4, 19))]
+        kind = self.r.get((rule, bins[0]), (0, 0))
+        if 0 <= chara < CHARAS and kind[1] >= 8:
+            self._add(self.k, (chara, rule), r - tdiv(kind[0], 16), 64)
+        for b in bins:
+            self._add(self.r, (rule, b), r, 256)
+
+    def write(self, path):
+        out = ['BT3_R133 v1', '# Round 133: from the trainer']
+        for tag in 'rkg':
+            out += [f'{tag} {a} {b} {m} {n}' for (a, b), (m, n) in sorted(getattr(self, tag).items())]
+        out += [f't {a} {v[0]} {v[1]} {v[2]} 0' for a, v in sorted(self.t.items())]
+        put(path, '\n'.join(out) + '\n')
+
+
 def put(path, text):
     """Whole or not at all; a copy may be reading it at that moment."""
     tmp = Path(str(path) + '.tmp')
@@ -242,6 +305,7 @@ class Trainer:
         self.seq_exam = {}
         self.orders_at = 0
         self.a, self.other = read_table(self.game / 'bt3_cpu_learn_r129.txt')
+        self.tac = Tactics(self.game / 'bt3_cpu_tactics_r133.txt')  # round 133
         self.c = self.x = None
         self.olds = []
         s = {}
@@ -253,6 +317,8 @@ class Trainer:
             t, o = read_table(self.root / 'aprendido.txt')
             if t.arch:
                 self.a, self.other = t, o
+            if (self.root / 'tacticas.txt').exists():
+                self.tac = Tactics(self.root / 'tacticas.txt')
         self.gen = next((int(l.split()[4]) for l in self.other if l.startswith('ab ') and len(l.split()) == 9), 0)
         if self.gen > 0:
             f = self.root / 'campeon.txt'
@@ -297,6 +363,7 @@ class Trainer:
         if self.pending:
             keep = [l for l in self.other if not l.startswith(('ab ', 'r130 '))]
             write_table(self.root / 'aprendido.txt', self.a, 'not in the game yet', [f'ab 0 0 0 {self.gen} {int(self.gen == 0)} 0 0 0', 'r130 1'] + keep)
+            self.tac.write(self.root / 'tacticas.txt')
             if self.c is not None:
                 write_table(self.root / 'campeon.txt', self.c)
         if self.x is not None:
@@ -336,6 +403,7 @@ class Trainer:
                 write_table(d / 'bt3_cpu_challenger_r132.txt', self.x)
             for k, t in enumerate(self.olds):
                 write_table(d / f'bt3_cpu_old_{k}.txt', t)
+            self.tac.write(d / 'bt3_cpu_tactics_r133.txt')
             put(d / 'bt3_train_sync.txt', '\n'.join(rows) + '\n')  # last: the copies look at this one
 
     # -- the copies --
@@ -410,6 +478,8 @@ class Trainer:
             self.tries += 1
             self.total += 1
             self.new_tries += 1
+        elif f[0] == 'z' and len(v) == 10:
+            self.tac.learn(v)
         elif f[0] == 'w' and len(v) == 3:
             self.fights += 1
             if v[2] >= 0:
@@ -534,6 +604,7 @@ class Trainer:
             write_table(self.game / 'bt3_cpu_champion_r129.txt', self.c, f'Round 132: the champion, generation {self.gen}')
         if self.x is not None:
             write_table(self.game / 'bt3_cpu_challenger_r132.txt', self.x, 'Round 132: the frozen challenger, the one being measured')
+        self.tac.write(self.game / 'bt3_cpu_tactics_r133.txt')
         write_table(path, self.a, 'Round 129/132', head + [l for l in now if not l.startswith(('ab ', 'r130 '))])
         return True
 

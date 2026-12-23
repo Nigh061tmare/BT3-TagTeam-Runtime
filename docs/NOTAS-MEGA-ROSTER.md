@@ -551,6 +551,23 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r129/`: reglas puras (32), cerebro real de la CPU (10) y Gohan (6).
 - Pendiente de medir: que la CPU gane mas con esto. Las pruebas demuestran que aprende y que guarda bien lo aprendido; si pelea mejor lo dira la prueba de campeon contra aspirante.
 
+### Ronda 133: las tacticas de Ultimate AI en la CPU, L3 en la camara de espectador y tres cierres (23-12-2026)
+
+- **Tacticas del mod «Ultimate AI» de Sparking! ZERO, con los movimientos de BT3** (`mod_r133_tactics.inc`, `ai_r133_*.h`; interruptor general `cpu_r133`). Las ideas son del autor de ese mod; no hay codigo ni archivos suyos. Reglas programadas por Neon; probabilidades, alcances y tres fintas de Gemini. Cinco bloques, cada uno con su interruptor en `bt3_settings.txt` (1 encendido, 0 apagado):
+  - `cpu_r133_punish`: responder a una tecnica lejana, cortar rafagas y las aperturas a las que los castigos de la ronda 126 no llegan.
+  - `cpu_r133_defense`: evitar los golpes cargados en vez de cubrirlos, rodear un rayo largo, elegir guardia o desaparicion segun el Ki y no vaciarlo en cadenas de desapariciones.
+  - `cpu_r133_feints`: catorce fintas de dos o tres pasos, con 4-5 s de descanso, que se cortan en cuanto el rival responde.
+  - `cpu_r133_finish`: rematar, un plan variado cuando el rival esta en el suelo, MAX POWER, tecnicas de Blast 1 en su momento y ningun especial contra una pared.
+  - `cpu_r133_tag`: cuando dar el relevo (nunca a un companero en peor estado) y reservas guardadas para fusionarse, 15 s como mucho.
+- **Cada tactica se decide una vez por cosa vista**, tras el retraso humano, o cada 0,7 s en neutral.
+- **Aprende cuando usarlas** (`cpu_r133_learn`). Cada resultado se compara con las veces en que la tactica salio elegida y su probabilidad dijo que no: asi se sabe si ayuda de verdad. Mueve la probabilidad hasta 10 puntos por situacion y personaje. Se guarda en `bt3_cpu_tactics_r133.txt` y el entrenador sin pantalla junta lo de todas las copias.
+- **Examen por bloques** (`cpu_r133_exam`): peleas emparejadas con y sin cada bloque; `tests/r133/judge.c` da el resultado.
+- El examen de los cinco bloques se hace despues de instalar; hasta entonces van todos encendidos y no se sabe cuanto ayuda cada uno.
+- **L3 en las peleas de CPU contra CPU.** Se empieza con la camara de espectador. Cada L3 pasa a la vista de un luchador en pie y, tras el ultimo, vuelve a la de espectador. Antes el cambio se hacia pero la camara nueva lo tapaba.
+- **Cierre al cargar a Raditz Gran Mono (353).** Su banco de voz viene cortado en el propio mod (280 KB de 473). Ahora se detecta y se usa la voz de reserva.
+- **Cierre al hablar algunos personajes de mods.** 829 archivos de modelo conservan el indice de los movimientos de boca, pero no todos sus datos. Las lineas danadas se descartan al cargar el modelo.
+- **Cierre al dibujar.** Visto una vez en unas 1000 peleas: la direccion de una lista de texturas aparece con un bit cambiado. Se comprueba y se rehace antes de usarla, y queda escrito en el registro. **La causa sigue sin conocerse.**
+
 ### Ronda 132: entrenar sin pantalla, combos que siguen y una camara para mirar (23-12-2026)
 
 - **Entrenar la CPU sin pantalla** (`port/tools/entrenar.py`, «Entrenar la CPU sin pantalla.bat»). Abre varias copias del juego sin ventana ni sonido, junta lo que aprende cada una y publica el resultado en el juego, solo con el juego cerrado. Con 3 copias, unas 600 peleas por hora (en pantalla, unas 100). Necesita Python. Se para cerrando la ventana y sigue otro dia donde lo dejo.

@@ -204,7 +204,7 @@ static void ct_l129_human(int i,BtlActJChr *c,int p,int a){AiL129Human *h;BtlAct
 
 /* ---- the fight ---- */
 static void ct_l129_reset(void){int i,k;for(i=0;i<CT_N;i++){sL129PrevTgt[i]=-1;sL129PrevAct[i]=0;sL129Opt[i]=-1;sL130MissT[i]=0;for(k=0;k<4;k++)sL129T[i][k].at=0;}ai_l129_zero(sL129In,(int)sizeof(sL129In));}
-static int ct_l129_testing(void){return ct_l129_allowed()&&ct_r97_tuning()&&Port_Setting("cpu_paired_ab",1);}
+static int ct_l129_testing(void){return !Port_Setting("cpu_r133_exam",0)&&ct_l129_allowed()&&ct_r97_tuning()&&Port_Setting("cpu_paired_ab",1);}
 static void ct_l129_assign(int i){extern int Port_AutoBattlePairPhase(void);int ph,old;if(i<0||i>=CT_N)return;
  sL129Mode[i]=sL129Meas[i]=0;if(!ct_l129_allowed()||Port_TargetHuman(i))return;
  ct_l129_load();old=ct_l132_champ();sL129Mode[i]=sL129Gen>0&&!ct_r97_tuning()?2:sL129Distrust&&!ct_r97_tuning()?old:1;if(!ct_l129_testing())return; /* Round 132: outside the training, the proven one */

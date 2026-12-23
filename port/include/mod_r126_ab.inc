@@ -25,7 +25,7 @@ static void ct_r126_save(void){FILE *f=fopen("bt3_cpu_r126.txt.tmp","w");int a,k
  for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++)if(sR126Tal[k][q][8]+sR126Tal[k][q][9])fprintf(f,"miss %d %d %d %d\n",k,q,sR126Tal[k][q][8],sR126Tal[k][q][9]); /* round 128: never began, touched nobody */
  if(fclose(f)==0){remove("bt3_cpu_r126.txt");rename("bt3_cpu_r126.txt.tmp","bt3_cpu_r126.txt");}}
 /* One thing is tested at a time: while this runs, the tuner and the round 101 test wait. */
-static int ct_r126_testing(void){ct_r126_load();return !Port_Setting("train_worker",0)&&ct_r97_tuning()&&Port_Setting("cpu_punish_r126",1)&&Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_ladder",7)>0&&Port_Setting("cpu_ladder_auto_battles",1)>1&&sR126Verdict==0;}
+static int ct_r126_testing(void){ct_r126_load();return !Port_Setting("cpu_r133_exam",0)&&!Port_Setting("train_worker",0)&&ct_r97_tuning()&&Port_Setting("cpu_punish_r126",1)&&Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_ladder",7)>0&&Port_Setting("cpu_ladder_auto_battles",1)>1&&sR126Verdict==0;}
 static void ct_r126_assign(int i){extern int Port_AutoBattlePairPhase(void);int ph;if(i<0||i>=CT_N)return;
  sR126On[i]=sR126Meas[i]=0;ct_r126_fighter_reset(i);if(!Port_Setting("cpu_punish_r126",1)||Port_NetActive()||BattleReplay_IsActive()||Port_TargetHuman(i))return;
  ct_r126_load();sR126On[i]=sR126Verdict>=0;if(!ct_r126_testing())return;

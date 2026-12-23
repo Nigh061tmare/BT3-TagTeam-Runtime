@@ -316,6 +316,25 @@ void ObjDraw_UploadTextures(ObjDrawObj *obj) {
 
     i = 0;
     file = obj->mdl.tex;
+#ifdef PORT
+    {
+        /* Round 133: seen once in some 1000 fights without a window: the pointer to the entries with its top bit set
+           by somebody else. It always lies behind the header it belongs to, so it can be made again from entOfs; a
+           header that makes no sense either is not drawn from. Said, to find who does it. */
+        extern void Port_TexTableBad(void *file, void *ent, u32 count, u32 entOfs, s32 fixed);
+        u32 ahead = (u32)file->ent - (u32)file;
+
+        if (ahead >= 0x2000000u) {
+            s32 sane = file->count > 0 && file->count <= 256 && file->entOfs >= 5 && file->entOfs < 0x100000u;
+
+            Port_TexTableBad(file, file->ent, file->count, file->entOfs, sane);
+            if (!sane) {
+                return;
+            }
+            file->ent = (TexEntry *)((u8 *)file + file->entOfs * 4);
+        }
+    }
+#endif
     first = obj->mdl.model->texFirst;
     count = obj->mdl.model->texCount;
     for (; i < file->count; i++) {

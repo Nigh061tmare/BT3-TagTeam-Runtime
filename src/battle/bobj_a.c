@@ -2637,6 +2637,20 @@ void BtlObj_BindTables(BObj *obj) {
     }
     for (i = 0; i < 100; i++) {
         mdl->lip[i] = BObjFile_GetEntry(&slot->file[0], base + 0x35 + i);
+#ifdef PORT
+        /* Round 133: many mod models keep the table of the lip lines without the lines: what lies there is another
+           part of the file, its key count is garbage and the last key is read far outside. Such a line is left out
+           (the mouth stays shut while it is said). A good one has 93 keys at the most. */
+        if (mdl->lip[i] != NULL && slot->file[0].size > 0) {
+            u32 at = (u32)((u8 *)mdl->lip[i] - (u8 *)slot->file[0].buf);
+            u32 room = (u32)slot->file[0].size;
+
+            if (at + 0x14 > room || mdl->lip[i]->count == 0 || mdl->lip[i]->count > 512 ||
+                at + 0x10 + mdl->lip[i]->count * 4u > room) {
+                mdl->lip[i] = NULL;
+            }
+        }
+#endif
     }
     if (slot->file[2].buf != NULL) {
         for (i = 0; i < 5; i++) {

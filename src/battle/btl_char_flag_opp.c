@@ -420,10 +420,15 @@ int Port_TakeoverHud(int who){int p;if(Port_NetActive()||BattleReplay_IsActive()
  return 0;
 }
 /* COM vs COM (nobody in the fight is a player's): L3 on any pad watches the next standing fighter, either team;
-   a watched fighter that goes down passes the view on. Not online or in a replay. */
+   a watched fighter that goes down passes the view on. Not online or in a replay.
+   Round 133: with the spectator camera on, the tour starts from it and comes back to it after the last fighter;
+   while a fighter is chosen (Port_ComViewChosen) the spectator camera stands aside. */
+s32 Port_ComViewChosen(void) {
+    return sComView >= 0 && sComView < BtlChar_GetCount() ? sComView : -1;
+}
 static void Port_UpdateComView(void) {
     extern u32 Port_PadPressed(s32 pad);
-    s32 count = BtlChar_GetCount(), k, pad, pressed = 0;
+    s32 count = BtlChar_GetCount(), k, pad, pressed = 0, tour, from;
 
     for (k = 0; k < count && k < PORT_FIGHTERS; k++) {
         if (Port_TargetHuman(k)) {
@@ -443,8 +448,14 @@ static void Port_UpdateComView(void) {
     if (!pressed && (sComView < 0 || !BtlChar_IsDead(BtlChar_Get(sComView)))) {
         return;
     }
+    tour = Port_Setting("spectator_camera", 1) != 0;
+    from = sComView >= 0 ? sComView : (tour ? -1 : 0);
     for (k = 1; k <= count; k++) {
-        s32 c = ((sComView < 0 ? 0 : sComView) + k) % count;
+        s32 c = (from + k) % count;
+        if (tour && pressed && from + k >= count) { /* past the last one: the spectator camera again */
+            sComView = -1;
+            return;
+        }
         if (!BtlChar_IsDead(BtlChar_Get(c))) {
             sComView = c;
             Port_SpectateLog(0, c, 2);

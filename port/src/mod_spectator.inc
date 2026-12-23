@@ -15,8 +15,9 @@ static ScState sSc;
 #define SC_TX .52f      /* half the picture's width and height at distance 1, of a 4:3 view */
 #define SC_TY .44f
 static float sc_wrap(float a){while(a>3.14159265f)a-=6.2831853f;while(a<-3.14159265f)a+=6.2831853f;return a;}
+extern int Port_ComViewChosen(void); /* round 133: L3 chose a fighter to watch */
 static int sc_on(void){void*w=Battle_GetWork();int i,n=tc_count();
- if(!w||gBtlSeq==NULL||n<2||Port_NetActive()||BattleReplay_IsActive()||Port_StoryActive()||BtlSeq_GetState()!=3||!Port_Setting("spectator_camera",1))return 0;
+ if(!w||gBtlSeq==NULL||n<2||Port_NetActive()||BattleReplay_IsActive()||Port_StoryActive()||BtlSeq_GetState()!=3||!Port_Setting("spectator_camera",1)||Port_ComViewChosen()>=0)return 0;
  for(i=0;i<n;i++)if(Port_TargetHuman(i))return 0;
  return 1;}
 void Port_SpectatorReset(void){if(sSc.frames)fprintf(stderr,"bt3: spectator camera: %d s, %d changes of subject, %d per cent of the time its own, %d per cent with both in the picture, %d per cent with a wall behind\n",sSc.ticks/30,sSc.shots,(int)((long long)sSc.frames*100/(sSc.ticks>0?sSc.ticks:1)),(int)((long long)sSc.inside*100/sSc.frames),(int)((long long)sSc.blocked*100/sSc.frames));

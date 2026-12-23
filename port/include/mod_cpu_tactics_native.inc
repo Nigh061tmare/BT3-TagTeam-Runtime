@@ -379,6 +379,7 @@ static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with 
 #include "ai_r130.h" /* Round 130: misses, training fights, what a lost test keeps */
 #include "ai_r129.h" /* Round 129: learning in three layers, the options, one against several (Neon, Gemini) */
 #include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
+static int ct_r133_on(int i,int blk);static int ct_r133_wall(int i);static int ct_r133_heavy(int a);static int ct_r133_b1_ok(int i,BtlActJChr *c,int cl);static int ct_r133_vanish_ok(int i,int ki,int rki);static void ct_r133_note(int who,int act);static void ct_r133_assign(int i);static void ct_r133_finish(int quit);static void ct_r133_report(FILE *f); /* Round 133 */
 static void ct_r126_fighter_reset(int i);static void ct_r126_tick(int i,BtlActJChr *c);static void ct_r126_assign(int i);static int ct_r126_testing(void);static void ct_r126_finish(int quit);static void ct_r126_report(FILE *f);
 #include "ai_r118.h" /* Round 118: reading by type and family with slow forgetting, the blocked-string window, the 1 v 1 matrix (Neon + Gemini) */
 static AiR118Read sR118R[CT_N];static AiR118BlockStr sR118Bs[CT_N];static int sR118On[CT_N];
@@ -608,6 +609,7 @@ static void ct_r117_report(void){int n=BtlChar_GetCount(),i,j,win=ct_r117_winner
   {int books=0,k2;for(k2=0;k2<CT_R117_BOOKS;k2++)books+=sR117Book[k2].fights>0;fprintf(f,"\nLIBROS DE RIVALES: la CPU recuerda como abren %d rivales (bt3_cpu_reads.txt)\n",books);}
   ct_r126_report(f); /* Round 126 */
   ct_l129_report(f); /* Round 129 */
+  ct_r133_report(f); /* Round 133 */
   h=fopen("bt3_crash_history.txt","r");if(h){char ln[256];while(fgets(ln,sizeof(ln),h))if(ln[0]=='='&&ln[1]=='='){int q,c2=0,h2=0;for(q=0;ln[q]&&ln[q+4];q++){if(ln[q]=='c'&&ln[q+1]=='r'&&ln[q+2]=='a'&&ln[q+3]=='s'&&ln[q+4]=='h')c2=1;if(ln[q]=='h'&&ln[q+1]=='a'&&ln[q+2]=='n'&&ln[q+3]=='g')h2=1;}crash+=c2;hang+=!c2&&h2;}fclose(h);}
   fprintf(f,"\nESTABILIDAD (peleas automaticas, historial completo): %d cierres por fallo y %d cuelgues, el juego volvio a abrirse solo (bt3_crash_history.txt)\n",crash,hang);}
  fclose(f);}
@@ -688,7 +690,7 @@ static int ct_act_ok(int who,int act){
  return 1;
 }
 static void ct_note(int who,int act){
- CtBrain *s;if(who<0||who>=CT_N)return;s=&sCtB[who];ct_r110_note(who,act); /* Round 110 */
+ CtBrain *s;if(who<0||who>=CT_N)return;s=&sCtB[who];ct_r110_note(who,act);ct_r133_note(who,act); /* Rounds 110, 133 */
  s->histAct[s->histPos&3]=act+1;s->histAt[s->histPos&3]=ct_now();s->histPos=(s->histPos+1)&3;
  if(ct_is_evasive(act)){if(s->lastEvade==act)s->evadeRun++;else{s->lastEvade=act;s->evadeRun=1;}}
 }
@@ -2585,6 +2587,8 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   if(!ct_melee_act(ea)||s->d>14.0f)return;
   ct_r110_obs(i,1); /* Round 110 */
   if(ct_md(i)){wg=55;wv=30;wsd=15;}else{wg=60;wv=10+5*ct_band(i);wsd=40-wv;}
+  if(ct_r133_on(i,1)){ /* Round 133: ki to spare, it slips more; a charged smash is not guarded but avoided */
+   if(ki>=45000){wv+=12;wg-=12;}if(ct_r133_heavy(ea)){int q=wg*6/10;wg-=q;wsd+=q/2;if(ki>=CT_KI_RESERVE)wv+=q-q/2;else wsd+=q-q/2;}}
   if(cid==277){wg=60;wv=40;wsd=0;} /* Raichi: guard or vanish, nothing else */
   {BtlActJMember *xm=BtlMember_GetActive(c);if((cid==652||(cid==754&&xm&&((xm->costume>=0&&xm->costume<=5&&xm->costume%3)||xm->costume==6)))){wg=45;wv=40;wsd=15;}} /* round 35: Shantsa too */ /* XXI the sorcerer slips away (his warriors fight) */
   if(charAi){
@@ -3071,6 +3075,7 @@ static void ct_b1(int i,BtlActJChr *c,BtlActJMember *m){
   else if(cl==0&&s->d<=25.0f&&(thr||corner)&&ct_chance(i,0xB12u,60)){want=k;w=0;}}
  if(want<0)return;
  {BtlActJGauge *bg=BtlMember_GetActiveGauge(c);if(bg&&ct_b1_class(c,want)!=2&&ct_r127_save_stock(i,m->chara,m->costume,ct_read(bg,20)))return;} /* round 127 */
+ if(!ct_r133_b1_ok(i,c,ct_b1_class(c,want))){s->b1Cd=now+45;return;} /* Round 133: stocks spent with a head */
  s->b1SlotCd[want]=now+ct_jit(i,0xB11u,w==1?600:(w==4||w==0)?450:900);s->b1Cd=now+ct_jit(i,0xB13u,150);
  act=BtlAct_GetSkillAction(c,want);BtlAct_SetQueue(c,0,act);ct_note(i,act);s->stB1++;s->b1Use[want]++;s->b1Last=want+1;if(w==3||w==5)s->boostAt=now?now:1;
  fprintf(stderr,"bt3: cpu brain: actor%d uses Blast 1 slot%d %s (%s)\n",i,want,kB1Kind[ct_b1_class(c,want)],why[w]);
@@ -3235,7 +3240,7 @@ static void ct_r28_moveset(int i,BtlActJChr *c,BtlActJMember *m){char b[260];int
  fprintf(stderr,"bt3: cpu moveset: actor%d %s:%s\n",i,nm?nm:"?",b);}
 static void ct_r28_watch(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int now=ct_now(),max=ct_read(g,4),n=BtlChar_GetCount(),k,nearN=0;
- if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;ct_r97_assign(i);ct_r101_assign(i);ct_r126_assign(i);ct_l129_assign(i);}
+ if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;ct_r97_assign(i);ct_r101_assign(i);ct_r126_assign(i);ct_l129_assign(i);ct_r133_assign(i);}
  s->stBand=ct_band(i);
  /* Round 34: a form change rescales the health: not damage taken (the report said 1453%) */
  if(m->chara!=s->stLastChara){s->stForms++;s->stLastChara=m->chara;}
@@ -3343,6 +3348,7 @@ static void ct_r29_learn_start(int who){CtBrain *s=&sCtB[who];int b;
  if(sLrTry[b]>=200){sLrTry[b]/=2;sLrOk[b]/=2;}sLrTry[b]++;s->lrBucket=b+1;}
 /* super token: allies do not stack Blast 2s on one rival within 4 s (MAX POWER ultimates excepted) */
 static int ct_r29_super_ok(int who,int mp){CtBrain *s;int t,now=ct_now();
+ if(ct_r133_on(who,3)&&ct_r133_wall(who))return 0; /* Round 133: never into a wall */
  if(who<0||who>=CT_N||mp)return 1;s=&sCtB[who];
  if(!s->sensed||s->tgt<0||s->tgt>=CT_N)return 1;t=s->tgt;
  /* Round 29b: no Blast 2 into all-contact armour unless the rival is busy (logged: 1 of 16 landed on Golden Freezer) */
@@ -3701,6 +3707,7 @@ static void ct_r101_finish(void){int i,any=0;
 #include "mod_r126_ab.inc" /* Round 126 */
 static int ct_r98_human(int i);
 #include "mod_r129_learn.inc" /* Round 129 */
+#include "mod_r133_tactics.inc" /* Round 133 */
 /* ---------------- Round 98: the player's habits ---------------- */
 static int ct_r98_human(int i){extern int Port_ActorHumanDriven(int);extern int Port_AutoBattleRunning(void);
  if(i<0||i>=BtlChar_GetCount()||Port_AutoBattleRunning())return 0;return Port_TargetHuman(i)||Port_ActorHumanDriven(i);}
@@ -3748,6 +3755,7 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
  ct_r101_finish(); /* Round 101 */
  ct_r126_finish(sR28Quit); /* Round 126 */
  ct_l129_finish(sR28Quit); /* Round 129 */
+ ct_r133_finish(sR28Quit); /* Round 133 */
  ct_r98_save(); /* Round 98 */
  for(i=0;i<CT_N;i++){CtBrain *s=&sCtB[i];int k,cbT=0,cbO=0;const char *nm;
   if(!s->r28At||(!sR28Quit&&i>=BtlChar_GetCount())){s->r28At=0;continue;} /* round 35: no fighter of an earlier fight (round 37: a fight left half way is reported from its own counters) */
@@ -3787,6 +3795,7 @@ static void ct_brain_tick(void){
   if(teams<=1){if(++sR28EndTicks>=90){ct_r110_end();ct_r111_report();ct_r28_report();}}else sR28EndTicks=0;}
  ct_fm_track(); /* Round 27am */
  ct_l129_track(); /* Round 129 */
+ ct_r133_track(); /* Round 133 */
  ct_r29_siege_all(); /* Round 29 */
  for(i=0;i<n&&i<CT_N;i++){
   BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g;BtlActJMember *m;CtBrain *s=&sCtB[i];
@@ -3805,6 +3814,7 @@ static void ct_brain_tick(void){
   ct_plan(i,c,g,m);
   ct_react_detect(i,c,m);
   if(s->reactKind&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
+  if(ct_r133_tick(i,c,g,m))continue; /* Round 133: a trick under way, or something just begun */
   ct_char_ai(i,c,g,m);
   ct_spacing(i,c,g,m);
   ct_super_eval(i);
@@ -3951,6 +3961,7 @@ int Port_CpuHitDefense(int def,int atk,int kind){
  /* Round 68 (BT3: a vanish chain is won by the one with more ki): no vanish into a chain it would lose. */
  if(!(kind&1)&&band>=2&&Port_Setting("cpu_vanish_by_ki",1)){BtlActJChr *ac=BtlChar_Get(atk);BtlActJGauge *ag=ac?BtlMember_GetActiveGauge(ac):0;
   if(ag&&!ai_vanish_chain_ok_ex(ki,ct_read(ag,12),s->hpPct,10)){static int saidV[CT_N];if(saidV[def]<6){saidV[def]++;fprintf(stderr,"bt3: cpu brain: actor%d does not vanish actor%d's attack: it would lose the chain (ki %d vs %d)\n",def,atk,ki,ct_read(ag,12));}return 0;}} /* Round 78 */
+ if(!(kind&1)){BtlActJChr *ac=BtlChar_Get(atk);BtlActJGauge *ag=ac?BtlMember_GetActiveGauge(ac):0;if(ag&&!ct_r133_vanish_ok(def,ki,ct_read(ag,12)))return 0;} /* Round 133 */
  {static const int cap[5]={0,0,1,2,3}; /* Round 28: a run of reads within 3 s is capped per difficulty */
   if(now-s->readRunAt>90||now<s->readRunAt)s->readRun=0;if(s->readRun>=cap[band])return 0;}
  if((kind&1)&&m->chara==277)return 0; /* Raichi never trades blows */

@@ -193,6 +193,13 @@ int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
     return 0;
 }
 /* Round 34: a model file whose table points past its end (src/battle/bobj_a.c leaves the entry out) */
+void Port_TexTableBad(void *file, void *ent, unsigned count, unsigned entOfs, int fixed) {
+    static int said;
+    if (said++ < 20) {
+        fprintf(stderr, "bt3: texture table %p: entries at %p, count %u, offset 0x%X: %s\n", file, ent, count, entOfs,
+                fixed ? "made again" : "not drawn");
+    }
+}
 void Port_ModelEntryBad(int id, int entry, unsigned off, int size) {
     fprintf(stderr, "bt3: model file %d: entry %d points past the file (0x%X of 0x%X bytes): left out\n", id, entry, off, size);
 }

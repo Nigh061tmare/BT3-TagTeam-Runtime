@@ -725,10 +725,27 @@ int Port_AiDonorChara(int chara) {
     if (chara >= 0 && chara <= 160) return chara;
     return 0;
 }
+/* Round 133: a voice bank whose own header asks for more bytes than the file has (the one of the Great Ape Raditz,
+   353, is cut at 280 KB of 473 in the mod itself): its sample table was read from whatever lay behind it. 1: whole. */
+static int r133_bank_whole(int entry){
+ static signed char known[88];
+ char path[700];unsigned char h[20];FILE *fp;long n;unsigned end;int k=entry/26;
+ if(k<0||k>=88)return 1;
+ if(known[k])return known[k]>0;
+ known[k]=1;
+ snprintf(path,sizeof(path),"%s/dlc/%05d.bin",root_dir(),entry);
+ fp=fopen(path,"rb");if(!fp)return 1;
+ if(fread(h,1,20,fp)==20){
+  end=h[16]|h[17]<<8|h[18]<<16|(unsigned)h[19]<<24;
+  fseek(fp,0,SEEK_END);n=ftell(fp);
+  if(n>16&&end>(unsigned)n){known[k]=-1;fprintf(stderr,"bt3: voice bank %d is cut (%ld of %u bytes): the stand-in voice is used\n",entry,n,end);}
+ }
+ fclose(fp);return known[k]>0;
+}
 int Port_Beta8VoiceFileId(int chara,int language){
 if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
  if(chara==449||chara==450||chara==431||chara==432||chara==433||chara==384)return -1;
- if(chara>=330&&chara<=417)return Port_Beta25FileIdDirect(chara-330+165,0,0,6);
+ if(chara>=330&&chara<=417)return r133_bank_whole((chara-330)*26+23)?Port_Beta25FileIdDirect(chara-330+165,0,0,6):-1;
  if(chara>=418&&chara<=450){
   int slot=b25_stock_slot(chara);
   int leg=(language?0xC7B:0xBDA)+slot;
