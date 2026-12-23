@@ -511,3 +511,42 @@ Reglas y primer codigo de Neon (`mech_r128.h`, `ai_r128.h`), adaptados al port: 
 - **Peleas automaticas:** las igualadas se sortean por vida, poder, mejor forma y mecanica, y en equipos por el numero de luchadores. Antes solo se miraba el poder y el mismo bando gano 16 de 17 repeticiones. Opcion `auto_battles_even`.
 - Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r128/`.
 - Pendiente: topes de Bergamo y Black traje 6, tiempos de castigo y correccion por historial, cuando haya peleas nuevas que medir.
+
+### Ronda 129: la CPU aprende pelea a pelea, la ira de Gohan y un solo marco de barras (23-12-2026)
+
+Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.h`, `mech_r129.h`, `hud_r129.h`), adaptados al port.
+
+- **Aprendizaje en tres capas** (`mod_r129_learn.inc`, opcion `cpu_learn_r129`). De cerca, la CPU elige entre ocho opciones: tanteo, combo corto, combo largo, golpe cargado, agarre, rafaga de ki, tecnica o esquivar. A media distancia, entre dash, ki y tecnica.
+  - Dentro de la pelea: lo que ese rival suele responder en cada situacion. Se nota en 4 o 5 respuestas.
+  - Entre peleas: lo que da cada opcion segun el tipo de luchador, el estado del rival y la distancia, mas la diferencia propia de cada personaje. Cada eleccion se puntua a los 2,5 s con la vida quitada menos la perdida.
+  - Contra personas: que hace cada mando al abrir, al defenderse, al salir de un golpe y con poca vida. No se mezcla con las peleas de CPU contra CPU.
+  - Cuanto mas alta la dificultad, mas usa lo aprendido. En Muy facil, nada.
+- **Campeon contra aspirante:** en las peleas automaticas repetidas, un bando usa lo que se esta aprendiendo y el otro la version campeona. Si la prueba secuencial dice que es mejor, pasa a ser la campeona; si es peor, se vuelve atras. La primera campeona es la CPU de la ronda 128. Corre a la vez que la prueba de castigos de la ronda 126.
+- **Archivos:** `bt3_cpu_learn_r129.txt` y `bt3_cpu_champion_r129.txt`. El resumen sale en `bt3_cpu_informe.txt`.
+- **Historial de combos por personaje:** cada pelea recortaba un 10 % a todos los personajes con mas de 20 intentos, hubieran peleado o no. Ahora solo a los que pelean y a partir de 200. Al empezar se usan hasta 24 intentos (antes 10).
+- **Combos:** entra enseguida si el rival esta tocado y cerca. Ya no lanza la ruta a ciegas contra un rival que ataca: puede esquivar o cubrirse.
+- **MAX POWER:** la IA original, el agarre y el choque de rayos tambien respetan el freno del Blast 2. Si faltan 10 unidades de ki o menos para el Ultimate, se dan por buenas.
+- **Uno contra varios:** la ventaja del que va solo en el sorteo sube y se corrige con lo que van ganando. Va antes a por el rival con menos vida y, con dos rivales encima, usa combos mas cortos y esquiva mas.
+- **Aparcados:** el ajustador (7 variantes, ninguna aceptada; `cpu_tuner`) y las tacticas de la ronda 101 (`cpu_r101_use`).
+- **Ira de Gohan** (`mod_r129_gohan.inc`, opcion `mech_gohan_rage`). Sustituye al aumento fijo de la Habilidad 2.
+  - La barra sube con los golpes que recibe y da (un ataque cuenta una vez), con cada companero caido (mas si es Piccolo, Goku, Krilin, Videl, Goten, Chi-Chi o Pan) y con la Habilidad 2 (+35 %; desde el 65 %, estalla). Con menos del 40 % de vida sube el doble. Baja despacio si no hay accion.
+  - Al llenarse, estalla. Como mucho tres veces por pelea, con 10 s de descanso.
+
+  | Gohan | Mientras carga | Estallido | Dano recibido | Duracion |
+  |---|---|---|---|---|
+  | Nino | hasta +6 % | +36 % | -5 % | 10 s |
+  | Joven, SSJ | hasta +5 % | +33 % | -5 % | 12 s |
+  | Joven SSJ2 | hasta +5 % | +34 % (tecnicas +8) | -8 % | 12 s |
+  | Futuro | hasta +5 % | +34 % | -8 % | 13 s |
+  | Adulto, GT | hasta +4 % | +24 % | -5 % | 13 s |
+  | U.20, FnF, Super | hasta +4 % | +26 % | -5 % | 13 s |
+  | Gran Saiyaman | hasta +3 % | +20 % | -5 % | 12 s |
+  | SSJ4 | hasta +4 % | +22 % | -5 % | 12 s |
+  | Definitivo | hasta +6 % | +24 % | -8 % | 16 s |
+  | Bestia | hasta +6 % | +32 % (tecnicas +8) | -10 % | 15 s |
+
+  - Entran cinco Gohan que no tenian mecanica: 284, 246, 250, 613 y 723.
+- **Barras:** la mecanica (o el Kaioken) y el aguante de la forma van en un solo marco: arriba la barra gruesa, debajo una linea fina y un unico texto con lo mas urgente. Opcion `hud_one_frame`. Goku Black tiene barra de Zenkai.
+- **Cierre en Combate libre:** un luchador con los datos danados ya no cierra el juego al leer sus parametros.
+- Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r129/`: reglas puras (32), cerebro real de la CPU (10) y Gohan (6).
+- Pendiente de medir: que la CPU gane mas con esto. Las pruebas demuestran que aprende y que guarda bien lo aprendido; si pelea mejor lo dira la prueba de campeon contra aspirante.

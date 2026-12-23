@@ -164,8 +164,19 @@ static void mh_bar_fx(ImDrawList *d,int fx,ImVec2 lo,float fe,float H,float k,fl
 /* Round 119: a mechanic's bar (Port_MechHud): the wear bar's frame, the character's / form's colours and effect, its
    name, value and the power it gives; a top (Moro 450, Ego 200) fills once, the rest count laps of 100 (each lap a
    brighter ring of marks). */
+#include "hud_r129.h" /* Round 129 */
 struct MhMechLook{unsigned char r0,g0,b0,r1,g1,b1,fx;};
-static const MhMechLook kMhMech[8][3]={
+static const MhMechLook kMhGohan[6]={{255,110,20,255,190,90,2},{215,120,15,255,215,110,2},{40,95,185,140,210,255,1},{170,60,25,255,150,85,2},{165,175,205,250,252,255,3},{140,20,75,255,130,190,1}}; /* round 129: child, teen, Future, adult, Ultimate, Beast */
+/* Round 129: the form's stamina as a thin line under the bar of the mechanic (or the Kaioken). */
+static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t){
+ const float W=58*k,H=2*k;float f=mh_clamp(a.wearBar/1000.f),x=cx-W*.5f;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<27?a.wearStyle:0];bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
+ d->AddRectFilled(ImVec2(x-1*k,y-.8f*k),ImVec2(x+W+1*k,y+H+.8f*k),IM_COL32(8,6,12,205),1.5f*k);
+ if(f>0)d->AddRectFilled(ImVec2(x,y),ImVec2(x+W*f,y+H),a.wearWarn==2?IM_COL32(255,60,60,blink?140:255):a.wearWarn==1?IM_COL32(255,150,50,250):IM_COL32(L.r1,L.g1,L.b1,225),1*k);
+ if(a.wearWarn==2)mh_text(d,ImVec2(cx+W*.5f+4*k,y-3*k),7*k,IM_COL32(255,70,70,blink?150:255),"!",true);
+}
+static HudR129 mh_frame(const FpActor &a){return hud_r129(Port_Setting("hud_one_frame",1),a.mechKind,a.kaioken,a.kaiokenLock>0,a.kaiokenTension,a.wearBar,a.wearWarn);}
+static const char *mh_wear_text(int which,bool es){return which==HUD_R129_WEAR_CRIT?(es?"¡FORMA AL LÍMITE!":"FORM GIVING WAY!"):(es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT");}
+static const MhMechLook kMhMech[10][3]={
  {{0,0,0,0,0,0,0},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},
  {{70,25,120,170,255,120,2},{20,110,105,150,255,210,2},{95,150,20,235,255,140,4}},      /* Moro: old (purple->green), young, full power */
  {{120,10,20,255,190,60,2},{150,20,40,255,120,90,5},{110,0,60,255,90,200,2}},            /* Gomah: base, demon, Eye */
@@ -174,19 +185,25 @@ static const MhMechLook kMhMech[8][3]={
  {{200,200,200,255,236,120,3},{220,40,30,255,230,120,5},{0,0,0,0,0,0,0}},                /* Saitama: normal (white->gold), Serious (red) */
  {{90,140,30,200,255,90,4},{40,150,200,180,255,255,3},{160,160,200,255,255,255,3}},      /* Shaggy: low %, 50 %, 100 % */
  {{30,120,80,140,255,200,2},{70,60,90,160,140,190,0},{0,0,0,0,0,0,0}},                    /* round 124: Hildegarn (spectral green), cracked (dim violet) */
+ {{0,0,0,0,0,0,0},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                                       /* round 129: Gohan (kMhGohan) */
+ {{120,40,150,240,110,185,2},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                           /* round 129: Black (violet -> rose) */
 };
 static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t,bool effects,int actor,bool es){
- static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=7?a.mechKind:0;if(!kd)return 0;
- int st=a.mechStyle<0?-1:a.mechStyle>2?0:a.mechStyle;MhMechLook L=st<0?MhMechLook{235,150,0,255,215,90,0}:kMhMech[kd][st];if(!L.r1&&!L.g1)L=kMhMech[kd][0];
+ static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=9?a.mechKind:0;if(!kd)return 0;
+ int st=a.mechStyle<0?-1:a.mechStyle>2?0:a.mechStyle;MhMechLook L=st<0?MhMechLook{235,150,0,255,215,90,0}:kMhMech[kd][st];if(kd==8&&st>=0)L=kMhGohan[a.mechStyle<6?a.mechStyle:0];if(!L.r1&&!L.g1)L=kMhMech[kd][0];
+ HudR129 fr=mh_frame(a);const float under=fr.host==1?3.4f*k:0;int gPhase=kd==8?a.mechAux&15:0,gLeft=kd==8?a.mechAux>>4:0; /* round 129 */
  int laps=0;float f;
  if(a.mechMax>0)f=mh_clamp((float)a.mechVal/a.mechMax);else{laps=a.mechVal/100;f=(a.mechVal%100)/100.f;if(laps>0&&f<.01f){f=1;laps--;}}
  if(kd==5||kd==6)f=mh_clamp(a.mechAux/1000.f); /* Saitama / Shaggy: their own 0..1000 */
- bool full=f>=.999f&&a.mechMax>0;float pulse=.75f+.25f*sinf(t*(full?10:5));
+ if(kd==8)f=mh_clamp(a.mechVal/1000.f);
+ bool full=(f>=.999f&&a.mechMax>0)||gPhase==1;float pulse=.75f+.25f*sinf(t*(full?10:5));
  ImU32 c0=IM_COL32(L.r0,L.g0,L.b0,240),c1=IM_COL32(L.r1,L.g1,L.b1,245);
  if(laps>0){int g=laps>4?4:laps;c0=IM_COL32(L.r0+(255-L.r0)*g/10,L.g0+(255-L.g0)*g/10,L.b0+(255-L.b0)*g/10,245);}
  mh_state_bar(d,cx,y+10*k,k,f,c0,full?IM_COL32(255,255,255,255):c1,&tr[ai],false,t,1.f);
  if(effects&&f>0)mh_bar_fx(d,L.fx,ImVec2(cx-29*k,y+10*k),cx-29*k+58*k*f,4.2f*k,k,t,ai,IM_COL32(L.r1,L.g1,L.b1,255),1.f);
- for(int j=0;j<laps&&j<10;j++){float x=cx-29*k+j*4*k;d->AddCircleFilled(ImVec2(x+1.5f*k,y+16.5f*k),1.3f*k,IM_COL32(L.r1,L.g1,L.b1,(int)(255*pulse)),8);} /* a pip per lap */
+ for(int j=0;j<laps&&j<10;j++){float x=cx-29*k+j*4*k;d->AddCircleFilled(ImVec2(x+1.5f*k,y+16.5f*k+under),1.3f*k,IM_COL32(L.r1,L.g1,L.b1,(int)(255*pulse)),8);} /* a pip per lap */
+ for(int j=0;j<3&&kd==8;j++)d->AddCircleFilled(ImVec2(cx+(j-1)*6*k,y+16.9f*k+under),1.4f*k,j<gLeft?IM_COL32(L.r1,L.g1,L.b1,245):IM_COL32(60,55,60,200),8); /* the bursts he has left */
+ if(fr.host==1)mh_wear_line(d,a,cx,y+15.6f*k,k,t);
  char s[96];const char *nm;
  switch(kd){
   case 1:nm=es?"ABSORCIÓN":"ABSORPTION";snprintf(s,sizeof(s),"%s %d/%d  +%d%%",nm,a.mechVal,a.mechMax,a.mechPct);break;
@@ -195,9 +212,14 @@ static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k
   case 4:snprintf(s,sizeof(s),es?"EGO %d/%d  +%d%%":"EGO %d/%d  +%d%%",a.mechVal,a.mechMax,a.mechPct);break;
   case 5:snprintf(s,sizeof(s),es?"%s %d%%  ·  %d%% DEL RIVAL":"%s %d%%  ·  %d%% OF RIVAL",st==1?(es?"MODO SERIO":"SERIOUS MODE"):(es?"ADAPTACIÓN":"ADAPTATION"),a.mechAux/10,a.mechPct);break; /* round 123 */
   case 7:if(a.mechStyle==1)snprintf(s,sizeof(s),"%s",es?"RUEDA ROTA":"WHEEL CRACKED");else snprintf(s,sizeof(s),es?"ADAPTACIÓN  ·  RESISTE %d%%":"ADAPTATION  ·  SHRUGS %d%%",a.mechPct);break; /* round 124: Hildegarn */
+  case 8:{static const char *const n0[3][2]={{"RAGE","IRA"},{"POTENTIAL","POTENCIAL"},{"BEAST","BESTIA"}},*const n1[3][2]={{"RAGE UNLEASHED!","¡IRA DESATADA!"},{"POTENTIAL UNLEASHED!","¡POTENCIAL LIBERADO!"},{"BEAST UNLEASHED!","¡BESTIA DESATADA!"}};int g=a.mechStyle==4?1:a.mechStyle==5?2:0;
+   if(gPhase==1)snprintf(s,sizeof(s),"%s  +%d%%",n1[g][es],a.mechPct);else if(gPhase==2)snprintf(s,sizeof(s),es?"%s · RECUPERANDO":"%s · RECOVERING",n0[g][es]);
+   else if(a.mechPct>0)snprintf(s,sizeof(s),"%s %d%%  +%d%%",n0[g][es],a.mechVal/10,a.mechPct);else snprintf(s,sizeof(s),"%s %d%%",n0[g][es],a.mechVal/10);break;} /* round 129: Gohan */
+  case 9:if(a.mechMax>0)snprintf(s,sizeof(s),"ZENKAI %d/%d  +%d%%",a.mechVal,a.mechMax,a.mechPct);else snprintf(s,sizeof(s),"ZENKAI %d  +%d%%",a.mechVal,a.mechPct);break; /* round 129: Goku Black */
   default:{static const char *const ph[5]={"1%","3%","10%","50%","100%"};int p=a.mechVal>=0&&a.mechVal<5?a.mechVal:0;snprintf(s,sizeof(s),es?"SHAGGY AL %s  ·  %d%% DEL RIVAL":"SHAGGY AT %s  ·  %d%% OF RIVAL",ph[p],a.mechPct);}
  }
- mh_text(d,ImVec2(cx,y+1*k),6.4f*k,IM_COL32((int)(L.r1*pulse+255*(1-pulse)),(int)(L.g1*pulse+255*(1-pulse)),(int)(L.b1*pulse+255*(1-pulse)),250),s,true,170*k);
+ if(fr.host==1&&fr.text!=HUD_R129_OWN)mh_text(d,ImVec2(cx,y+1*k),6.6f*k,fr.text==HUD_R129_WEAR_CRIT?IM_COL32(255,(int)(110*pulse),(int)(110*pulse),255):IM_COL32(255,165,80,245),mh_wear_text(fr.text,es),true,150*k);
+ else mh_text(d,ImVec2(cx,y+1*k),6.4f*k,IM_COL32((int)(L.r1*pulse+255*(1-pulse)),(int)(L.g1*pulse+255*(1-pulse)),(int)(L.b1*pulse+255*(1-pulse)),250),s,true,170*k);
  mh_mech_bar_wheel_hook(d,a,cx,y,k,t,effects,actor); /* round 124 */
  return 22*k;
 }
@@ -278,8 +300,11 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   else snprintf(kk,sizeof(kk),"%s x%d",kn,a.kaioken);}
   float pulse=a.kaioken>=10?.75f+.25f*sinf(t*10):1.f;
   {int g=a.kaioken>=100?255:a.kaioken>=40?150:70; /* round 49: white-hot from x100, brighter from x40 */
-   mh_text(d,ImVec2(c.x,y),(a.kaioken>=40?9.f:a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(g*pulse),(int)((g-10)*pulse),255),kk,true,130*k);}
-  if(a.kaiokenSore>0){bool es=sMhConfig.es;mh_text(d,ImVec2(c.x,y+19*k),6*k,IM_COL32(255,170,120,235),es?"Cuerpo resentido":"Body sore",true,110*k);} /* round 49: the consequence of coming down (round 119: under the step marks) */
+   const HudR129 fr=mh_frame(a);/* round 129: one frame */
+   if(fr.host==2)mh_wear_line(d,a,c.x,y+14.5f*k,k,t);
+   if(fr.host==2&&fr.text!=HUD_R129_OWN)mh_text(d,ImVec2(c.x,y),6.8f*k,fr.text==HUD_R129_WEAR_CRIT?IM_COL32(255,90,90,255):IM_COL32(255,165,80,245),mh_wear_text(fr.text,sMhConfig.es),true,130*k);
+   else mh_text(d,ImVec2(c.x,y),(a.kaioken>=40?9.f:a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(g*pulse),(int)((g-10)*pulse),255),kk,true,130*k);}
+  if(a.kaiokenSore>0){bool es=sMhConfig.es;mh_text(d,ImVec2(c.x,y+(mh_frame(a).host==2?21.6f:19.f)*k),6*k,IM_COL32(255,170,120,235),es?"Cuerpo resentido":"Body sore",true,110*k);} /* round 49: the consequence of coming down (round 119: under the step marks) */
   { /* round 119: the strain as a state bar (the wear bar's frame), Kaioken red (Blue Kaioken blue to red), heat rising
        off it, white-hot and pulsing from 85 %, and a mark per step reached on the way to the fighter's top */
    static float trK[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.kaiokenTension/1000.f);
@@ -288,7 +313,7 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
    mh_state_bar(d,c.x,y+9*k,k,f,c0,c1,&trK[ai],hot,t,1.f);
    if(effects&&f>0)mh_bar_fx(d,5,ImVec2(c.x-29*k,y+9*k),c.x-29*k+58*k*f,4.2f*k,k,t,ai,IM_COL32(255,150,90,255),1.f);
    {static const int st[6]={2,10,20,50,100,200};int top=a.kaiokenTop>1?a.kaiokenTop:a.kaioken,n=0;for(int j=0;j<6;j++)if(st[j]<=top)n++;
-    for(int j=0;j<n;j++){float x=c.x-(n-1)*3.5f*k+j*7*k;bool on=a.kaioken>=st[j];d->AddCircleFilled(ImVec2(x,y+16.5f*k),(on?1.5f:1.f)*k,on?IM_COL32(255,(int)(120+100*(j==n-1?hp:0)),80,250):IM_COL32(110,40,40,200),8);}}}
+    for(int j=0;j<n;j++){float x=c.x-(n-1)*3.5f*k+j*7*k;bool on=a.kaioken>=st[j];d->AddCircleFilled(ImVec2(x,y+(mh_frame(a).host==2?19.1f:16.5f)*k),(on?1.5f:1.f)*k,on?IM_COL32(255,(int)(120+100*(j==n-1?hp:0)),80,250):IM_COL32(110,40,40,200),8);}}}
  }
  else if(a.kaiokenLock>0&&a.kaiokenTop>0){ /* round 49: out of x100 / x200 the Kaioken is locked: say for how long */
   bool es=sMhConfig.es;bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;char kk[48];
@@ -311,7 +336,7 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
    y-=12*k;}
   else if(a.speedKind==4||a.speedKind==5){snprintf(sb,sizeof(sb),a.speedKind==4?(es?"Tiempo listo en %ds":"Time ready in %ds"):(es?"Velocidad lista en %ds":"Speed ready in %ds"),a.speedCd);
    mh_text(d,ImVec2(c.x,y),6*k,IM_COL32(190,160,230,220),sb,true,130*k);y-=10*k;}
-  if(a.wearBar>=0){ /* round 114: amber -> orange -> red, softer while the form is fresh, a trail of what was just lost */
+  if(a.wearBar>=0&&!mh_frame(a).host){ /* round 114: amber -> orange -> red, softer while the form is fresh, a trail of what was just lost */
    static float trW[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.wearBar/1000.f),al=f>.6f?.62f:1.f;bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
    ImU32 c0,c1;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<27?a.wearStyle:0]; /* round 115: the form's own colours */
    if(a.wearWarn==2){c0=IM_COL32(170,10,25,blink?150:255);c1=IM_COL32((L.r1+255*2)/3,(L.g1+60*2)/3,(L.b1+60*2)/3,blink?150:255);} /* critical: red, a hint of the form */
@@ -326,7 +351,7 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
  }
  if(a.mechKind){ /* round 119: the mechanic's bar, above the Kaioken / speed / wear bars */
   bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;bool kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0);
-  float y=c.y-r-((rv?44:28)+(kk?20:0)+(a.wearBar>=0?20:0)+(a.speedKind?14:0)+12)*k;
+  float y=c.y-r-((rv?44:28)+(kk?20:0)+(a.wearBar>=0?(mh_frame(a).host?4:20):0)+(a.speedKind?14:0)+12)*k;
   mh_mech_bar(d,a,c.x,y,k,t,effects,actor,sMhConfig.es);}
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}

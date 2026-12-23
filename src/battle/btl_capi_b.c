@@ -739,7 +739,7 @@ s32 BtlCharApi_GetParamUnk14(s32 objId) {
     BtlCapiBChr *chr = BtlChar_FindByObjId(objId);
 
     if (chr != NULL) {
-        return BtlChar_GetObj(chr)->param->unk14;
+        return BtlChar_GetObj(chr)->param ? BtlChar_GetObj(chr)->param->unk14 : 0;
     }
     return 0;
 }
@@ -749,7 +749,7 @@ s32 BtlCharApi_GetParamFlags(s32 objId) {
     BtlCapiBChr *chr = BtlChar_FindByObjId(objId);
 
     if (chr != NULL) {
-        return BtlChar_GetObj(chr)->param->flags;
+        return BtlChar_GetObj(chr)->param ? BtlChar_GetObj(chr)->param->flags : 0;
     }
     return 0;
 }
@@ -759,7 +759,7 @@ s32 BtlCharApi_GetParamUnk18(s32 objId) {
     BtlCapiBChr *chr = BtlChar_FindByObjId(objId);
 
     if (chr != NULL) {
-        return BtlChar_GetObj(chr)->param->unk18;
+        return BtlChar_GetObj(chr)->param ? BtlChar_GetObj(chr)->param->unk18 : 0;
     }
     return 0;
 }
@@ -1114,7 +1114,7 @@ s32 BtlCharApi_GetParamByte2(s32 objId) {
     BtlCapiBChr *chr = BtlChar_FindByObjId(objId);
 
     if (chr != NULL) {
-        return BtlChar_GetObj(chr)->param->unk2;
+        return BtlChar_GetObj(chr)->param ? BtlChar_GetObj(chr)->param->unk2 : 0;
     }
     return 0;
 }

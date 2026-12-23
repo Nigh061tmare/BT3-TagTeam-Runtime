@@ -41,6 +41,11 @@ static int sBlackZenkai[EXH_N], sBlackLastMilestone[EXH_N];
 static int sSkillRegenLeft[EXH_N], sSkillRegenPerTick[EXH_N], sSkillRegenAcc[EXH_N], sSkillRegenKiEnd[EXH_N];
 static int sSkillRegenUses[EXH_N]; /* round 53: regenerations used this fight (the CPU: at most 2) */
 static int sGohanRageTicks[EXH_N], sGohanRageAtkPct[EXH_N], sGohanRageSuperPct[EXH_N], sGohanRageKi[EXH_N];
+#include "mech_r129.h" /* Round 129: Gohan's anger (Neon, Gemini) */
+static MechR129Gohan sR129G[EXH_N]; static unsigned sR129Seen[EXH_N]; static int sR129Last[EXH_N];
+static void r129_hit(int i, int taken, int other, int pct); static int r129_skill(int i, BtlActJChr *c, int cid);
+static void r129_tick(int i, BtlActJChr *c, BtlActJGauge *g, int cid); static int r129_dmg_pct(int i, int cid, int tech);
+static int r129_guard_pct(int i, int cid); static int r129_want(int i, int cid, int hp_pct); static void r129_hud(int i, int cid, int *o);
 static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
 /* Round 93/94: Hit's time (skip: his own clock at x2 and the rival unaware; lag: the rival's clock slowed), Pure
    Progress stacks, Dyspo's light speed step. */
@@ -1278,7 +1283,11 @@ void Port_MechHud(int actor, int *o) {
     } else if (ue_is_chara(m->chara)) {
         int e = sUeEgo[actor];
         o[0] = 4; o[1] = e; o[2] = 200; o[3] = e * 3 / 4; o[4] = 0; o[5] = e >= 50;
-    } else Port_R120MechHud(actor, m->chara, o);
+    } else if (black_is_chara(m->chara)) { /* round 129 */
+        int z = sBlackZenkai[actor], p = m->costume == 5 ? z / 2 : z * 2 / 5;
+        o[0] = 9; o[1] = z; o[2] = m->costume == 5 ? 0 : m->chara == 357 ? 180 : 120; o[3] = p > 90 && m->costume != 5 ? 90 : p; o[4] = 0;
+    } else if (mech_r129_tier(m->chara)) r129_hud(actor, m->chara, o); /* round 129 */
+    else Port_R120MechHud(actor, m->chara, o);
     r124_hud(actor, m->chara, o);
     if (o[0] && !Port_Setting("hud_form_wear_colors", 1)) o[4] = -1; /* one colour for everyone */
 }
@@ -1318,6 +1327,7 @@ void Port_BodyChangeSwapState(int a, int b) {
     BC_SW(sGanosFrame);
     BC_SW(sGanosGrowth10);
     BC_SW(sGohanRageAtkPct);
+    BC_SW(sR129G); BC_SW(sR129Seen); BC_SW(sR129Last); /* round 129 */
     BC_SW(sGohanRageKi);
     BC_SW(sGohanRageSuperPct);
     BC_SW(sGohanRageTicks);
@@ -1403,6 +1413,7 @@ void Port_FormExhaustionReset(void) {
         sSkillRegenUses[i] = 0;
         sGohanRageTicks[i] = 0;
         sGohanRageAtkPct[i] = 0;
+        mech_r129_reset(&sR129G[i]); sR129Seen[i] = 0; sR129Last[i] = 0; /* round 129 */
         sGohanRageSuperPct[i] = 0;
         sGohanRageKi[i] = 0;
         sHitCleanHits[i] = 0;
@@ -1847,6 +1858,7 @@ void Port_OnSkillApply(void *chrPtr, int slot) {
         return;
     }
     int atk = 0, sup = 0, kiTick = 0, ticks = 0;
+    if (r129_skill(p, c, m->chara)) return; /* round 129 */
     if (gohan_rage_spec(m->chara, &atk, &sup, &kiTick, &ticks)) {
         sGohanRageTicks[p] = ticks;
         sGohanRageAtkPct[p] = atk;
@@ -1921,11 +1933,14 @@ static void small_regen_tick(int i, int cid, BtlActJGauge *g, int maxHp) {
 }
 
 int Port_CpuGohanRageWant(int actor) {
+    int w129;
     if (actor < 0 || actor >= EXH_N || sGohanRageTicks[actor] > 0) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
     BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
     if (!m || !g || g->health <= 0) return 0;
+    w129 = r129_want(actor, m->chara, ct_read(g, 4) > 0 ? (int)((long long)g->health * 100 / ct_read(g, 4)) : 100);
+    if (w129 >= 0) return w129; /* round 129 */
     if (!gohan_rage_spec(m->chara, NULL, NULL, NULL, NULL)) return 0;
     int maxHp = *(int *)((unsigned char *)g + 4);
     return maxHp > 0 && g->health < (maxHp * 85) / 100;
@@ -1941,6 +1956,7 @@ int Port_CpuAggressiveBoost(int actor) {
     if (ue_is_chara(m->chara) && (sUeEgo[actor] >= 50 || (maxHp > 0 && g->health * 2 < maxHp))) return 1;
     if (black_is_chara(m->chara) && (sBlackZenkai[actor] >= 50 || (maxHp > 0 && g->health * 2 < maxHp))) return 1;
     if (sGohanRageTicks[actor] > 0) return 1;
+    if (mech_r129_tier(m->chara) && sR129G[actor].phase == MECH_R129_BURST) return 1; /* round 129 */
     if (m->chara == 428 && (sHitCleanHits[actor] >= 6 || sHitVanishTicks[actor] > 0) && sHitTimeSkipCd[actor] == 0) return 1;
     return 0;
 }
@@ -2134,6 +2150,10 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 if (pct > 35) pct = 35;
                 amount = (int)((long long)amount * (100 + pct) / 100);
             }
+            {
+                int g129 = r129_dmg_pct(hitIdx, am->chara, BtlAct_GetCurrentClass(ac) >= 2); /* round 129 */
+                if (g129 > 0) amount = (int)((long long)amount * (100 + g129) / 100);
+            }
             if (sGohanRageTicks[hitIdx] > 0) {
                 int gPct = sGohanRageAtkPct[hitIdx];
                 if (am->chara == 159 || am->chara == 160 || am->chara == 163 || am->chara == 281 || am->chara == 561) {
@@ -2178,6 +2198,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (defSide >= 0 && defSide < EXH_N && sDyTier[defSide] > 0) /* round 94: light speed burns his body */
         amount = (int)((long long)amount * (100 + ai_r113_dy_taken_pct(sDyTier[defSide])) / 100);
     int preDefAmount = amount;
+    if (dm && r129_guard_pct(defSide, dm->chara) > 0) amount = (int)((long long)amount * (100 - r129_guard_pct(defSide, dm->chara)) / 100); /* round 129 */
     if (dm && copy_grab_chara(dm->chara) && (sCopiedPower[defSide] > 0 || sCopiedBonus[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
@@ -2328,6 +2349,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         BtlActJGauge *dg = BtlMember_GetActiveGauge(dc);
         if (dg && dg->health > amount) {
             int pctLost = (int)((long long)amount * 100 / maxHp);
+            r129_hit(defSide, 1, hitIdx, pctLost); /* round 129: Gohan, the one hit and the one who hits */
+            if (hitIdx != defSide) r129_hit(hitIdx, 0, defSide, pctLost);
             if (ue_is_chara(dm->chara)) {
                 int add = 6 + pctLost;
                 if (add > 25) add = 25;
@@ -2392,6 +2415,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
 }
 
 #include "mod_r128_gomah.inc" /* Round 128: r128_gomah_tick */
+#include "mod_r129_gohan.inc" /* Round 129 */
 
 /* Seven-Three (545) y Moro 73 (390): al agarrar o conectar tecnica/super de agarre copian el nivel de poder del rival mas fuerte */
 void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
@@ -3036,6 +3060,7 @@ void Port_FormExhaustionTick(void) {
                     }
                 }
             }
+            r129_tick(i, chr, g, cid); /* round 129 */
             /* Estallido de Ira de Gohan */
             if (sGohanRageTicks[i] > 0 && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
                 if (sGohanRageKi[i] > 0) {

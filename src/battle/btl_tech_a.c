@@ -950,7 +950,9 @@ s32 BtlAtk_GetId(BtlTechChr *chr) {
 extern int Port_StoryActive(void);
 extern int Port_BattleScaleMode(void);
 extern void *Port_StoryCombatTable(void*,int,void*);
-static BtlParam *STC_param(BtlTechChr *chr){return (BtlParam*)Port_StoryCombatTable(chr,0,BtlChar_GetObj(chr)->param);}
+/* Round 129 (logged in Free Battle: crashes reading +0x10): a character whose data did not load has no parameter block. */
+static long long sNoParam[64]; /* all zeros, larger than the block */
+static BtlParam *STC_param(BtlTechChr *chr){void *none=sNoParam,*p=Port_StoryCombatTable(chr,0,BtlChar_GetObj(chr)->param);if(!p)p=none;return (BtlParam*)p;}
 static BtlAtkRecord *STC_atk(BtlTechChr *chr){return (BtlAtkRecord*)Port_StoryCombatTable(chr,1,BtlChar_GetObj(chr)->atk);}
 
 /* The fighter's current attack record; ids outside 0..0xA2 (and -1) give record 0. The id used goes to *id. */

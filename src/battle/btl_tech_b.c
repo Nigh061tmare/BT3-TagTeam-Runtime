@@ -81,7 +81,8 @@ s32 BtlSkill_GetHitsC(BtlTechBChr *chr, s32 slot);
 
 /* Story data readers: damaged clothes must not change combat power. */
 extern void *Port_StoryCombatTable(void*,int,void*);
-static BtlTechBParam *STC_param(BtlTechBChr *chr){return (BtlTechBParam*)Port_StoryCombatTable(chr,0,BtlChar_GetObj(chr)->param);}
+static long long sNoParam[64]; /* all zeros, larger than the block */
+static BtlTechBParam *STC_param(BtlTechBChr *chr){void *none=sNoParam,*p=Port_StoryCombatTable(chr,0,BtlChar_GetObj(chr)->param);if(!p)p=none;return (BtlTechBParam*)p;} /* Round 129: see btl_tech_a.c */
 static BtlKiBlastData *STC_kiBlast(BtlTechBChr *chr){return (BtlKiBlastData*)Port_StoryCombatTable(chr,2,BtlChar_GetObj(chr)->kiBlast);}
 static BtlSuperData *STC_super(BtlTechBChr *chr){return (BtlSuperData*)Port_StoryCombatTable(chr,3,BtlChar_GetObj(chr)->super);}
 static BtlSkillData *STC_skill(BtlTechBChr *chr){return (BtlSkillData*)Port_StoryCombatTable(chr,4,BtlChar_GetObj(chr)->skill);}

@@ -242,6 +242,7 @@ static int Port_CpuTransformSlot(BtlActJChr *);
 static int Port_CpuTryFusion(BtlActJChr *);
 static int Port_CpuTransformOverride(BtlActJChr *);
 static void Port_CpuTacticsQueued(BtlActJChr *,int,int);
+static int Port_CpuMpTechGate(BtlActJChr *,int); /* Round 129 */
 #endif
 #ifdef PORT
 static int Port_CpuFormAllowed(BtlActJChr*,int);
@@ -1144,6 +1145,11 @@ s32 BtlAct_CheckTechniqueInput(BtlActJChr *chr) {
     if (!BtlChar_IsFree(chr)) {
         return 0;
     }
+#ifdef PORT
+    if (Port_CpuMpTechGate(chr, slot)) { /* Round 129: in MAX POWER the CPU keeps its ki for the ultimate */
+        return 0;
+    }
+#endif
     if (BtlChar_TestFlag(chr, 0x13)) {
         flags = BtlSuper_GetFlags(chr, slot) & 0x200;
         kind = BtlSuper_GetType(chr, slot);

@@ -428,10 +428,15 @@ static int ms_auto_pick_even(MsView *v,int slot,int target,int tol,int *got){
 /* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
 /* Round 103: the paired A/B of the CPU tactics: a draw is fought twice in a row (cpu_paired_ab, on by default). */
 static MsView sMsPairV;static int sMsPairWant,sMsPairTeams,sMsPairSizes[4],sMsPairFair;
+static int ms_pairs(void){return Port_Setting("cpu_paired_ab",1)&&(Port_Setting("cpu_r101_use",0)||Port_Setting("cpu_punish_r126",1)||Port_Setting("cpu_learn_r129",1));}
+/* What a team of `mine` gives away to one of `other`. One against several: from what the lone ones have won (round 129). */
+static int ms_size_q8(int mine,int other,int teams){extern int Port_R129SoloQ8(int);
+ if(teams==2&&Port_Setting("cpu_learn_r129",1)){if(mine==1&&other>1)return -Port_R129SoloQ8(other);if(other==1&&mine>1)return Port_R129SoloQ8(mine);}
+ return ai_r128_size_q8(mine)-ai_r128_size_q8(other);}
 static int ms_auto_draft(MsView *v){
  extern void Port_AutoBattleBegin(const char*);extern const char *Port_CharaName(int);extern void Port_AutoBattlePairSet(int);
  int kind=Rand_Range(100),sizes[4],teams,t,i,k,total=0,at,repeat=0;char line[480];
- if(sMsPairWant&&Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_r101_tactics",1)){
+ if(sMsPairWant&&ms_pairs()){
   sMsPairWant=0;teams=sMsPairTeams;for(t=0;t<4;t++)sizes[t]=sMsPairSizes[t];kind=sMsPairFair;
   for(t=0;t<teams;t++)total+=sizes[t];
   v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
@@ -453,7 +458,7 @@ static int ms_auto_draft(MsView *v){
   ref=Port_CharaPowerValue(v->pick[0].chara,v->pick[0].costume);
   if(fair&&Port_Setting("auto_battles_even",1)){int s0=ms_strength(v,v->pick[0].chara,v->pick[0].costume),got=0,diff=0,tol=teams>2?AI_R128_FFA_FAIR_DIFF_Q8/2:AI_R128_FAIR_DIFF_Q8;
    fprintf(stderr,"bt3: auto battle draw: %d (outfit %d) strength %d.%02d\n",v->pick[0].chara,v->pick[0].costume+1,s0/256,(s0%256)*100/256);
-   for(i=1;i<total;i++){int want=s0+ai_r128_size_q8(sizes[0])-ai_r128_size_q8(sizes[v->pick[i].team]);
+   for(i=1;i<total;i++){int want=s0+ms_size_q8(sizes[0],sizes[v->pick[i].team],teams);
     if(i<sizes[0])want=s0;
     want-=v->pick[i].team==v->pick[i-1].team?diff:0; /* a mate makes up for what the last one was off by */
     if(!ms_auto_pick_even(v,i,want,tol,&got))return 0;diff=got-want;
@@ -462,7 +467,7 @@ static int ms_auto_draft(MsView *v){
   kind=fair;}
  if(!ms_commit_draft(v))return 0;
  ms_ab_recent_add(v); /* round 56 */
- if(Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_r101_tactics",1)){ /* Round 103: kept for its repeat */
+ if(ms_pairs()){ /* Round 103: kept for its repeat */
   memcpy(sMsPairV.pick,v->pick,sizeof(v->pick));sMsPairTeams=teams;for(t=0;t<4;t++)sMsPairSizes[t]=t<teams?sizes[t]:0;sMsPairFair=kind;sMsPairWant=1;Port_AutoBattlePairSet(1);}
  else Port_AutoBattlePairSet(0);
  drawn:
