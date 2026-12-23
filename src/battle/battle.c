@@ -147,6 +147,7 @@ s32 Battle_Restart(void) {
 #ifdef PORT
     extern void PortPanels_SetSceneVisible(int);
     PortPanels_SetSceneVisible(0);
+    {extern void Port_ActiveRagdollsReset(void);Port_ActiveRagdollsReset();}
     /* Pelea nueva: no queda ningun efecto propio vivo de la anterior. */
     {extern void Port_Fx_Clear(void);Port_Fx_Clear();}
 #endif
@@ -398,9 +399,15 @@ static void Port_DrawQuad(void) {
     Dbg_ProfColor(gBattleProf, 0x80FFFFFF);
     Dbg_ProfMark(gBattleProf);
     Gfx_MarkPass(2);
+#ifdef PORT
+    {extern void Port_ActiveRagdollsDraw(void);Port_ActiveRagdollsDraw();} /* round 131: once a frame, before every view */
+#endif
     BtlObjDraw_Draw();
     Port_QuadViews(1);
     BtlObjDraw_Draw();
+#ifdef PORT
+    {extern void Port_ActiveRagdollsRestore(void);Port_ActiveRagdollsRestore();}
+#endif
     Dbg_ProfColor(gBattleProf, 0x8040FF40);
     Dbg_ProfMark(gBattleProf);
     Gfx_MarkPass(3);

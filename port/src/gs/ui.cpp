@@ -25,6 +25,7 @@
 #include "net_chat.h"
 
 extern "C" int Port_Setting(const char *name, int def);
+extern "C" int Port_ActiveRagdollsReady(void); /* Round 131: active_ragdolls.c */
 extern "C" int Port_AutoBattleDone(void); /* Round 33: headless.c */
 extern "C" int Port_MapProfilesAvailable(void);
 #include "mod_settings_l10n.inc"
@@ -1378,6 +1379,15 @@ static void effects_tab(PortVideo &v) {
     ImGui::SliderInt(mod_l10n("Glow strength"), &v.glow, 0, 200, "%d%%", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(mod_l10n("100%% is what the PlayStation 2 draws; the default here is 60%%."));
     ImGui::Spacing();
+    {   /* round 131: active ragdolls (port/src/gs/active_ragdolls.c) */
+        bool ar = Port_Setting("active_ragdolls", 0) != 0, es = Port_Setting("mod_language", 1) == 1;
+        if (ImGui::Checkbox(es ? "Ragdolls activos (física real)" : "Active ragdolls (real physics)", &ar)) {
+            Port_SettingSave("active_ragdolls", ar ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", es ? "Al salir despedidos o lanzados, los luchadores rebotan y ruedan. Sin aguante o con un 30 % de vida o menos, se tambalean y pueden caer.\nHasta 10 luchadores. Los gigantes, la historia, el juego en red, las repeticiones y las peleas automáticas siguen como siempre.\nDe la Tag Team Mod de tehmufti, con MuJoCo." : "Launched and thrown fighters bounce and roll. Out of stamina, or at 30% health or less, they stumble and may fall.\nUp to 10 fighters. Giants, Story, online, replays and auto battles keep the usual reactions.\nFrom tehmufti's Tag Team Mod, with MuJoCo.");
+        if (ar && Port_ActiveRagdollsReady() == 0) ImGui::TextWrapped("%s", es ? "Falta la carpeta physics junto al juego: se usan las reacciones normales." : "The physics folder is missing next to the game: the usual reactions are used.");
+    }
     {   /* physical hit reactions (port/include/mod_ragdoll.inc): drawing only */
         bool rd = Port_Setting("ragdoll_fx", 0) != 0;
         if (ImGui::Checkbox(mod_l10n("Physical hit reactions (Euphoria style)"), &rd)) {
@@ -2312,6 +2322,7 @@ static void mod_training_settings(){
  ImGui::SeparatorText(mod_l10n("Team revival"));
  bool revive=Port_Setting("revive_enabled",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Enable teammate revival"),&revive)){Port_SettingSave("revive_enabled",revive);Port_SettingsWrite();}
+ {bool es=Port_Setting("mod_language",1)==1,seek=Port_Setting("cpu_revive_seek",1)!=0;if(ImGui::Checkbox(es?"La CPU va a reanimar a los caídos":"The CPU goes to revive the fallen",&seek)){Port_SettingSave("cpu_revive_seek",seek);Port_SettingsWrite();}} /* round 131 */
  int cost=Port_Setting("revive_stock_cost",1),channel=Port_Setting("revive_channel_ms",1500),radius=Port_Setting("revive_radius",80),health=Port_Setting("revive_health_quarters",8),recovery=Port_Setting("revive_recovery_ms",1000);
  if(ImGui::SliderInt(mod_l10n("Revival stock cost"),&cost,0,10)){Port_SettingSave("revive_stock_cost",cost);Port_SettingsWrite();}
  if(ImGui::SliderInt(mod_l10n("Revival channel time (ms)"),&channel,250,10000)){Port_SettingSave("revive_channel_ms",channel);Port_SettingsWrite();}
@@ -2336,6 +2347,15 @@ static void mod_struggle_settings(){
  {int pw=Port_Setting("clash_power_weight",64);if(ImGui::SliderInt((Port_Setting("mod_language",1)==1?"Peso del nivel de poder en choques":"Power level weight in clashes"),&pw,0,128,"%d")){Port_SettingSave("clash_power_weight",pw);Port_SettingsWrite();}} /* Round 92: 64 = +25% per doubling */
  bool buttons=Port_Setting("mod_clash_buttons",0)!=0;if(ImGui::Checkbox((Port_Setting("mod_language",1)==1?"Usar botones en los choques":"Use buttons in clashes"),&buttons)){Port_SettingSave("mod_clash_buttons",buttons);Port_SettingsWrite();}
  ImGui::TextWrapped(mod_l10n("Local fights only. CPU strength changes CPU scoring, never a human player's inputs. Online and recorded replays keep their original rules."));
+ {bool es=Port_Setting("mod_language",1)==1;ImGui::SeparatorText(es?"Persecución en equipo":"Team Chase"); /* round 131 */
+  bool tc=Port_Setting("team_chase",1)!=0,tcpu=Port_Setting("team_chase_cpu",1)!=0;int links=Port_Setting("team_chase_links",3),ki=Port_Setting("team_chase_ki_cost_percent",10),rest=Port_Setting("team_chase_rest_s",6);
+  if(ImGui::Checkbox(es?"Persecución en equipo":"Team Chase",&tc)){Port_SettingSave("team_chase",tc);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es?"Cuando mandas volando a un enemigo, tu compañero lo persigue y lo golpea, luego tú, por turnos, hasta el remate entre los dos.":"When you send an enemy flying your teammate chases and hits it, then you, in turns, up to a finisher by both.");
+  if(ImGui::Checkbox(es?"La CPU también persigue":"The CPU chases too",&tcpu)){Port_SettingSave("team_chase_cpu",tcpu);Port_SettingsWrite();}
+  if(ImGui::SliderInt(es?"Persecuciones antes del remate":"Chases before the finisher",&links,1,8)){Port_SettingSave("team_chase_links",links);Port_SettingsWrite();}
+  if(ImGui::SliderInt(es?"Ki que cuesta":"Ki cost",&ki,0,100,"%d%%")){Port_SettingSave("team_chase_ki_cost_percent",ki);Port_SettingsWrite();}
+  if(ImGui::SliderInt(es?"Descanso entre persecuciones":"Rest between chases",&rest,1,60,"%d s")){Port_SettingSave("team_chase_rest_s",rest);Port_SettingsWrite();}
+  const ModPadHint h[]={{MP_CROSS,es?"Perseguir":"Chase"},{MP_TRIANGLE,es?"Remate":"Finish"}};mod_pad_hint_items(h,2);}
  ImGui::SeparatorText(mod_l10n("Team assists"));
  bool formation=Port_Setting("assist_formation_enabled",1)!=0,follow=Port_Setting("assist_follow_camera",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Helpers fly into formation"),&formation)){Port_SettingSave("assist_formation_enabled",formation);Port_SettingsWrite();}

@@ -36,6 +36,7 @@ typedef struct FpActor {
  int assistKind,assistState,assistHelpers;
  int fusionReadyMask,fusionAccept,fusionProgress;
  int reviveTarget,reviveProgress,reviveRecovering,reviveInsufficient;
+ int chaseKind,chaseLeft; /* round 131: team chase, 1 Cross / 2 Triangle, what is left of the window (per mille) */
  int kaioken,kaiokenTension,kaiokenAndroid; /* round 61: kaiokenAndroid: the HUD says POTENCIA */ /* round 45: the Kaioken step (0 out) and its strain 0..1000 */
  int speedKind,speedLv,speedLvMax,speedBar,speedCd,speedBlind,speedPp,wearBar,wearWarn,wearStyle; /* round 113: Hit / Dyspo / slowed rival, the form wear bar (-1 none) */
  int mechKind,mechVal,mechMax,mechPct,mechStyle,mechAux; /* round 119: a mechanic's bar over the head (0 none): Moro, Gomah, Broly, Ultra Ego, Saitama, Shaggy */

@@ -449,6 +449,12 @@ static void mod_battle_hud_draw(){
     mh_text(d,ImVec2(lo.x+8*sy,hi.y-26*sy),10*sy,IM_COL32(124,255,192,255),hint,false,hi.x-lo.x-16*sy);
    }
   }
+  if(v.me>=0&&v.me<st.actorCount&&st.actor[v.me].chaseKind){const FpActor&a=st.actor[v.me];bool es=sMhConfig.es,fin=a.chaseKind==2; /* round 131: team chase */
+   const float cx=lo.x+(hi.x-lo.x)*.5f,cy=lo.y+(hi.y-lo.y)*.70f,hw=46*sy,gl=mh_clamp(a.chaseLeft/1000.f);const ImU32 col=fin?IM_COL32(255,214,92,255):IM_COL32(150,226,255,255);
+   mod_pad_glyph(d,fin?MP_TRIANGLE:MP_CROSS,ImVec2(cx,cy-13*sy),sy);
+   mh_text(d,ImVec2(cx,cy),11*sy,col,fin?(es?"¡REMATE EN EQUIPO!":"TEAM FINISH!"):(es?"¡PERSECUCIÓN!":"CHASE!"),true,hi.x-lo.x-16*sy);
+   d->AddRectFilled(ImVec2(cx-hw,cy+13*sy),ImVec2(cx+hw,cy+16*sy),IM_COL32(12,24,35,200),sy);d->AddRectFilled(ImVec2(cx-hw,cy+13*sy),ImVec2(cx-hw+2*hw*gl,cy+16*sy),col,sy);
+  }
   if(v.takeover){bool es=sMhConfig.es;
    const char*hint=v.takeover==2?(es?"Control del aliado activado":"Teammate control activated"):(es?"L2 + Cuadrado: controlar aliado":"L2 + Square: take over teammate");
    mh_text(d,ImVec2(lo.x+(hi.x-lo.x)*.5f,hi.y-22*sy),10*sy,IM_COL32(255,221,135,255),hint,true,hi.x-lo.x-16*sy);

@@ -104,6 +104,7 @@ void Port_TargetHit(s32 attacker, s32 victim) {
        BtlAiSense_IsBehindOpponent, seen by the user.) */
     if ((u32)attacker < (u32)BtlChar_GetCount() && (u32)victim < (u32)BtlChar_GetCount() &&
         Port_IsEnemy(attacker, victim)) {
+        { extern void Port_CpuGrudge(s32, s32); Port_CpuGrudge(attacker, victim); } /* round 131 */
         /* (Two in a clash keep each other: a hit from outside the pair does not turn either away.) */
         if ((Port_ClashPartner(attacker) >= 0 && Port_ClashPartner(attacker) != victim) ||
             (Port_ClashPartner(victim) >= 0 && Port_ClashPartner(victim) != attacker)) {
@@ -347,6 +348,7 @@ void Port_TargetReset(void) {
     s32 i;
 
     sComView = -1;
+    { extern void Port_TeamChaseReset(void), Port_CpuReviveReset(void); Port_TeamChaseReset(); Port_CpuReviveReset(); } /* round 131 */
 
     for (i = 0; i < PORT_FIGHTERS; i++) {
         gPortTarget[i] = i == 0 ? 1 : 0;
@@ -644,6 +646,9 @@ void Port_UpdateTarget(void) {
             sPortTargetHold[i] = 120;
             continue;
         }
+        /* Round 131: the two of a team chase go for the enemy they launched, whatever the lock says. */
+        { extern int Port_TeamChaseTarget(int); s32 chased = Port_TeamChaseTarget(i) - 1;
+          if (chased >= 0 && Port_ClashPartner(i) < 0) { gPortTarget[i] = chased; sPortTargetHold[i] = 30; continue; } }
         /* A clash is between two: each is the other's target for as long as it lasts, and two seconds on (the
            loser's damage is "the opponent's count", asked after the sequence is over). */
         if (Port_ClashPartner(i) >= 0) {

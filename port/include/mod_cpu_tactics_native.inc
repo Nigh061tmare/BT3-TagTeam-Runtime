@@ -214,6 +214,8 @@ static int ct_level(int i){int l;if(i<0||i>=CT_N)return 13;l=BtlAiMgr_GetLevel(i
 static int ct_md(int i){int m=Port_Setting("cpu_very_hard_mode",0);if(m>=2)return 1;if(m==1&&!(Port_ModesFight()!=2&&Port_Team(i)==Port_Team(0)))return 1;return ct_level(i)>=29;}
 /* 0: Very Easy (<6), 1: Easy (6..12), 2: Normal (13..20), 3: Hard (21..28), 4: Very Hard / max difficulty. */
 static int ct_band(int i){int l;if(ct_md(i))return 4;l=ct_level(i);return l>=21?3:l>=13?2:l>=6?1:0;}
+extern int Port_TeamPlayBusy(int) __attribute__((weak)); /* round 131: mod_team_chase.inc */
+int Port_CpuBand(int i){return i>=0&&i<CT_N?ct_band(i):0;}
 static int ct_band_pct(int i){static const int p[5]={10,50,65,80,100};return p[ct_band(i)];}
 /* Round 97: this fight's tuned multipliers of each CPU (256 = as written), set when it enters the fight. */
 static int16_t sR97Act[CT_N][AI_R97_P];
@@ -672,6 +674,7 @@ static int ct_act_ok(int who,int act){
  CtBrain *s;int k,n=0,now;
  if(act>=0x25&&act<=0x2A)return 0; /* air recover, never an attack */
  if(who<0||who>=CT_N)return 1;s=&sCtB[who];now=ct_now();
+ if(Port_TeamPlayBusy&&Port_TeamPlayBusy(who))return 0; /* Round 131: in a team chase, or on its way to a fallen teammate */
  /* Round 57 (logged: MAX POWER entered with 100000 ki for a 100000 ultimate, faded with 20000..60000): in MAX POWER
     the CPU's own dashes ate the ultimate's ki. No dash then unless 25000 ki are left over the ultimate's cost. */
  if(act==0x34&&who<BtlChar_GetCount()){BtlActJChr *mc=BtlChar_Get(who);BtlActJGauge *mg=mc?BtlMember_GetActiveGauge(mc):0;
@@ -1993,6 +1996,7 @@ static int ct_can_reach_power(BtlActJChr *c,long long threat){
  return 0;
 }
 static int Port_CpuTransformSlot(BtlActJChr *c){
+ if(c&&Port_TeamPlayBusy&&Port_TeamPlayBusy(ct_read(c,0)))return -1; /* round 131 */
  static const int queues[]={0x94c,0x954,0x958,0x95c,0x960};
  CpuTacticsState *s;BtlActJChr *enemy;BtlActJMember *m,*em;BtlActJGauge *g,*eg;
  int who=c->player,target,scope,preset,action,k,current,family,tier;
@@ -3958,8 +3962,13 @@ int Port_CpuHitDefense(int def,int atk,int kind){
    current one a little stickier, a rival already crowded by my allies less), then a 4..6 s commitment, broken when
    the target falls or flies far off while another rival hits me up close. Logged before: 12 "finish" plans with no
    KO, the target flipping with the camera. */
+/* Round 131: who has been hurting each fighter (ai_r131.h); written by every hit, forgotten with the fight. */
+#include "ai_r131.h"
+static AiR131Grudge sR131G[CT_N][CT_N];static int sR131Now;
+void Port_CpuGrudge(int by,int who){int now=ct_now();if(who<0||who>=CT_N||by<0||by>=CT_N)return;if(now<sR131Now)memset(sR131G,0,sizeof(sR131G));sR131Now=now;ai_r131_hit(&sR131G[who][by],now);}
+static int ct_r131_grudge(int who,int by){return ct_now()<sR131Now||!Port_Setting("cpu_grudge",1)?0:ai_r131_grudge(&sR131G[who][by],ct_now());}
 int Port_CpuBrainTarget(int who,int cur){
- static const char *const wn[6]={"closest","finishable","attacking me","reeling","back turned","covering an ally"};
+ static const char *const wn[7]={"closest","finishable","attacking me","reeling","back turned","covering an ally","it keeps hurting me"};
  CtBrain *s;int n,k,best=-1,now,alive=0,bwhy=0,alone;float bestSc=-1e9f,curSc=-1e9f;
  if(who<0||who>=CT_N||who>=BtlChar_GetCount()||!Port_Setting("cpu_smart_targeting",1)||!ct_gate()||Port_TargetHuman(who))return -1;
  {BtlActJChr *c=BtlChar_Get(who);if(!c||ct_read(c,0x1278)!=1||BtlChar_IsDead(c))return -1;}
@@ -3971,6 +3980,7 @@ int Port_CpuBrainTarget(int who,int cur){
  if(s->lockTgt>0&&!ct_due(s->lockUntil)){int t=s->lockTgt-1;
   if(ct_alive_enemy(who,t)){float dt=ct_dist_ab(who,t);int brk=dt>90.0f;
    if(!brk&&dt>60.0f)for(k=0;k<n&&k<CT_N;k++)if(k!=t&&ct_alive_enemy(who,k)&&gPortTarget[k]==who&&ct_dist_ab(who,k)<=12.0f&&ct_melee_act(BtlAct_GetCurrent(BtlChar_Get(k)))){brk=1;break;}
+   if(!brk)for(k=0;k<n&&k<CT_N;k++)if(k!=t&&ct_alive_enemy(who,k)&&ai_r131_break(ct_r131_grudge(who,k),ct_r131_grudge(who,t))){brk=1;break;} /* Round 131 */
    if(!brk)return t;}
   s->lockTgt=0;}
  for(k=0;k<n&&k<CT_N;k++){float d,sc;int hp,ea,w=0,j,crowd=0;BtlActJChr *e;
@@ -3982,6 +3992,8 @@ int Port_CpuBrainTarget(int who,int cur){
   if(ct_is_down(ea))sc-=25.0f;
   {extern s32 Port_ActorBackTurnedTo(s32,s32);if(d<=25.0f&&Port_ActorBackTurnedTo(k,who)){sc+=20.0f;if(!w)w=4;}}
   if(s->trait&CT_TR_PROTECTOR){int a=gPortTarget[k];if(a>=0&&a<n&&a!=who&&!Port_IsEnemy(who,a)&&ct_hp_pct_of(a)<45&&(ct_melee_act(ea)||BtlAct_IsTechniqueId(ea))){sc+=40.0f;w=5;}}
+  {int gr=ai_r131_points(ct_r131_grudge(who,k));sc+=(float)gr;if(gr>=20&&!w)w=6;
+   if(k!=cur&&cur>=0&&cur<CT_N&&ai_r131_break(ct_r131_grudge(who,k),ct_r131_grudge(who,cur)))sc+=20.0f;} /* Round 131: whoever has been hurting it, from any distance */
   if(k==cur)sc+=15.0f;
   if(ct_r29_armor(who,k)>=2)sc-=40.0f; /* Round 29: a rival my hits cannot flinch is a poor target */
   if(s->sgOn||alone)sc+=(float)(100-hp)*0.6f; /* (round 129: and one against several) */ /* Round 29: besieged: thin the swarm, the weakest first */

@@ -384,7 +384,9 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
 
         buttons = chr->injectButtons;
 #ifdef PORT
-        {extern int Port_ReviveCpuHold(int);if(Port_ReviveCpuHold(chr->player)){buttons=0;x=y=0;}}
+        {extern int Port_ReviveCpuHold(int);if(Port_ReviveCpuHold(chr->player)){buttons=0;x=y=0;}
+         else {extern int Port_CpuReviveInput(int,unsigned*,float*,float*);unsigned b_=buttons;float x_=x,y_=y;if(Port_CpuReviveInput(chr->player,&b_,&x_,&y_)){buttons=b_;x=x_;y=y_;}}} /* round 131: on its way to a fallen teammate */
+        {extern unsigned Port_TeamChaseInput(int,unsigned);buttons=Port_TeamChaseInput(chr->player,buttons);}
 #endif
         fstick[0] = x;
         fstick[1] = y;
@@ -409,6 +411,9 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
 
         if (raw != NULL) {
             buttons = BtlInput_RemapButtons(raw->rawHeld, raw->mask);
+#ifdef PORT
+            {extern unsigned Port_TeamChaseInput(int,unsigned);buttons=Port_TeamChaseInput(chr->player,buttons);} /* round 131 */
+#endif
             stick[0] = raw->rawStickX;
             stick[1] = raw->rawStickY;
         }

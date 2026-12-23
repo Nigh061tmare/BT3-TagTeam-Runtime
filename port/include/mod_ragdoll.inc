@@ -27,6 +27,7 @@ static struct { BobjObj *o; int count; u8 id[RD_NODES]; Mtx44 m[RD_NODES]; } sRd
 static int sRdSaves, sRdOn = -1;
 
 extern int Port_Setting(const char *name, int def);
+extern int Port_ActiveRagdollsOn(void); /* round 131: the full simulation takes the place of this one */
 extern int Port_RagdollFighter(int i, int *objA, int *objB, int *health, int *healthMax);
 
 extern float sqrtf(float), sinf(float), cosf(float);
@@ -102,7 +103,7 @@ void Port_RagdollFrame(void) {
     static int tick;
     if (sRdOn < 0 || tick++ % 120 == 0) sRdOn = Port_Setting("ragdoll_fx", 0) != 0; /* (a change in F1 shows within 2 s) */
     sRdSaves = 0;
-    if (!(sRdOn & 1)) return;
+    if (!(sRdOn & 1) || Port_ActiveRagdollsOn()) return;
     for (i = 0; i < RD_ACTORS; i++) {
         RdActor *r = &sRd[i];
         int h, hm, a, b;
@@ -147,7 +148,7 @@ void Port_RagdollApply(BobjObj *o) {
     float up[3] = {0.0f, 1.0f, 0.0f}, dir[3] = {0.0f, 0.0f, 0.0f}, me[3], axis[3], kSpring, damp, lim;
     const float dt = 1.0f / 60.0f;
 
-    if (!(sRdOn & 1) || !o || o->type != 0 || !o->mdl.nodes || sRdSaves >= RD_ACTORS) return;
+    if (!(sRdOn & 1) || Port_ActiveRagdollsOn() || !o || o->type != 0 || !o->mdl.nodes || sRdSaves >= RD_ACTORS) return;
     id = ((s32 *)o)[4];
     for (a = 0; a < RD_ACTORS; a++) if (sRd[a].live && (sRd[a].objA == id || sRd[a].objB == id)) { r = &sRd[a]; break; }
     if (!r || r->busy) return;

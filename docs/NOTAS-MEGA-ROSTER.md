@@ -551,6 +551,18 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r129/`: reglas puras (32), cerebro real de la CPU (10) y Gohan (6).
 - Pendiente de medir: que la CPU gane mas con esto. Las pruebas demuestran que aprende y que guarda bien lo aprendido; si pelea mejor lo dira la prueba de campeon contra aspirante.
 
+### Ronda 131: ragdolls activos, persecucion en equipo y una CPU que va a reanimar (23-12-2026)
+
+Tres ideas y un arreglo del fork de tehmufti, «Budokai Tenkaichi 3 Tag Team Mod (PC Recomp)» Beta .8 (GNU AGPL 3, la misma licencia que este repositorio), adaptados a nuestros luchadores, objetivos y ayudas.
+
+- **Ragdolls activos** (`port/src/gs/active_ragdolls.c`, `port/physics`; opcion `active_ragdolls`, **apagada** de serie; F1 > Video > Efectos). Quien sale despedido o lanzado rebota y rueda con fisica real (MuJoCo 3.3.7). Sin aguante, o con un 30 % de vida o menos, se tambalea y puede caer, asi que afecta a la pelea. Hasta 10 luchadores. Fuera: gigantes, historia, red, repeticiones y peleas automaticas. La simulacion va en la carpeta `physics` junto al juego; si falta, quedan las reacciones de siempre. Con ella encendida no actua la opcion antigua de reacciones fisicas.
+- **Persecucion en equipo** (`port/src/mod_team_chase.inc`; opcion `team_chase`, encendida). Con mas de dos luchadores, un golpe que manda volando a un enemigo abre una cadena: el companero lo persigue y lo golpea, luego el primero, por turnos, y al final uno lo levanta y el otro lo clava en el suelo. El jugador pulsa Cruz en su turno y Triangulo para el remate. Quien la abre paga un 10 % de Ki y despues hay 6 s de descanso (todo ajustable). Los golpes y el dano son los del propio juego. No participan gigantes, ni hay persecuciones en red, repeticiones, historia o parejas de medida del aprendizaje.
+- **La CPU va a reanimar** (opcion `cpu_revive_seek`, encendida). Antes solo reanimaba si ya estaba al lado del caido. Ahora decide si va segun la dificultad, su vida, la distancia y si alguien la ataca; se mueve con sus propios controles, rodea o sobrevuela obstaculos y lo deja si la golpean. No va si hay un enemigo junto al caido.
+- **La CPU recuerda quien le hace dano** (`ai_r131.h`, opcion `cpu_grudge`). Al elegir rival solo contaba a quien la golpeaba de cerca; quien disparaba desde lejos quedaba tranquilo. Se olvida en 8 s.
+- **Dos agarres a la vez.** El juego unia al ultimo que agarra con el ultimo agarrado, aunque fueran de parejas distintas. Ahora cada uno va con su rival.
+- **Sin comprobar en pantalla:** el aspecto de los ragdolls y de la persecucion, y como se notan en combates largos. La biblioteca de fisica se ha probado por separado con un esqueleto de prueba (2 y 10 luchadores, 1500 pasos, datos corruptos): 0,4 y 2 ms por paso.
+- **No incluido del mismo fork:** los ataques en pareja con guion (Goku y Piccolo, fusion de Goten y Trunks...) y el Royal Rumble de 30 luchadores. Dependen de su medidor de equipo, de sus menus y de su carga de personajes.
+
 ### Ronda 130: fallar cuesta, entrenar aparte y peleas que ya no se quedan a medias (23-12-2026)
 
 Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje guardaba y puntuaba bien, pero el primer aspirante perdio su prueba (-58 por mil en 42 parejas) y el segundo iba empatado (-7 +- 25 en 69).
