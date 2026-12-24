@@ -19,7 +19,25 @@ static inline int r94_is_dyspo_light(int chara, int costume) { return chara == 5
 static inline int r119_is_gohan_af_copy(int chara, int costume) {
     return ((chara >= 17 && chara <= 19) || chara == 564 || chara == 613) && (costume == 5 || costume == 6);
 }
+/* Round 134: Goku (GT) Traje 4 (index 3) = Traje 3 in every form (look, techniques, fusions), with the
+   Kaioken state (kk_cap) and a power of his own (r134_gt_power): a Goku who has mastered it. The game's table gives Goku (GT)
+   three costumes, so round 49's Traje 4 could never be chosen, and it would have worn Traje 1's body. */
+static inline int r134_is_goku_gt(int chara) { return (chara >= 7 && chara <= 10) || chara == 233; }
+static inline int r134_is_gt_copy(int chara, int costume) { return r134_is_goku_gt(chara) && costume == 3; }
+/* Five times Traje 3 in every form: his base is what grew, the forms multiply it as they always did. NULL: not him. */
+static inline const char *r134_gt_power(int chara, int costume) {
+    if (!r134_is_gt_copy(chara, costume)) return 0;
+    switch (chara) {
+    case 7: return "6.250M";
+    case 8: return "312.500M";
+    case 9: return "2.5B";
+    case 10: return "25B";
+    case 233: return "50B";
+    }
+    return 0;
+}
 static inline int r88_stat_costume(int chara, int costume) {
+    if (r134_is_gt_copy(chara, costume)) return 2;
     if (r119_is_gohan_af_copy(chara, costume)) return 4;
     if (r88_is_teen_gohan(chara) && costume == 4) return 3;
     if (r88_is_cell_trunks(chara) && costume == 5) return 0;
@@ -35,6 +53,7 @@ static inline int r88_costume_count(int chara) {
     if (r90_is_early_cell(chara)) return 6;
     if (chara == 428) return 4; /* Round 113: the old Trajes 3 and 4 are gone */
     if (chara == 544) return 3;
+    if (r134_is_goku_gt(chara)) return 4;
     return -1;
 }
 /* 0: this form is cut from the new costume */
@@ -44,6 +63,7 @@ static inline int r88_form_allowed(int base, int costume, int target) {
     if (base == 105 && costume == 4) return 0;                       /* Round 90: Cell Traje 5, no forms */
     if (base == 106 && costume == 4) return 0;
     if ((base == 105 || base == 106) && costume == 5 && target != 105 && target != 106) return 0; /* Traje 6: 1a <-> 2a */
+    if (r134_is_gt_copy(base, costume) && target == 169) return 0;   /* Round 134: no Golden Great Ape, SSJ3 -> SSJ4 */
     if (base == 428 && target != 428) return 0; /* Round 93: Hit's Traje 3 carried Goku's forms (59, 58, 54, 110) */
     return 1;
 }

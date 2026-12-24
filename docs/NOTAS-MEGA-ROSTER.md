@@ -551,6 +551,12 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - Todo se apaga en red y en repeticiones. Pruebas en `port/tests/r129/`: reglas puras (32), cerebro real de la CPU (10) y Gohan (6).
 - Pendiente de medir: que la CPU gane mas con esto. Las pruebas demuestran que aprende y que guarda bien lo aprendido; si pelea mejor lo dira la prueba de campeon contra aspirante.
 
+### Ronda 134: el Traje 4 de Goku (GT) (24-12-2026)
+
+- **Goku (GT) Traje 4, por fin elegible** (`mod_costume_r88.h`). Se anuncio en la ronda 49, pero la tabla del juego solo da tres trajes a Goku (GT): tenia las reglas del Kaioken y no se podia escoger. Ademas habria llevado el cuerpo del Traje 1.
+- Es el Traje 3 en todas las formas (aspecto, tecnicas y fusiones), con **Estado Kaioken hasta x20** en la base, el SSJ y el SSJ4 Full Power. El Full Power es una forma aparte, a la que se llega desde el SSJ4. No tiene el Ozaru Dorado: del SSJ3 pasa al SSJ4.
+- Es un Goku GT que ya domina el SSJ4: cinco veces el poder del Traje 3 en todas las formas, porque lo que ha crecido es su base. **Base 6.250M, SSJ 312.500M, SSJ3 2.5B, SSJ4 25B, SSJ4 Full Power 50B.** Con el Kaioken x20 llega a 1.000B: por encima del Blue (550B) y por debajo del Blue Perfecto (5.500B).
+
 ### Ronda 133: las tacticas de Ultimate AI en la CPU, L3 en la camara de espectador y tres cierres (23-12-2026)
 
 - **Tacticas del mod «Ultimate AI» de Sparking! ZERO, con los movimientos de BT3** (`mod_r133_tactics.inc`, `ai_r133_*.h`; interruptor general `cpu_r133`). Las ideas son del autor de ese mod; no hay codigo ni archivos suyos. Reglas programadas por Neon; probabilidades, alcances y tres fintas de Gemini. Cinco bloques, cada uno con su interruptor en `bt3_settings.txt` (1 encendido, 0 apagado):

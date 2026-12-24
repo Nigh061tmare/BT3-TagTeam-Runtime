@@ -970,6 +970,7 @@ static const char *const kB25StockPowers[] = {
 
 static const char *costume_power_override(int chara, int costume) {
     const CostumeVariantEntry *cv;
+    if (r134_gt_power(chara, costume) != NULL) return r134_gt_power(chara, costume); /* Round 134 */
     costume = r88_stat_costume(chara, costume); /* Round 88 */
     cv = cv_find(chara, costume);
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
@@ -1133,9 +1134,10 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
 }
 
 static long long chara_power_value(int chara, int costume) {
+    const int asked = costume; /* Round 134: a copy may have a power of its own */
     costume = r88_stat_costume(chara, costume); /* Round 88 */
     {
-        const char *ov = costume_power_override(chara, costume);
+        const char *ov = r134_gt_power(chara, asked) != NULL ? r134_gt_power(chara, asked) : costume_power_override(chara, costume);
         if (ov != NULL) return power_field_value(ov, chara, costume);
     }
     {
@@ -1181,9 +1183,10 @@ long long Port_CharaPowerValue(int chara, int costume) {
 }
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
+    const int asked = costume; /* Round 134 */
     costume = r88_stat_costume(chara, costume); /* Round 88 */
     {
-        const char *ov = costume_power_override(chara, costume);
+        const char *ov = r134_gt_power(chara, asked) != NULL ? r134_gt_power(chara, asked) : costume_power_override(chara, costume);
         if (ov != NULL) {
             if (chara == 389 && costume >= 2 && costume <= 6)
                 snprintf(out, cap, "%s (Moro Envejecido)", ov);
@@ -1763,7 +1766,7 @@ if (chara == 29 && costume == 4) {
         int k,j;
         for(k=0;k<4;k++){
             int g=pairs[k][0],v=pairs[k][1],other=-1;
-            if(chara==g&&(costume==2||g==10||g==233))other=v;
+            if(chara==g&&(costume==2||r134_is_gt_copy(chara,costume)||g==10||g==233))other=v;
             if(chara==v&&costume<=1)other=g;
             if(other<0)continue;
             for(j=0;j<2;j++){

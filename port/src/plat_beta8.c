@@ -857,7 +857,7 @@ if(Port_IsBeta25()){
  if(chara==727){chara=96;costume=0;}
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  if(chara==736){chara=459;costume=0;} /* round 49g: Vegeta SSJ2 Principe de la Destruccion = Vegeta (U.18) SSJ2 */
- if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
+ if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
  /* Round 122: the guests 825..827 have no portrait of their own in their mods; a missing packed portrait made the
     versus / stage loading ask for it every frame (a freeze after picking Saitama). Use theirs if it is there, the
     base form's for Modo Serio, otherwise the stock fighter whose moves they use (73 / 61). */
@@ -3038,6 +3038,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  int gogeta=(chara>=451&&chara<=461)&&costume==4;
  if(chara==1&&costume==4)return es?"Kaioken hasta x50 (Estado x20)":"Kaioken up to x50 (State x20)";
  if(chara==408){static const char*e[4]={"Kaioken hasta x20 (Estado x10)","Kaioken hasta x20 - SSJ Falso","Kaioken hasta x50 (Estado x20)","Kaioken hasta x100 (Estado x50)"},*n[4]={"Kaioken up to x20 (State x10)","Kaioken up to x20 - False SSJ","Kaioken up to x50 (State x20)","Kaioken up to x100 (State x50)"};if(costume>=0&&costume<4)return es?e[costume]:n[costume];}
+ if(r134_is_gt_copy(chara,costume)&&chara==7)return es?"GT experimentado - Estado Kaioken hasta x20, tambien en SSJ4 Full Power":"Seasoned GT - Kaioken State up to x20, SSJ4 Full Power too";
  {extern int Port_KaiokenCap(int,int);int kk=Port_KaiokenCap(chara,costume);if(kk>0){static char b[80];
    if(gogeta)snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d - Fusion: Gogeta":"Kaioken State up to x%d - Fusion: Gogeta",kk);
    else snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d":"Kaioken State up to x%d",kk);return b;}
