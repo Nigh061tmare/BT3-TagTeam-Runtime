@@ -51,10 +51,10 @@ int main(void){enum{G=R135_ID_GOKU_SAGAS_SUPER,V=R135_ID_VEGETA_SAGAS_SUPER,K=R1
  int a,b,t,u,s,o,r,n=0;
  int GF=R135_ID_GOHAN_DEL_FUTURO_WHAT_IF,TF=R135_ID_TRUNKS_DEL_FUTURO_WHAT_IF,GO=R135_ID_GOTEN_WHAT_IF,GH=R135_ID_GOHAN_WHAT_IF,BL=R135_ID_GOKU_BLACK_WHAT_IF,BA=R135_ID_BABY_WHAT_IF;
  is(G,5,V,4,2,VT,3);is(G,5,V,5,2,VT,3);is(G,5,K,6,2,VT,4);is(G,5,58,1,2,R135_ID_GOKU_Y_SHIN_WHAT_IF,1);is(G,6,V,6,1,GG,3);is(DB,1,K,8,2,VT,5);is(DB,1,K,8,1,GG,4);
- is(1,1,K,1,2,VT,1);is(3,1,K,3,2,VT,2);is(3,1,K,3,1,GG,1);is(3,1,GH,2,2,R135_ID_GOKHAN,1);is(3,1,GH,3,2,R135_ID_GOKHAN,2);is(GO,1,44,1,1,R135_ID_GOTENKS_WHAT_IF,1);is(GO,4,484,1,1,R135_ID_GOTENKS_WHAT_IF,4);
+ is(1,1,K,1,2,VT,1);is(3,1,K,3,2,VT,2);is(3,1,K,3,1,GG,1);is(3,1,GH,2,2,R135_ID_GOKHAN,1);is(3,1,GH,3,2,R135_ID_GOKHAN,2);for(t=1;t<=6;t++)is(GO,t,R135_ID_TRUNKS_WHAT_IF,t,1,R135_ID_GOTENKS_WHAT_IF,t);
  is(GF,4,TF,3,2,R135_ID_GOHANKS_DEL_FUTURO_WHAT_IF,1);is(GF,6,TF,5,2,R135_ID_TRUHAN_WHAT_IF,1);is(BL,1,BA,3,2,R135_ID_BABY_VEGETTO_BLACK,1);is(BL,1,BA,4,2,R135_ID_BABY_VEGETTO_BLACK,2);
  /* and nothing else: another saga, another version of the same person */
- is(G,5,V,4,1,-1,0);is(G,1,V,1,2,-1,0);is(G,5,V,6,2,-1,0);is(G,5,423,1,2,-1,0);is(418,1,V,4,2,-1,0);is(3,1,V,4,2,-1,0);is(GO,4,44,1,1,-1,0);is(GF,1,39,1,2,-1,0);is(BL,1,142,1,2,-1,0);is(BA,3,426,1,2,-1,0);is(GH,8,3,1,2,-1,0);
+ is(G,5,V,4,1,-1,0);is(G,1,V,1,2,-1,0);is(G,5,V,6,2,-1,0);is(G,5,423,1,2,-1,0);is(418,1,V,4,2,-1,0);is(3,1,V,4,2,-1,0);is(GO,4,44,1,1,-1,0);is(GO,4,484,1,1,-1,0);is(GO,6,R135_ID_TRUNKS_WHAT_IF,5,1,-1,0);is(GF,1,39,1,2,-1,0);is(BL,1,142,1,2,-1,0);is(BA,3,426,1,2,-1,0);is(GH,8,3,1,2,-1,0);
  is(3,1,34,1,2,-1,0);is(418,1,423,1,1,-1,0);is(46,1,44,1,1,-1,0);is(159,1,39,1,2,-1,0);is(426,1,142,1,2,-1,0);is(828,2,484,1,1,-1,0); /* roster with roster, and New Hope: as they were */
  for(a=0;a<=R135_LAST_ID;a++)for(b=R135_FIRST_ID;b<=R135_LAST_ID;b++)if(r135_card(b)->tier==0)for(t=0;t<8;t++)for(u=0;u<8;u++)for(s=1;s<=2;s++)if((r=r135_fu_pair(a,t,b,u,s,&o))>=0){n++;assert(r135_outfit(r,o)&&r135_card(r)->tier==0);assert(r==r135_fu_pair(b,u,a,t,s,0));
    if(r135_card(b))assert(r135_fu_has(b,u)&s);}

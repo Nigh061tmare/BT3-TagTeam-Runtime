@@ -839,6 +839,13 @@ static int b8_custom_portrait(int chara) {
 }
 
 /* Round 135: the fighter whose techniques a new one has (its hit and super fixes go by it). */
+/* Super Baby 1's body carries a broken presentation motion (T-pose in the viewer): show the copy with Baby Vegeta's. */
+int Port_Beta8ViewFile(int chara,int costume,int damaged){
+ int f=(damaged?36900:30900)+costume;char path[700];FILE *fp;
+ if(Port_IsBeta25()||chara!=141||costume<0||costume>7)return -1;
+ snprintf(path,sizeof(path),"%s/mods/pak3us3/%05d.bin",root_dir(),f);fp=fopen(path,"rb");if(!fp)return -1;
+ fclose(fp);return (int)(0x43000000u|(unsigned)f);
+}
 int Port_R135Voice(int chara,int costume){const R135Outfit *o=r135_outfit(chara,costume);return o&&o->voice>=0?o->voice:chara;}
 int Port_R135Moves(int chara,int costume){const R135Outfit *o=r135_some(chara,costume);return o?o->moves:chara;}
 int Port_Beta8PortraitFileId(int chara,int costume){

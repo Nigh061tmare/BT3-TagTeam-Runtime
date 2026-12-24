@@ -461,9 +461,10 @@ static void mod_select_draw(){
    // A form reel occupies the grid column; the full model remains unobscured.
    dl->AddRectFilled(ImVec2(0,82*k),ImVec2(left,sz.y-180*k),IM_COL32(29,16,38,190));
    text(es?"ELIGE LA TRANSFORMACIÓN":"CHOOSE YOUR FORM",edge,100*k,18,gold,left-edge*2);
-   float fw=SDL_min((left-edge*2-12*k)/3,110*k),fh=fw,formX=(left-(fw*3+12*k))*.5f;
+   int fc=MS_FORM_COLS(v.form_count),fr=(v.form_count+fc-1)/fc; /* every form fits above the team cards */
+   float fw=SDL_min(SDL_min((left-edge*2-6*k*(fc-1))/fc,110*k),(sz.y-176*k-142*k)/fr-9*k),fh=fw,formX=(left-(fw*fc+6*k*(fc-1)))*.5f;
    for(int f=0;f<v.form_count;f++){
-    float x=formX+(f%3)*(fw+6*k),y=142*k+(f/3)*(fh+9*k);bool selected=f==v.form_cursor;
+    float x=formX+(f%fc)*(fw+6*k),y=142*k+(f/fc)*(fh+9*k);bool selected=f==v.form_cursor;
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+fw,y+fh),selected?IM_COL32(135,73,76,235):IM_COL32(67,37,67,220),4*k);
     if(auto*t=ms_art(Port_Beta8CostumeIdentity(v.forms[f],v.costume))){float d=fw-25*k;dl->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(x+(fw-d)*.5f,y+4*k),ImVec2(x+(fw+d)*.5f,y+4*k+d));}
     const char*fn=Port_CharaName(v.forms[f]);char formName[180];snprintf(formName,sizeof(formName),"%s",fn?fn:"");char*meta=strchr(formName,'[');if(!meta)meta=strchr(formName,',');if(meta)*meta=0;text(formName,x+5*k,y+fh-22*k,13,white,fw-10*k);

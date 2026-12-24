@@ -646,7 +646,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
   - Goku (DEATH BATTLE!) + Vegeta Kaioken T8: Vegetto T5 o Gogeta T4.
   - Vegeta Kaioken T1 + Goku (Medio): Vegetto T1. Vegeta Kaioken T3 + Goku (Fin): Vegetto T2 o Gogeta T1.
   - Gohan (What-If) T2 o T3 + Goku (Fin): Gokhan T1 o T2.
-  - Goten (What-If) T1-T2 + Trunks (Niño), T3-T6 + Trunks (U.16/18): Gotenks con el mismo traje que Goten.
+  - Goten (What-If) + Trunks (What-If), cada uno con el mismo traje (T1 a T6): Gotenks (What-If) con ese traje.
   - Gohan del Futuro T4 + Trunks del Futuro T3: Gohanks. Gohan del Futuro T6 + Trunks del Futuro T5: Truhan.
   - Goku Black (What-If) + Baby (What-If) T3 o T4: Baby Vegetto Black T1 o T2.
 - **Apartado Fusiones en la selección:** START sobre un personaje abre la lista de sus fusiones: con quién, con qué traje de cada uno, si es danza o Potara y quién sale. Arriba y abajo recorren la lista, L1 y R1 buscan otro personaje con fusiones y START la cierra. Incluye también las del plantel.
@@ -655,3 +655,13 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Orden:** los what-if y New Hope van seguidos en la selección, entre las fusiones What-If y el Multiverso. Hasta 16 formas por personaje (antes 10).
 - **Color del aura arreglado, también en personajes de antes:** los Blue y Ultra Instinto traídos de Beta 2.5 usan otra numeración de colores. Sin «Auras brillantes» salían con llama dorada; con ella salían bien, pero los Super Saiyajin clásicos salían azules. Ahora coinciden en los dos casos.
 - Los modelos no van en el repositorio.
+
+### Ronda 136: repaso de los what-if y New Hope
+- **Trunks (What-If), nuevo:** el del presente, pareja de Goten traje a traje: niño, Fin de Z, adulto, Super Hero y el entrenado por Whis (idea de Dragon Ball Kakumei), con SSJ, SSJ2, SSJ3, Definitivo, Dios y Blue. Goten y Gotenks (What-If) tienen las mismas formas; Gotenks lleva siempre su chaleco de Metamor.
+- **Goku (Sagas Super):** T3 y T4 con su traje de saga; T7 y T8 con Ultra Instinto Dominado entre Señal y Definitivo. **Vegeta (Sagas Super):** cada saga con su traje, también en Blue Perfecto.
+- **Vegeta Black:** SSJ, SSJ2, SSJ3 y Dios, con la ropa de Black. **Gohan del Futuro (New Hope) T3:** SSJ antes del SSJ2.
+- **Trajes de resucitado, sin aureola (New Hope):** Vegeta, Piccolo, Krillin, Tenshinhan, Yamcha y Chaoz.
+- **Modelos rehechos:** Bardock y Yamcha con Ultra Instinto, Raditz, Nappa y Turles SSJ3, Raditz Iracundo, Baby Vegetto Black, Goku y Shin, Bojack con Moro, Freezer supervillano, Gohan del Futuro Bestia, Trunks Dios Definitivo, Goten SSJ3, Tenshinhan T6 y los cuerpos de Goten y los dos Krillin de New Hope.
+- **Formas en la selección:** con más de 9 formas la lista pasa a 4 o 5 columnas; antes la última fila quedaba tapada por los equipos (Ultra Instintos de Goku DEATH BATTLE).
+- **SSJ3 de Goten, Trunks, Turles y Vegeta Black:** cabeza SSJ3 completa; antes no había cráneo tras el flequillo y se veía de perfil. Goku y Shin tiene un cuello propio y cerrado.
+- **Super Baby 1 en pose de T en la selección:** su modelo original trae dañado el movimiento de reposo; ahora se muestra una copia con el de Baby.

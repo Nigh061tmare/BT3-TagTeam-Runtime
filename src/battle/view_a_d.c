@@ -111,6 +111,9 @@ ChrView *gChrView = NULL;
 /* File id of a character's model: costume n, or its damaged version. */
 s32 ChrView_GetModelFile(s32 chara, s32 costume, s32 damaged) {
 #ifdef PORT
+    extern int Port_Beta8ViewFile(int,int,int);
+    int own=Port_Beta8ViewFile(chara,costume,damaged!=0);
+    if(own>=0)return own;
     return Port_Beta8ResolveFile(chara,costume,damaged,0,chara*10+costume+CHRVIEW_FILE_FIRST+(damaged?4:0));
 #endif
     if (damaged != 0) {

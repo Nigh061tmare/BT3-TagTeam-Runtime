@@ -6,6 +6,8 @@
 #define MS_ROSTER 512
 #define MS_CHARACTERS 2048
 #define MS_PAGE 35
+/* columns of the form reel: with many forms it still fits above the team cards */
+#define MS_FORM_COLS(n) ((n)>12?5:(n)>9?4:3)
 #define MS_COLS 7
 #define MS_FORMS 16
 #define MS_POTARA_ROSTER_SET 0x4000 /* sidecar only: even Default can override inherited legacy values */

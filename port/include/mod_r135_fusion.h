@@ -9,7 +9,7 @@
 #include "mod_r135_roster.h"
 #define R135_FU_TOKEN 254
 #define T_(n) (1 << ((n) - 1))
-enum { RO_GOKU_NAMEK = -1, RO_GOKU_BUU = -2, RO_TRUNKS_BOY = -3, RO_TRUNKS_MAN = -4, RO_SHIN = -5 }; /* of the roster */
+enum { RO_GOKU_NAMEK = -1, RO_GOKU_BUU = -2, RO_SHIN = -3 }; /* of the roster */
 typedef struct { short a; unsigned char ta; short b; unsigned char tb; unsigned char seq; short id; unsigned char t; } R135Fusion;
 static const R135Fusion kR135Fusions[] = { /* one, its Trajes; the other, his; 1 dance, 2 Potara; the fusion, its Traje */
     { R135_ID_GOKU_SAGAS_SUPER, T_(5), R135_ID_VEGETA_SAGAS_SUPER, T_(4) | T_(5), 2, R135_ID_VEGETTO_WHAT_IF, 3 }, /* Black */
@@ -23,12 +23,12 @@ static const R135Fusion kR135Fusions[] = { /* one, its Trajes; the other, his; 1
     { R135_ID_VEGETA_KAIOKEN, T_(3), RO_GOKU_BUU, 255, 1, R135_ID_GOGETA_WHAT_IF, 1 },
     { R135_ID_GOHAN_WHAT_IF, T_(2), RO_GOKU_BUU, 255, 2, R135_ID_GOKHAN, 1 },                                      /* Buu; Ultimate */
     { R135_ID_GOHAN_WHAT_IF, T_(3), RO_GOKU_BUU, 255, 2, R135_ID_GOKHAN, 2 },
-    { R135_ID_GOTEN_WHAT_IF, T_(1), RO_TRUNKS_BOY, 255, 1, R135_ID_GOTENKS_WHAT_IF, 1 },                           /* each Goten, his Gotenks */
-    { R135_ID_GOTEN_WHAT_IF, T_(2), RO_TRUNKS_BOY, 255, 1, R135_ID_GOTENKS_WHAT_IF, 2 },
-    { R135_ID_GOTEN_WHAT_IF, T_(3), RO_TRUNKS_MAN, 255, 1, R135_ID_GOTENKS_WHAT_IF, 3 },
-    { R135_ID_GOTEN_WHAT_IF, T_(4), RO_TRUNKS_MAN, 255, 1, R135_ID_GOTENKS_WHAT_IF, 4 },
-    { R135_ID_GOTEN_WHAT_IF, T_(5), RO_TRUNKS_MAN, 255, 1, R135_ID_GOTENKS_WHAT_IF, 5 },
-    { R135_ID_GOTEN_WHAT_IF, T_(6), RO_TRUNKS_MAN, 255, 1, R135_ID_GOTENKS_WHAT_IF, 6 },
+    { R135_ID_GOTEN_WHAT_IF, T_(1), R135_ID_TRUNKS_WHAT_IF, T_(1), 1, R135_ID_GOTENKS_WHAT_IF, 1 },                     /* each Goten, his Trunks and their Gotenks */
+    { R135_ID_GOTEN_WHAT_IF, T_(2), R135_ID_TRUNKS_WHAT_IF, T_(2), 1, R135_ID_GOTENKS_WHAT_IF, 2 },
+    { R135_ID_GOTEN_WHAT_IF, T_(3), R135_ID_TRUNKS_WHAT_IF, T_(3), 1, R135_ID_GOTENKS_WHAT_IF, 3 },
+    { R135_ID_GOTEN_WHAT_IF, T_(4), R135_ID_TRUNKS_WHAT_IF, T_(4), 1, R135_ID_GOTENKS_WHAT_IF, 4 },
+    { R135_ID_GOTEN_WHAT_IF, T_(5), R135_ID_TRUNKS_WHAT_IF, T_(5), 1, R135_ID_GOTENKS_WHAT_IF, 5 },
+    { R135_ID_GOTEN_WHAT_IF, T_(6), R135_ID_TRUNKS_WHAT_IF, T_(6), 1, R135_ID_GOTENKS_WHAT_IF, 6 },
     { R135_ID_GOHAN_DEL_FUTURO_WHAT_IF, T_(4), R135_ID_TRUNKS_DEL_FUTURO_WHAT_IF, T_(3), 2, R135_ID_GOHANKS_DEL_FUTURO_WHAT_IF, 1 }, /* Babidi */
     { R135_ID_GOHAN_DEL_FUTURO_WHAT_IF, T_(6), R135_ID_TRUNKS_DEL_FUTURO_WHAT_IF, T_(5), 2, R135_ID_TRUHAN_WHAT_IF, 1 },             /* Black */
     { R135_ID_GOKU_BLACK_WHAT_IF, 255, R135_ID_BABY_WHAT_IF, T_(3), 2, R135_ID_BABY_VEGETTO_BLACK, 1 },
@@ -38,8 +38,8 @@ static const R135Fusion kR135Fusions[] = { /* one, its Trajes; the other, his; 1
 #define R135_FUSIONS ((int)(sizeof(kR135Fusions) / sizeof(kR135Fusions[0])))
 /* is c, in this costume (from 0), the one of the list? */
 static int r135_fu_is(int c, int costume, int who, int trajes) {
-    static const short namek[] = {1,2,231,232,0}, buu[] = {3,4,5,6,0}, boy[] = {44,45,566,0}, man[] = {484,485,563,0}, shin[] = {58,0};
-    static const short *const ro[] = {namek, buu, boy, man, shin};
+    static const short namek[] = {1,2,231,232,0}, buu[] = {3,4,5,6,0}, shin[] = {58,0};
+    static const short *const ro[] = {namek, buu, shin};
     const short *l;
     if (who > 0) return r135_card(c) && r135_card(c)->owner == who && (trajes >> (costume & 7) & 1);
     for (l = ro[-1 - who]; *l; l++) if (*l == c) return 1;
