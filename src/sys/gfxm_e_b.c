@@ -268,7 +268,11 @@ void *Port_ModelNodeEnsure(void *owner,int id){
  while(mesh&&n++<4096){
   if(mesh->node==id){part=BtlObjPoolE0_Alloc();if(!part)return NULL;memset(part,0,0xE0);part->node=id;SList_PushBack(&obj->parts.list,&part->link);if(id<162)obj->parts.first[id]=part;else Port_ModelNodeSet(obj,id,part);return part;}
   if(mesh->last||mesh->next<=0)break;mesh=(ObjMdlMesh*)((u8*)mesh+mesh->next);
- }return NULL;
+ }
+ /* Round 133: a body without its root (Trunks (U.16/18) Super Saiyajin Traje 6 torn, the only one with it of 7014):
+    every fighter needs it, its shadow read it at NULL (two crashes in the exam). */
+ if(id==0&&n>0){part=BtlObjPoolE0_Alloc();if(!part)return NULL;memset(part,0,0xE0);SList_PushBack(&obj->parts.list,&part->link);obj->parts.first[0]=part;return part;}
+ return NULL;
 }
 #endif
 
@@ -759,6 +763,9 @@ void ObjShadow_LoadProg(ObjMdlObj *obj, ObjShadowWork *work) {
     Mtx44 *screen;
     ObjShadowView *view;
 
+#ifdef PORT
+    if (BtlObj_GetNode(obj, 0) == NULL) return; /* round 133 */
+#endif
     Mtx_InverseRT(&inv, &BtlObj_GetNode(obj, 0)->mtx);
     screen = &prog->screen;
     Mtx_Mul(screen, &inv, proj);

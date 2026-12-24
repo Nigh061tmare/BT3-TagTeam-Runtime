@@ -562,7 +562,11 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - **Cada tactica se decide una vez por cosa vista**, tras el retraso humano, o cada 0,7 s en neutral.
 - **Aprende cuando usarlas** (`cpu_r133_learn`). Cada resultado se compara con las veces en que la tactica salio elegida y su probabilidad dijo que no: asi se sabe si ayuda de verdad. Mueve la probabilidad hasta 10 puntos por situacion y personaje. Se guarda en `bt3_cpu_tactics_r133.txt` y el entrenador sin pantalla junta lo de todas las copias.
 - **Examen por bloques** (`cpu_r133_exam`): peleas emparejadas con y sin cada bloque; `tests/r133/judge.c` da el resultado.
-- El examen de los cinco bloques se hace despues de instalar; hasta entonces van todos encendidos y no se sabe cuanto ayuda cada uno.
+- El examen de los cinco bloques (3160 parejas de peleas sin ventana, mas de 520 por bloque, misma pelea con y sin el bloque; diferencia en tantos por mil de vida):
+  - Castigos -15 +-8: empeora. Relevos -8 +-8 y no da variedad. Los dos quedan apagados (`cpu_r133_punish`, `cpu_r133_tag` a 1 los encienden).
+  - Defensa +4 +-8, fintas 0 +-8, remates -6 +-9: sin diferencia clara en fuerza; siguen encendidos por la variedad (defensa y remates).
+  - Todos a la vez -5 +-8 en fuerza, y las acciones se repiten un 5 % menos. Los tres que quedan no se han medido juntos.
+- Cierres que salieron en el examen, arreglados: un traje que el luchador no tiene (copias del Dr. Lychee) leia las animaciones como cuerpo al romperse la ropa; el Traje 6 roto de Trunks (U.16/18) Super Saiyajin no trae la pieza raiz y la sombra la leia; una cadena de efectos hacia un rival fuera del mundo paraba el juego 15 s.
 - **L3 en las peleas de CPU contra CPU.** Se empieza con la camara de espectador. Cada L3 pasa a la vista de un luchador en pie y, tras el ultimo, vuelve a la de espectador. Antes el cambio se hacia pero la camara nueva lo tapaba.
 - **Cierre al cargar a Raditz Gran Mono (353).** Su banco de voz viene cortado en el propio mod (280 KB de 473). Ahora se detecta y se usa la voz de reserva.
 - **Cierre al hablar algunos personajes de mods.** 829 archivos de modelo conservan el indice de los movimientos de boca, pero no todos sus datos. Las lineas danadas se descartan al cargar el modelo.

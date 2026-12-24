@@ -34,7 +34,10 @@ static const char *const kR133Rule[AI_R133_RULE_COUNT]={"P1","P1","P1","P1","P1"
 static const char *const kR133Kd[AI_R133_KD_OPTS]={"behind him","smash","technique","MAX POWER","ki charge","boost","his back","wait","tag"};
 static void ct_r133_note(int who,int act){if(who>=0&&who<CT_N&&act>0&&act<320&&sR133Hist[who][act]<60000)sR133Hist[who][act]++;}
 static int ct_r133_settings(void){static const char *const n[5]={"cpu_r133_punish","cpu_r133_defense","cpu_r133_feints","cpu_r133_finish","cpu_r133_tag"};int k,m=0;
- if(!Port_Setting("cpu_r133",1))return 0;for(k=0;k<5;k++)if(Port_Setting(n[k],1))m|=1<<k;return m;}
+ /* The exam (3160 pairs of fights, over 520 a block, per mille of health): punish -15 +-8 loses, tag -8 +-8 with no variety: off.
+    defense +4 +-8, feints 0 +-8, finish -6 +-9: no clear difference either way, on for the variety they bring. */
+ static const int on[5]={0,1,1,1,0};
+ if(!Port_Setting("cpu_r133",1))return 0;for(k=0;k<5;k++)if(Port_Setting(n[k],on[k]))m|=1<<k;return m;}
 static int ct_r133_on(int i,int blk){return i>=0&&i<CT_N&&(sR133Mask[i]>>blk&1);}
 
 /* ---- the file: r = rule, bin, mean, tries; k = character, rule, mean, tries; g = control group; t = tally ---- */

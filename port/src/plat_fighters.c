@@ -1408,6 +1408,7 @@ int Port_ModelUsable(int chara, int costume, int variant) {
     model=Port_Beta8FileId(chara,costume,variant!=0,0);
     if(model>=0)return Port_ModelFileOk(model);
     if(chara>160)return 0;
+    if(costume>=4)return Port_ModelUsable(chara,0,variant); /* round 133: as Port_Beta8ResolveFile */
     return Port_ModelFileOk(chara*10+costume+FILE_CHARA+(variant!=0?4:0));
 }
 

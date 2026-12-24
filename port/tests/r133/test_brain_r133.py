@@ -11,7 +11,7 @@ static int run(int a, int d, int n) { int r = 0; put(a, a, d); while (n-- > 0) {
 static long long used(int lo, int hi) { long long s = 0; int k; for (k = lo; k <= hi; k++) s += sR133T[0].stats[k].tries; return s; }
 int main(void) {
     int i, n; long long s; { extern char *getenv(const char *); extern int chdir(const char *); assert(!chdir(getenv("R133_DIR"))); } setup(2); state = 3; frame += 1000; open_fight(0, 8); gauges[0].ki = gauges[1].ki = 90000; gauges[0].kiMax = gauges[1].kiMax = 100000;
-    remove("bt3_cpu_tactics_r133.txt"); sCtB[0].r28At = 0; ct_r133_assign(0); assert(sR133Mask[0] == 31);
+    remove("bt3_cpu_tactics_r133.txt"); sCtB[0].r28At = 0; ct_r133_assign(0); assert(sR133Mask[0] == 14); r133_all = 1; /* the exam left punish and tag off */ ct_r133_assign(0); assert(sR133Mask[0] == 31);
     /* a far beam: it is answered (P5), after a human delay */
     for (i = 0, s = 0, n = 0; i < 300; i++) { run(0x107, 40, 5); assert(!used(0, 46)); n += run(0x107, 40, 24) > 0; s += used(11, 14) + used(15, 16); } assert(s > 60); printf("PASS 133A: a far technique answered %lld of 300 times, never within 5 ticks\n", s);
     /* a charged smash from mid range (D3) */
@@ -40,7 +40,7 @@ H = B.H
 B.M = M.replace('setv(', 'r133_set(')
 i = H.index('int Port_Setting(')
 j = H.index('{', i) + 1
-B.H = H[:i] + 'static const char *r133_k; static int r133_v; static void r133_set(const char *k, int v) { r133_k = k; r133_v = v; }\n' + H[i:j] + ' if (r133_k && r133_v && !strcmp(k, r133_k)) return r133_v; ' + H[j:]
+B.H = H[:i] + 'static const char *r133_k; static int r133_v, r133_all; static void r133_set(const char *k, int v) { r133_k = k; r133_v = v; }\n' + H[i:j] + ' if (r133_k && r133_v && !strcmp(k, r133_k)) return r133_v; if (r133_all && (!strcmp(k, "cpu_r133_punish") || !strcmp(k, "cpu_r133_tag"))) return 1; ' + H[j:]
 if __name__ == '__main__':
     import os
     d = tempfile.mkdtemp(); os.environ['R133_DIR'] = d

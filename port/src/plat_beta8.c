@@ -772,7 +772,11 @@ if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
 }
 
 int Port_Beta8ResolveFile(int chara,int costume,int damaged,int kind,int stock_id){
- int mapped=Port_Beta8FileId(chara,costume,damaged,kind);return mapped>=0?mapped:stock_id;
+ int mapped=Port_Beta8FileId(chara,costume,damaged,kind);if(mapped>=0)return mapped;
+ /* Round 133: a stock fighter has four outfits; a Lychee copy came with Traje 5 or 6, and chara * 10 + 5 + 4 is its
+    animation file read as a body (three crashes in the exam, at the torn clothes). Such an outfit wears Traje 1. */
+ if(kind==0&&costume>=4)return Port_Beta8ResolveFile(chara,0,damaged,0,stock_id-costume);
+ return stock_id;
 }
 int Port_Beta8CharacterForModel(int id){
  if(Port_IsBeta25())return -1;
