@@ -55,6 +55,8 @@ static int sWearFat[EXH_N], sR113Up[EXH_N]; /* round 113: form wear fatigue (Q8)
 static int sWearStyle[EXH_N]; /* round 115: the wear bar's colour family (see Port_WearHud) */
 static int sPpStacks[EXH_N], sR93PrevAct[EXH_N], sR93Said[EXH_N];
 static int sDyTier[EXH_N], sDyTicks[EXH_N], sDyCd[EXH_N];
+#include "wear_r133.h"
+static int sWearNoWay[EXH_N]; /* Round 133: chara + 1 of the form whose end came with nowhere to fall */
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
 static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form burns per second (0: none) */
 static int sZeroStamina[EXH_N];     /* Round 48: frames spent in a draining form with no stamina left */
@@ -1423,7 +1425,7 @@ void Port_FormExhaustionReset(void) {
         sPpStacks[i] = 0; sR93PrevAct[i] = -1; sR93Said[i] = 0;
         sDyTier[i] = sDyTicks[i] = sDyCd[i] = 0;
         sHtLv[i] = sHtStrain[i] = sHtEl[i] = 0; sWearFat[i] = AI_R113_FAT_ONE; sR113Up[i] = 0; /* round 113 */
-        sFormDrainActive[i] = 0;
+        sFormDrainActive[i] = 0; sWearNoWay[i] = 0;
         sZeroStamina[i] = 0;
         sCopiedPower[i] = 0;
         sCopiedBonus[i] = 0;
@@ -3172,6 +3174,7 @@ void Port_FormExhaustionTick(void) {
         if (!Port_IsBeta25() && cid >= 330 && cid <= 417 && fam == 0) norm = -1;
         int ki = ct_read(g, 12);
         int act = BtlAct_GetCurrent(chr);
+        int wornNoWay = 0; /* Round 133 */
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 237 ||
@@ -3246,7 +3249,7 @@ void Port_FormExhaustionTick(void) {
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
-        int is_biological_form = ((cid >= 92 && cid <= 94) || cid == 596 || cid == 597 || /* round 50: Freezer (Z) 4a Forma / 50% de Poder are his final form */ (cid >= 436 && cid <= 438) ||
+        int is_biological_form = (wear_r133_own_body(cid, Port_IsBeta25()) || /* Round 133 */ (cid >= 92 && cid <= 94) || cid == 596 || cid == 597 || /* round 50: Freezer (Z) 4a Forma / 50% de Poder are his final form */ (cid >= 436 && cid <= 438) ||
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
                                   cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555 ||
@@ -3260,6 +3263,21 @@ void Port_FormExhaustionTick(void) {
                               is_biological_form ? 0 :
                               (is_full_control || is_ssj_god || is_dbs_branch_ui_ue || is_ssj2 || is_experienced_ssj2 ||
                                is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
+        { /* Round 133: no lower form to fall to, no wear (wear_r133.h) */
+            extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
+            int wd[4], wf[4], wt[4], ws4;
+            for (ws4 = 0; ws4 < 4; ws4++) {
+                wd[ws4] = Port_Beta8FormSlotTargetForCostume(cid, m->costume, ws4, BtlParam_GetSlotId(chr, ws4));
+                wf[ws4] = 0; wt[ws4] = -1;
+                if (wd[ws4] >= 0 && wd[ws4] != 255) ct_tier(wd[ws4], &wf[ws4], &wt[ws4]);
+            }
+            if (sFormDrainActive[i] && (sWearNoWay[i] == cid + 1 || !wear_r133_way_down(cid, fam, tier, wd, wf, wt, 4))) {
+                static short said[1024];
+                if (cid >= 0 && cid < 1024 && !said[cid]) { said[cid] = 1; fprintf(stderr, "bt3: form wear: chara %d has no lower form to fall to: it does not wear out\n", cid); }
+                sFormDrainActive[i] = 0;
+                wornNoWay = 1;
+            }
+        }
         /* Round 115: the wear bar's look, from the same form classes: 1 SSJ gold, 2 SSJ2 gold + sparks, 3 SSJ3 deep gold
            + sparks, 4 God crimson + embers, 5 Blue cyan + shimmer, 6 Ultra Instinct silver + shimmer, 7 Ultra Ego /
            Black purple, 8 Kaioken red + heat, 9 Golden metal + shimmer, 10 Oozaru brown + pulse, 11 100 % / muscle
@@ -3329,6 +3347,7 @@ void Port_FormExhaustionTick(void) {
                 int pct = Port_KaiokenFormPct(i);
                 if (pct > 0) { step = step * pct / 100; if (step < 3) step = 3; }
             }
+            if (wornNoWay) { step = 0; sFormStamina[i] = 100000; } /* Round 133 */
             sFormDrainRate[i] = step > 0 ? step * 300 / period : 0; /* Round 29b: step * 10 stamina every `period` frames at 30 Hz */
             if (step > 0) {
                 sDrainFrame[i]++;
@@ -3427,6 +3446,7 @@ void Port_FormExhaustionTick(void) {
         }
         sWasTechnique[i] = isTech;
 
+        if (wornNoWay) { sFormStamina[i] = 100000; sBigHitTrigger[i] = 0; continue; } /* Round 133 */
         /* 2. Down/Knockdown, post-Ultimate, or heavy-hit/Ultimate RNG instability check */
         int is_knockdown = (act >= 205 && act <= 222);
         int bigHit = sBigHitTrigger[i];
@@ -3697,6 +3717,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 554) { toSsj1 = 372; toBase = 371; }
                 else if (cid == 615) { toSsj1 = 8;   toBase = 7;   } /* Goku GT SSJ2 */
                 else if (cid == 622) { toSsj1 = 621; toBase = 620; } /* Vegeta Majin SSJ2 */
+                else if (!Port_IsBeta25() && cid == 307) { toSsj1 = 306; toBase = 170; } /* Round 133: Vegeta (Daima) SSJ2 */
                 else if (!Port_IsBeta25() && cid == 236) { toSsj1 = 240; toBase = 122; } /* Vegeta GT SSJ2 */
                 if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
@@ -3769,7 +3790,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 589) targetDest = (hpPct >= 40) ? 33 : 31;      /* Vegeta Dai San Dankai -> Super Vegeta o Base */
             }
 
-            if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || is_dbs_branch_ui_ue || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
+            if (guaranteed || /* Round 133: Vegeta (Daima) SSJ2 stayed at the end of the bar above 40% health */ targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || is_dbs_branch_ui_ue || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
                 int mappedNeed = 1;
@@ -3877,6 +3898,7 @@ void Port_FormExhaustionTick(void) {
                             i, cid, foundSlot, targetDest, hpPct);
                 } else {
                     sExhaustionRollCooldown[i] = 180;
+                    if (guaranteed) sWearNoWay[i] = cid + 1; /* Round 133 */
                 }
             } else {
                 sExhaustionRollCooldown[i] = 180;
