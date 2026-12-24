@@ -300,6 +300,7 @@ static bool ms_is_favorite(int cid){
  return Port_Setting(key,0)!=0;
 }
 #include "mod_roster_library.inc"
+#include "mod_fusion_page.inc"
 static void mod_select_draw(){
  MsView v;if(sOpen||!ms_snapshot(v))return;
  if(!v.active)return;
@@ -492,7 +493,7 @@ static void mod_select_draw(){
  else if(v.phase==3&&yamcha){const ModPadHint h[]={{MP_CROSS,es?"Confirmar":"Confirm"},{MP_SQUARE,es?"Sortear de nuevo":"Reroll"},{MP_CIRCLE,es?"Salir":"Cancel"}};mod_pad_hints(dl,ImVec2(edge,sz.y-39*k),sz.x-edge*2,k,h,3,15);}
  else if(v.phase==3){const ModPadHint h[]={{MP_CROSS,es?"Confirmar":"Confirm"},{MP_TRIANGLE,es?"Volver / editar":"Back / edit"},{MP_CIRCLE,es?"Salir":"Cancel"}};mod_pad_hints(dl,ImVec2(edge,sz.y-39*k),sz.x-edge*2,k,h,3,15);}
  else {
-  {const ModPadHint h[]={{MP_L1R1,es?"Página":"Page"},{MP_L2R2,es?"Traje":"Costume"},{MP_R3,es?"Potaras":"Potaras"},{MP_SELECT,es?"Reglas":"Rules"}};mod_pad_hints(dl,ImVec2(edge,sz.y-46*k),sz.x-edge*2,k,h,4,13);}
+  {const ModPadHint h[]={{MP_L1R1,es?"Página":"Page"},{MP_L2R2,es?"Traje":"Costume"},{MP_R3,es?"Potaras":"Potaras"},{MP_SELECT,es?"Reglas":"Rules"},{MP_START,es?"Fusiones":"Fusions"}};mod_pad_hints(dl,ImVec2(edge,sz.y-46*k),sz.x-edge*2,k,h,v.mode<=3?5:4,13);}
   const char *labels[2][4]={{"Choose","Auto-fill","Back","Cancel"},{"Elegir","Completar","Atras","Salir"}};
   float yy=sz.y-17*k,step=SDL_min(145*k,(sz.x-edge*2)/4);
   for(int n=0;n<4;n++){float x=edge+n*step;ImU32 c=n==0?IM_COL32(100,174,255,255):n==1?pink:n==2?IM_COL32(92,222,145,255):IM_COL32(247,110,106,255);
@@ -503,6 +504,7 @@ static void mod_select_draw(){
    text(labels[es][n],x+12*k,yy-9*k,14,white,step-20*k);
   }
  }
+ if(v.fus_open)ms_fusion_page(v,dl,font,sz,k,es);
  if(v.potara_draft){
   const float width=SDL_min(380*k,sz.x-2*edge);
   const float x=(sz.x-width)*.5f, y=(sz.y-144*k)*.5f;

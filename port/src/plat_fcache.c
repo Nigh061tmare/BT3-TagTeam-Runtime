@@ -89,7 +89,7 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
         extern int Port_Setting(const char *name, int def);
         int ab = Port_Setting("auras_bright", 0);
         if (ab == 1 || ab == 2) {
-            snprintf(path, n, "%s/mods/aura-bright/00002_%s.bin", Port_FileRoot(), ab == 2 ? "full" : "soft");
+            snprintf(path, n, "%s/mods/aura-bright/00002_%s_r135.bin", Port_FileRoot(), ab == 2 ? "full" : "soft");
             fp = fopen(path, "rb");
             if (fp != NULL) return fp;
         }

@@ -425,8 +425,8 @@ static int r6_clamp_damage(long long v) {
     if (v < 1) return 1;
     return v > R6_DAMAGE_MAX ? R6_DAMAGE_MAX : (int)v;
 }
-static int r6_is_bergamo(int cid) { return cid == 607 || cid == 608; }
-static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496 || cid == 289; /* 496: MT Tapion Modo Hildegarn; 289: Super Gomah (giant) */ }
+static int r6_is_bergamo(int cid) { cid = r135_mech(cid); /* round 135 */ return cid == 607 || cid == 608; }
+static int r6_is_giant_chara(int cid) { cid = r135_twin(cid); /* round 135 */ return cid == 604 || cid == 608 || cid == 609 || cid == 496 || cid == 289; /* 496: MT Tapion Modo Hildegarn; 289: Super Gomah (giant) */ }
 
 static float ps_off_ratio(long long effP, long long ownP, float cap);
 /* Round 30f: the "Estado Kaioken", used by need (round 30 had it climb with the health lost, whoever the rival was).
@@ -533,7 +533,7 @@ int Port_KaiokenLit(int actor) { /* 0 off, 1 lit (x2..x5), 2 burning (x10 and up
 /* The fighters (and costumes) with the Estado Kaioken, and their top multiplier. */
 int Port_KaiokenCap(int chara, int costume) {
     if (!Port_Setting("r26_mechanics", 1)) return 0;
-    if (!Port_IsBeta25() && r135_card(chara)) return r135_card(chara)->kaioken; /* round 135 */
+    if (!Port_IsBeta25() && r135_card(chara)) { const R135Outfit *o135 = r135_outfit(chara, costume); return o135 ? o135->kstate : 0; } /* round 135: its Traje says */
     switch (chara) {
     case 489: case 491: return 50;                                   /* Krillin, Tenshinhan (U.9): x50 on every Traje (Traje 6: + Trascendental x50..x100) */
     case 490: return (!Port_IsBeta25() && costume >= 4 && costume < 8) ? 20 : 0; /* round 61: Android Yamcha (U.9) Potencia Maxima, Trajes 5-8 */
@@ -601,7 +601,17 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
     const char *nm;
     int i, nom = 0;
     if (!Port_Setting("r26_mechanics", 1)) return 0;
-    chara = r135_twin(chara); /* round 135 */
+    if (!Port_IsBeta25() && r135_card(chara)) { /* round 135: the step its own form is named after */
+        static int s135[256]; static const int s10[] = {10, 20};
+        const R135Outfit *o135 = r135_outfit(chara, costume);
+        int k135 = o135 ? o135->kform : 0;
+        if (!k135) return 0;
+        s135[k135] = k135; *steps = &s135[k135]; *n = 1;
+        if (k135 == 10) { *steps = s10; *n = 2; }
+        else if (k135 == 20) { *steps = s2030; *n = 2; }
+        else if (k135 == 50) { *steps = s50100; *n = 6; }
+        return k135;
+    }
     switch (chara) {
     /* Round 38: the low steps belong to the Estado Kaioken now; the forms are the dangerous ones ("al Limite"):
        Goku Kaioken x3 -> x4, the Kaioken x20 forms x20 / x30 (x30 only under 35% health, and it burns health),
@@ -634,6 +644,7 @@ static int kk_form_gate(int chara, int mult) {
     if (mult >= 150) return 50;
     if (mult == 30) return 35;
     if (chara >= 581 && chara <= 584 && mult == 20) return 35;
+    if (mult == 20 && r135_card(chara)) { int t135; for (t135 = 0; t135 < 8; t135++) { const R135Outfit *o135 = r135_outfit(chara, t135); if (o135 && o135->kform == 10) return 35; } } /* round 135 */
     return 101;
 }
 /* 100 * current step / nominal step of the Kaioken form this fighter is in, 0 if none. */
@@ -980,7 +991,7 @@ long long Port_ActorEffectivePower(int actor) {
     }
     { int pct = Port_KaiokenFormPct(actor); /* round 32: the step inside a Kaioken form (integer math, see above) */
       if (pct > 0 && pct != 100) p = (p > R6_POWER_MAX / pct) ? R6_POWER_MAX : p * pct / 100; }
-    if (m->chara == 425 && sUeEgo[actor] > 0) {
+    if (ue_is_chara(m->chara) && sUeEgo[actor] > 0) {
         p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */
     }
     if (m->chara == 606 && sGanosGrowth10[actor] > 0) {
@@ -991,15 +1002,15 @@ long long Port_ActorEffectivePower(int actor) {
         else p = r6_sat_add_pct(p, sGomahAdapt[actor] * 3, 200);  /* +1.5% per adaptation stack */
     }
     if (gomah_is_chara(m->chara) && sGomahChase[actor] > p && gomah_on() && r128_gomah_live(actor, m->chara)) p = sGomahChase[actor]; /* round 37 */
-    if ((m->chara == 607 || m->chara == 608) && sBergamoStacks[actor] > 0) {
+    if (r6_is_bergamo(m->chara) && sBergamoStacks[actor] > 0) {
         p = r6_sat_add_pct(p, sBergamoStacks[actor], 100);  /* +1% per absorption stack, no design cap */
     }
-    if ((m->chara == 426 || m->chara == 355 || m->chara == 357) && sBlackZenkai[actor] > 0) {
+    if ((r135_mech(m->chara) == 426 || r135_mech(m->chara) == 355 || r135_mech(m->chara) == 357) && sBlackZenkai[actor] > 0) {
         int z = sBlackZenkai[actor];
-        if (m->costume == 5) {
-            p += (m->chara == 357) ? ((p * z) / 100) : ((p * z * 3) / 400); /* T6 Potenciado sin tope */
+        if (r135_mech_costume(m->chara, m->costume) == 5) {
+            p += (r135_mech(m->chara) == 357) ? ((p * z) / 100) : ((p * z * 3) / 400); /* T6 Potenciado sin tope */
         } else {
-            p += (m->chara == 357) ? ((p * z * 11) / 1800) : ((p * z) / 200);
+            p += (r135_mech(m->chara) == 357) ? ((p * z * 11) / 1800) : ((p * z) / 200);
         }
     }
     if (m->chara == 544 && sDyTier[actor] > 0) p += (p / 100) * ai_r113_dy_power_pct(sDyTier[actor]); /* round 94 */
@@ -1291,8 +1302,8 @@ void Port_MechHud(int actor, int *o) {
         int e = sUeEgo[actor];
         o[0] = 4; o[1] = e; o[2] = 200; o[3] = e * 3 / 4; o[4] = 0; o[5] = e >= 50;
     } else if (black_is_chara(m->chara)) { /* round 129 */
-        int z = sBlackZenkai[actor], p = m->costume == 5 ? z / 2 : z * 2 / 5;
-        o[0] = 9; o[1] = z; o[2] = m->costume == 5 ? 0 : m->chara == 357 ? 180 : 120; o[3] = p > 90 && m->costume != 5 ? 90 : p; o[4] = 0;
+        int z = sBlackZenkai[actor], p = r135_mech_costume(m->chara, m->costume) == 5 ? z / 2 : z * 2 / 5;
+        o[0] = 9; o[1] = z; o[2] = r135_mech_costume(m->chara, m->costume) == 5 ? 0 : r135_mech(m->chara) == 357 ? 180 : 120; o[3] = p > 90 && r135_mech_costume(m->chara, m->costume) != 5 ? 90 : p; o[4] = 0;
     } else if (mech_r129_tier(m->chara)) r129_hud(actor, m->chara, o); /* round 129 */
     else Port_R120MechHud(actor, m->chara, o);
     r124_hud(actor, m->chara, o);
@@ -1456,7 +1467,7 @@ void Port_FormExhaustionReset(void) {
 
 static int moro_is_chara(int cid) {
     /* 224..226 are Moro only in Beta 2.5 (raw ids); in Beta 8 they are Gogetto forms. */
-    return Port_IsBeta25() ? (cid == 224 || cid == 225 || cid == 226) : (cid == 389 || cid == 390 || cid == 391);
+    return Port_IsBeta25() ? (cid == 224 || cid == 225 || cid == 226) : (r135_mech(cid) == 389 || cid == 390 || cid == 391); /* round 135 */
 }
 
 static int moro_target_immune(int cid) {
@@ -1672,6 +1683,7 @@ static int garlic_immortal(int cid, int costume) {
 }
 
 static int roster_regen_rate10(int cid, int costume) {
+    if (r135_card(cid) && r135_card(cid)->regen) return r135_card(cid)->regen;
     cid = r135_twin(cid); /* round 135 */
     if ((cid == 359 && (costume == 0 || costume == 2)) || garlic_immortal(cid, costume)) return 35; /* Zamas Inmortal & Garlic Jr.: 3.5%/s */
     if (cid == 360) return (costume == 1 || costume == 3) ? 20 : 25; /* Zamas Fusion: 2.5%/s Manga, 2.0%/s Anime */
@@ -1718,6 +1730,7 @@ static void moro_add_absorbed(int actor, int add) {
 }
 
 static int broly_tier(int cid) {
+    if (r135_fury(cid)) return r135_fury(cid);
     cid = r135_twin(cid); /* round 135 */
     if (Port_IsBeta25()) { /* 2.5 raw: Broly (Super) 214..217; 248 is Merus there */
         if (cid == 217) return 2;
@@ -1745,12 +1758,13 @@ static int hilde_is_chara(int cid) {
 }
 
 static int vegeta_pfe_active(int cid, int costume) {
+    costume = r135_mech_costume(cid, costume); cid = r135_mech(cid); /* round 135 */
     if (costume != 5 && costume != 6) return 0;
     return cid == 423 || cid == 346 || cid == 424 || cid == 348 || cid == 349 || cid == 366 || cid == 425;
 }
 
-static int ue_is_chara(int cid) { return cid == 425; }
-static int black_is_chara(int cid) { return cid == 426 || cid == 355 || cid == 357; }
+static int ue_is_chara(int cid) { return r135_mech(cid) == 425; } /* round 135 */
+static int black_is_chara(int cid) { cid = r135_mech(cid); /* round 135 */ return cid == 426 || cid == 355 || cid == 357; }
 
 static void ue_add_ego(int actor, int add) {
     if (actor < 0 || actor >= EXH_N || add <= 0) return;
@@ -1764,6 +1778,7 @@ static void ue_add_ego(int actor, int add) {
 }
 
 static void black_add_zenkai(int actor, int cid, int costume, int add) {
+    costume = r135_mech_costume(cid, costume); cid = r135_mech(cid); /* round 135 */
     if (actor < 0 || actor >= EXH_N || add <= 0) return;
     sBlackZenkai[actor] += add;
     if (costume != 5) {
@@ -1779,7 +1794,7 @@ static void black_add_zenkai(int actor, int cid, int costume, int add) {
 
 static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int *kiEnd) {
     int c = 0, p = 0, k = 0;
-    cid = r135_twin(cid); /* round 135 */
+    cid = (r135_mech(cid) == 22 || r135_mech(cid) == 23) ? r135_mech(cid) : r135_twin(cid); /* round 135 */
     switch (cid) {
         /* Round 49: the cost was 3-4 Blast bars: in every log the CPU wanted it ~80 times and never had them, and no
            player ever used it. 2 bars now (Cell (U.17) 3). */
@@ -1818,7 +1833,7 @@ static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int 
 
 static int gohan_rage_spec(int cid, int *atkPct, int *superPct, int *kiPerTick, int *ticks) {
     int a = 0, s = 0, k = 0, t = 720;
-    cid = r135_twin(cid); /* round 135 */
+    cid = r135_mech(cid) == 159 ? 159 : r135_twin(cid); /* round 135 */
     switch (cid) {
         case 13: a = 30; k = 60; t = 600; break;
         case 14: case 15: a = 25; k = 45; t = 720; break;
@@ -2153,8 +2168,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 float mult = ps_off_ratio(effP, ownP, 8.0f);
                 if (mult > 1.0f) amount = (int)((float)amount * mult);
                 int z = sBlackZenkai[hitIdx];
-                int pct = (am->costume == 5) ? (z / 2) : ((z * 2) / 5);
-                if (pct > 90 && am->costume != 5) pct = 90;
+                int pct = (r135_mech_costume(am->chara, am->costume) == 5) ? (z / 2) : ((z * 2) / 5);
+                if (pct > 90 && r135_mech_costume(am->chara, am->costume) != 5) pct = 90;
                 amount = (int)((long long)amount * (100 + pct) / 100);
             }
             if (am->chara == 496 && tap_seal_on()) {
@@ -2172,7 +2187,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
             if (sGohanRageTicks[hitIdx] > 0) {
                 int gPct = sGohanRageAtkPct[hitIdx];
-                if (am->chara == 159 || am->chara == 160 || am->chara == 163 || am->chara == 281 || am->chara == 561) {
+                int gm = r135_mech(am->chara); /* round 135: the new Gohans of the future too */ if (gm == 159 || gm == 160 || gm == 163 || gm == 281 || gm == 561) {
                     BtlActJGauge *ag = BtlMember_GetActiveGauge(ac);
                     int aMax = ag ? *(int *)((unsigned char *)ag + 4) : 0;
                     if (ag && aMax > 0 && ((long long)ag->health * 100 / aMax) < 40) gPct += 5;
@@ -2419,8 +2434,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                     battle_log("BERGAMO-ABSORB actor=%d stacks=%d", defSide, sBergamoStacks[defSide]);
                 }
             } else if (black_is_chara(dm->chara)) {
-                int add = (dm->costume == 5 ? 6 : 4) + pctLost / 2;
-                int cap = (dm->costume == 5) ? 16 : 12;
+                int add = (r135_mech_costume(dm->chara, dm->costume) == 5 ? 6 : 4) + pctLost / 2;
+                int cap = (r135_mech_costume(dm->chara, dm->costume) == 5) ? 16 : 12;
                 if (add > cap) add = cap;
                 black_add_zenkai(defSide, dm->chara, dm->costume, r128_gate(defSide, hitIdx, add, &MECH_R128_BLACK));
             }
@@ -2550,10 +2565,10 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         ue_add_ego(ap, heavy ? 3 : 2);
     }
     if (black_is_chara(am->chara) && ap >= 0 && ap < EXH_N) {
-        int bAdd = (am->costume == 5) ? (heavy ? 5 : 3) : ((am->chara == 357) ? 3 : 2);
+        int bAdd = (r135_mech_costume(am->chara, am->costume) == 5) ? (heavy ? 5 : 3) : ((r135_mech(am->chara) == 357) ? 3 : 2);
         black_add_zenkai(ap, am->chara, am->costume, bAdd);
-        if (am->chara == 357) {
-            int kiAdd = (am->costume == 5) ? 900 : 600;
+        if (r135_mech(am->chara) == 357) {
+            int kiAdd = (r135_mech_costume(am->chara, am->costume) == 5) ? 900 : 600;
             int aKi = *(int *)((unsigned char *)ag + 12) + kiAdd;
             *(int *)((unsigned char *)ag + 12) = exh_ki_cap(ag, aKi);
         }
@@ -3281,6 +3296,7 @@ void Port_FormExhaustionTick(void) {
                               (is_full_control || is_ssj_god || is_dbs_branch_ui_ue || is_ssj2 || is_experienced_ssj2 ||
                                is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
         cid = own135;
+        if (r135_wear(cid)) sFormDrainActive[i] = r135_wear(cid) == 1; /* round 135: its card says */
         { /* Round 133: no lower form to fall to, no wear (wear_r133.h) */
             extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
             int wd[4], wf[4], wt[4], ws4;

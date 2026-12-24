@@ -7,13 +7,16 @@
 #define MS_CHARACTERS 2048
 #define MS_PAGE 35
 #define MS_COLS 7
-#define MS_FORMS 10
+#define MS_FORMS 16
 #define MS_POTARA_ROSTER_SET 0x4000 /* sidecar only: even Default can override inherited legacy values */
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef struct MsPick {int chara,costume,team,pad;int items[8];} MsPick;
 int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
+/* Round 135: a row of the page of fusions (mod_fusion_book.inc). Only ints: the snapshot is copied word by word. */
+#define MS_FUSIONS 40
+typedef struct MsFusion {int seq,partner,his,with,mine,from,result,outfit,root;} MsFusion;
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
  int disabled[MS_ROSTER],formDisabled[MS_FORMS];
@@ -23,6 +26,7 @@ typedef struct MsView {
  int human_team[4],result_team,player_count; /* result_team is winning team + 1; zero hides it. */
  int team_count; /* 0 retains the original two-team/FFA layout. */
  int potara_available, potara_red, potara_bars, potara_draft;
+ int fus_open, fus_chara, fus_top, fus_count; MsFusion fus[MS_FUSIONS]; /* round 135 */
 } MsView;
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);

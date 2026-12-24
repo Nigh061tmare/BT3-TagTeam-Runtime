@@ -34,6 +34,7 @@ extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara); /
 extern int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
 static void battle_log(const char *fmt, ...);
 extern int Port_Beta8FusionPartnerMatches(int source, int candidate);
+extern int Port_R135Fusion(int source, int scost, int partner, int pcost, int seq, int *outfit); /* round 135: the new fighters, -1 not one of theirs */
 extern void Port_TeamFillFusion(void *chr); /* port/src/plat_fighters.c: the extra allies into the stock team list */
 extern int Port_ModelUsable(int chara, int costume, int variant); /* port/src/plat_fighters.c: can the loader bind it? */
 extern int Port_ModelFileOk(int id); /* port/src/plat_fighters.c: entry 3 and entry 0xC of a model file */
@@ -266,6 +267,12 @@ static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index);
      SX_R(566) = 166 Vegetto SSJ2, ...), so the raw ids are never taken as partners. */
 static s32 Port_FusionPartnerToken(s32 source, s32 token) {
     if (Port_IsBeta25()) return token;
+    /* Round 135 (seen in the page of fusions): recipes that came along with a borrowed parameter block and name somebody
+       else here: Vegeta (Super) + Super Garlic Jr. = Vegetto, Goku (Super) + Beerus, Gohan (Futuro) SSJ3 + Trunks = Majin
+       Buu, Goku SSJ Dios + Abuelo Gohan = Tapion... Goku and Vegeta of Super have their own partners (PartnerMatches). */
+    if ((source >= 418 && source <= 425) || source == 332 || source == 344 || source == 346 || source == 348 || source == 349 ||
+        source == 363 || source == 364 || source == 366 || source == 57 || source == 281 || source == 72 || source == 161 ||
+        source == 179 || source == 182 || source == 284 || (source == 18 && (token == 39 || token == 40))) return -1;
     if ((source >= 451 && source <= 461) || (source >= 482 && source <= 485) || source == 552 || source == 553 ||
         source == 562 || source == 563 || source == 565 || source == 566 || source == 578 || source == 579)
         return -1;
@@ -590,6 +597,9 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     }
     member = -1;
     i = 0;
+#ifdef PORT
+    if (BtlParam_GetUnkB4(chr, index) == 254) i = 4; /* round 135: its partners are looked for below */
+#endif
     while (i < 4) {
 #ifdef PORT
         s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i++));
@@ -603,7 +613,7 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     }
 #ifdef PORT
     /* Alias fighters answer to their stock recipe partner id (Vegeta Majin 620..623 for 34/35/36/237). */
-    for (i = 0; member < 0 && i < 4; i++) {
+    for (i = BtlParam_GetUnkB4(chr, index) == 254 ? 4 : 0; member < 0 && i < 4; i++) {
         extern int Port_Beta8FusionPartnerAlias(int);
         s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i));
         s32 alias = (tok >= 0) ? Port_Beta8FusionPartnerAlias(tok) : -1;
@@ -615,6 +625,8 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
         s32 srcCost = BtlMember_GetActive(chr)->costume;
         for (i = 0; i < 5; i++) {
             BtlActJMember *tm = BtlMember_Get(chr, i);
+            if (i != activeIdx && tm && tm->chara >= 0 &&
+                Port_R135Fusion(srcChara, srcCost, tm->chara, tm->costume, BtlParam_GetUnkB1(chr, index), NULL) >= 0) { member = i; break; }
             if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara) &&
                 (!(srcChara >= 451 && srcChara <= 461) || (srcCost == 4 && tm->costume == 4)) &&
                 (!((srcChara == 81 || srcChara == 243)) || (srcCost == 3 && tm->costume == 2)) &&
@@ -639,7 +651,9 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
         s32 srcCost = BtlMember_GetActive(chr)->costume;
         s32 prtChara = BtlMember_Get(chr, member)->chara;
         s32 prtCost = BtlMember_Get(chr, member)->costume;
-        chara = Port_Beta8FusionResult(srcChara, srcCost, prtChara, prtCost, chara);
+        s32 fu135 = Port_R135Fusion(srcChara, srcCost, prtChara, prtCost, BtlParam_GetUnkB1(chr, index), NULL);
+        if (fu135 < 0 && chara == 254) return 0;
+        chara = fu135 >= 0 ? fu135 : Port_Beta8FusionResult(srcChara, srcCost, prtChara, prtCost, chara);
     }
 #endif
     if (!BattleSide_IsCharaUsable(chr->player, chara)) {
@@ -678,6 +692,12 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
              ((BtlMember_GetActive(chr)->chara == 44 || BtlMember_GetActive(chr)->chara == 45 || BtlMember_GetActive(chr)->chara == 566) && BtlMember_GetActive(chr)->costume == 3) ||
              ((BtlMember_Get(chr, member)->chara == 44 || BtlMember_Get(chr, member)->chara == 45 || BtlMember_Get(chr, member)->chara == 566) && BtlMember_Get(chr, member)->costume == 3))) rcost = 2;
         s32 rvar = BtlMember_GetActiveGauge(chr)->variant;
+        {
+            int o135 = 0, r135 = Port_R135Fusion(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume,
+                                                 BtlMember_Get(chr, member)->chara, BtlMember_Get(chr, member)->costume,
+                                                 BtlParam_GetUnkB1(chr, index), &o135);
+            if (r135 >= 0) { res = r135; rcost = o135; }
+        }
         s32 pchara = BtlMember_Get(chr, member)->chara;
         s32 pcost = BtlMember_Get(chr, member)->costume;
         s32 pvar = BtlMember_GetGauge(chr, member)->variant;
@@ -863,6 +883,9 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 
     if (partner < 0) {
         i = 0;
+#ifdef PORT
+        if (chara == 254) i = 4; /* round 135 */
+#endif
         while (i < 4) {
 #ifdef PORT
             s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i++));
@@ -876,7 +899,7 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
         }
 #ifdef PORT
         /* Alias fighters answer to their stock recipe partner id (Vegeta Majin 620..623 for 34/35/36/237). */
-        for (i = 0; partner < 0 && i < 4; i++) {
+        for (i = chara == 254 ? 4 : 0; partner < 0 && i < 4; i++) {
             extern int Port_Beta8FusionPartnerAlias(int);
             s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i));
             s32 alias = (tok >= 0) ? Port_Beta8FusionPartnerAlias(tok) : -1;
@@ -887,6 +910,8 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
             s32 srcChara = BtlMember_GetActive(chr)->chara;
             for (i = 0; i < 5; i++) {
                 BtlActJMember *tm = BtlMember_Get(chr, i);
+                if (i != activeIdx && tm && tm->chara >= 0 &&
+                    Port_R135Fusion(srcChara, BtlMember_GetActive(chr)->costume, tm->chara, tm->costume, seq, NULL) >= 0) { partner = i; break; }
                 if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara) &&
                     (!(srcChara >= 451 && srcChara <= 461) || (BtlMember_GetActive(chr)->costume == 4 && tm->costume == 4)) &&
                     (!((srcChara == 81 || srcChara == 243)) || (BtlMember_GetActive(chr)->costume == 3 && tm->costume == 2)) &&
@@ -920,7 +945,7 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
        partner, rather than the Fin Goku representative shared by this slot. */
     if (!Port_IsBeta25() && ((BtlMember_GetActive(chr)->chara == 202 && /* (Beta 8 ids) */
         (BtlMember_Get(chr, partner)->chara == 10 || BtlMember_Get(chr, partner)->chara == 233)) ||
-        BtlMember_Get(chr, partner)->chara >= 330))
+        BtlMember_Get(chr, partner)->chara >= 330 || chara == 254))
         chr->form.unk24 = BtlMember_Get(chr, partner)->chara;
 #endif
     chr->form.chara = chara;
@@ -953,6 +978,15 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
          ((BtlMember_GetActive(chr)->chara == 44 || BtlMember_GetActive(chr)->chara == 45 || BtlMember_GetActive(chr)->chara == 566) && BtlMember_GetActive(chr)->costume == 3) ||
          ((BtlMember_Get(chr, partner)->chara == 44 || BtlMember_Get(chr, partner)->chara == 45 || BtlMember_Get(chr, partner)->chara == 566) && BtlMember_Get(chr, partner)->costume == 3))) {
         chr->form.costume = 2;
+    }
+    {
+        int o135 = 0, r135 = Port_R135Fusion(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume,
+                                             BtlMember_Get(chr, partner)->chara, BtlMember_Get(chr, partner)->costume, seq, &o135);
+        if (r135 >= 0) {
+            chara = r135;
+            chr->form.costume = o135;
+            chr->form.unk24 = BtlMember_Get(chr, partner)->chara;
+        }
     }
     chr->form.chara = chara;
 #else
@@ -1871,3 +1905,4 @@ static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index) {
     return sExhaustionPendingChara[i] == BtlMember_GetActive(chr)->chara;
 }
 #endif
+#include "mod_fusion_book.inc" /* round 135 */

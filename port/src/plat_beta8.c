@@ -1749,6 +1749,57 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
     return 0;
 }
 
+#include "mod_r135_fusion.h"
+int Port_R135Fusion(int source, int scost, int partner, int pcost, int seq, int *outfit) {
+    extern const char *Port_CharaName(int);
+    int o = 0, r, i, n;
+    const char *suf, *nm;
+    if (Port_IsBeta25()) return -1;
+    r = r135_fu_pair(source, scost, partner, pcost, seq, &o);
+    if (r < 0) return -1;
+    if (outfit) *outfit = o;
+    if (r135_card(source) && r135_card(source)->tier > 0) { /* in the same form, when the fusion has it */
+        n = (int)strlen(Port_CharaName(r135_card(source)->owner)); suf = Port_CharaName(source);
+        if ((int)strlen(suf) > n) for (suf += n, n = (int)strlen(Port_CharaName(r)), i = r + 1; r135_card(i) && r135_card(i)->owner == r; i++) {
+            nm = Port_CharaName(i);
+            if ((int)strlen(nm) > n && !strcmp(nm + n, suf) && r135_outfit(i, o)) return i;
+        }
+    }
+    return r;
+}
+/* For the skill list of a new fighter: the results (partners 0) or the partners (1) of its recipe with this sequence. */
+const char *Port_R135FusionText(int chara, int costume, int seq, int partners) {
+    extern const char *Port_CharaName(int);
+    static const char *const ro[] = {"Goku (Medio)", "Goku (Fin)", "Trunks (Ni\xC3\xB1o)", "Trunks (U.16/18)", "Supremo Kaiosama"};
+    static char b[2][200]; char *t = b[partners != 0];
+    int i; size_t at = 0;
+    t[0] = 0;
+    for (i = 0; r135_card(chara) && i < R135_FUSIONS; i++) {
+        const R135Fusion *f = &kR135Fusions[i];
+        int other = r135_fu_is(chara, costume, f->a, f->ta) ? f->b : r135_fu_is(chara, costume, f->b, f->tb) ? f->a : 0;
+        const char *n;
+        if (other == 0 || f->seq != seq) continue;
+        n = !partners ? Port_CharaName(f->id) : other > 0 ? Port_CharaName(other) : ro[-1 - other];
+        if (strstr(t, n)) continue;
+        at += (size_t)snprintf(t + at, sizeof(b[0]) - at, "%s%s", at ? " / " : "", n);
+        if (at >= sizeof(b[0]) - 1) break;
+    }
+    return t;
+}
+/* Their recipes in the parameters: a new fighter has only these; one of the roster, in a slot it does not use. */
+void Port_R135FusionParam(int chara, int costume, unsigned char *p) {
+    int has, seq, j, k;
+    if (Port_IsBeta25()) return;
+    if (r135_card(chara)) for (j = 0; j < 3; j++) { p[0xB4+j]=255;p[0xAE + j]=0;p[0xB1+j]=0;p[0xB7+j]=255;for(k=0;k<4;k++)p[0xBA+4*j+k]=255; }
+    has = r135_fu_has(chara, costume);
+    for (seq = 2; seq >= 1; seq--) if (has & seq) {
+        for (j = 0; j < 3; j++) if (p[0xB4+j] != 255 && p[0xB1+j] == seq) break;
+        if (j < 3) continue; /* a recipe with that sequence: the new partner uses it */
+        for (j = 0; j < 3; j++) if (p[0xB4+j] == 255) break;
+        if (j == 3) continue;
+        p[0xB4+j]=R135_FU_TOKEN;p[0xAE + j]=3;p[0xB1+j]=(unsigned char)seq;p[0xB7+j]=255;for(k=0;k<4;k++)p[0xBA+4*j+k]=255;
+    }
+}
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) {
     if(Port_IsBeta25())return result;
     if(((Port_Beta8FusionStockId(source)==34&&partner==17)||(source==17&&Port_Beta8FusionStockId(partner)==34))&&result==SX_R(616))return 616; /* Vegehan (Vegeta Fin 34 or Vegeta Majin 620) */
@@ -1986,6 +2037,15 @@ void Port_Beta8ApplyMemberStats(void *rows,int count){ if(Port_IsBeta25())return
  unsigned i;if(!rows||count<0||count>4096)return;
  for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id<count)
  memcpy((unsigned char*)rows+sRound2Stats[i].id*16,sRound2Stats[i].row,16);
+}
+/* Round 135: the fighters that came from Beta 2.5 with a blue aura say type 0, which is gold in this game (blue is 7). */
+int Port_AuraKind(int chara,int kind){
+ if(kind!=0||Port_IsBeta25())return kind;
+ switch(r135_twin(chara)){
+ case 344:case 349:case 364:case 365:case 366:case 384:case 430:case 534: /* Blue */
+ case 377:case 391:case 401:case 413:case 808: /* Ultra Instinct, Merus */
+  return 7;
+ default:return kind;}
 }
 int Port_Beta8EffectTier(int chara){
  chara=r135_twin(chara); /* round 135 */
@@ -2769,6 +2829,12 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
   }
  }
  return 0;
+}
+int Port_FusionParams(int chara,int costume,unsigned char *out){ /* round 135: mod_fusion_book.inc */
+ extern void Port_PatchSkillText(int,int,void*,void*);
+ if(b8_outfit_param(chara,costume,out))return 1;
+ /* no row of its own (Goku and Vegeta of Super, Black): its recipes are all in the patches */
+ memset(out,0xFF,256);memset(out+0x9c,0,16);memset(out+0xAE,0,6);Port_PatchSkillText(chara,costume,out,NULL);return 1;
 }
 /* Round 27: Cold = Ginyu in battle (any fighter in that body, the CPU or a player): never out of the family (the old
    Traje 2 reached Janemba), Traje 2 up to the Forma Final, Traje 3 up to the 5a forma. */

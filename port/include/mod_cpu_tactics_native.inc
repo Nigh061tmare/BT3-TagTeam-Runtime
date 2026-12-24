@@ -57,8 +57,8 @@ static int sCpuStaminaCd[CT_N],sCpuStaminaChargeNext[CT_N];
 static int sCpuGrabFails[CT_N],sCpuGrabPending[CT_N],sCpuGrabPendHp[CT_N],sCpuGrabBackoff[CT_N];
 static int sCpuHitTsCd[CT_N],sCpuHitFollow[CT_N],sCpuHitLastEAct[CT_N];
 static int sCpuRegenChara[CT_N]; /* chara+1 of a fighter seen wanting cell regen: its skill slot 1 is the regen */
-static int ct_broly_kind(int cid){cid=r135_twin(cid);if(Port_IsBeta25())return cid==217?2:(cid>=214&&cid<=216)?1:0;if(cid==133||cid==518||cid==573||cid==574||cid==575||cid==382)return 2;return (cid==131||cid==132||cid==516||cid==517||cid==248||cid==379||cid==380||cid==381)?1:0;}
-static int ct_is_moro(int cid){return Port_IsBeta25()?(cid>=224&&cid<=226):(cid>=389&&cid<=391);}
+static int ct_broly_kind(int cid){if(r135_fury(cid))return r135_fury(cid);cid=r135_twin(cid);if(Port_IsBeta25())return cid==217?2:(cid>=214&&cid<=216)?1:0;if(cid==133||cid==518||cid==573||cid==574||cid==575||cid==382)return 2;return (cid==131||cid==132||cid==516||cid==517||cid==248||cid==379||cid==380||cid==381)?1:0;}
+static int ct_is_moro(int cid){return Port_IsBeta25()?(cid>=224&&cid<=226):(r135_mech(cid)>=389&&r135_mech(cid)<=391);}
 /* Skill slot usable for a generic purpose (blast, clash, assist, stall breaker): slot 1 stays reserved for the
    cell regen of a fighter who has it, so regen is never burnt as a clash. */
 static int ct_skill_ok(BtlActJChr *c,int who,int slot){
@@ -331,7 +331,7 @@ static void ct_personality(int who,int cid){
 }
 /* ---- archetypes ---- */
 static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||cid==600);}
-static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(cid==607||cid==608);}
+static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(r135_mech(cid)==607||cid==608);}
 static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==287||cid==289||(cid==260&&!Port_Setting("mech_one_attack",1)));} /* round 128: he adapts with the Eye on */
 static int ct_arch_of(int cid){
  cid=r135_twin(cid); /* Round 135 */
@@ -349,8 +349,8 @@ static int ct_arch(int who,int cid){
  if(ct_is_bergamo(cid))return Port_ActorBergamoStacks(who)>=40?CT_RUSHER:CT_BALANCED;
  if(ct_is_gomah(cid))return Port_ActorGomahAdapt(who)>=120?CT_RUSHER:CT_BALANCED; /* adapted Gomah walks through hits */
  if(!Port_IsBeta25()&&cid==606){int gr=Port_ActorGanosGrowth(who);return gr<30?CT_ZONER:gr>=60?CT_RUSHER:CT_BALANCED;}
- if(cid==425&&Port_ActorEgo(who)>=80)return CT_RUSHER;
- if((cid==426||cid==355||cid==357)&&Port_ActorZenkai(who)>=50)return CT_RUSHER;
+ if(r135_mech(cid)==425&&Port_ActorEgo(who)>=80)return CT_RUSHER;
+ if((r135_mech(cid)==426||r135_mech(cid)==355||r135_mech(cid)==357)&&Port_ActorZenkai(who)>=50)return CT_RUSHER;
  return a;
 }
 /* Preferred fighting range: rusher 8..15, balanced 15..30, zoner 35..60; giants x1.6. */
@@ -1746,8 +1746,8 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   long long myP=Port_CharaPowerValue(mm->chara,mm->costume),enP=Port_CharaPowerValue(em->chara,em->costume);
   {int pn=2,pd=1;
    if(Port_Setting("cpu_ego_zenkai_press",1)){
-    if(mm->chara==425&&Port_ActorEgo(i)>=50){pn=1;pd=1;}
-    else if((mm->chara==426&&Port_ActorZenkai(i)>=50)||((mm->chara==355||mm->chara==357)&&((mm->costume==5&&!Port_IsBeta25())||Port_ActorZenkai(i)>=50))){pn=3;pd=2;}
+    if(r135_mech(mm->chara)==425&&Port_ActorEgo(i)>=50){pn=1;pd=1;}
+    else if((r135_mech(mm->chara)==426&&Port_ActorZenkai(i)>=50)||((r135_mech(mm->chara)==355||r135_mech(mm->chara)==357)&&((r135_mech_costume(mm->chara,mm->costume)==5&&!Port_IsBeta25())||Port_ActorZenkai(i)>=50))){pn=3;pd=2;}
     else {extern long long Port_R123PressurePower(int);if(Port_R123PressurePower(i)>0){pn=6;pd=5;}} /* round 125: 825-827 press once 20 % above the rival as they fight */
     if(pn!=2){long long ep=Port_ActorEffectivePower(i),xp=Port_ActorEffectivePower(tgt);if(ep>0)myP=ep;if(xp>0)enP=xp;}
    }
@@ -1843,7 +1843,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
    BtlActJMember *gm=BtlMember_GetActive(c);
    int isMoro73=(gm&&(Port_IsBeta25()?gm->chara==225:gm->chara==390)); /* 224..226: Moro only in 2.5 (Gogetto in Beta 8) */
-   int isGrabCopier=(gm&&(gm->chara==545||(Port_IsBeta25()?(gm->chara>=224&&gm->chara<=226):(gm->chara>=389&&gm->chara<=391))));
+   int isGrabCopier=(gm&&(gm->chara==545||(Port_IsBeta25()?(gm->chara>=224&&gm->chara<=226):(r135_mech(gm->chara)>=389&&r135_mech(gm->chara)<=391))));
    int smartGrab=Port_Setting("cpu_moro73_smart",1);
    if(smartGrab){
     int eAct=BtlAct_GetCurrent(en);
@@ -1885,7 +1885,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   if(sCpuClashCooldown[i]>0)sCpuClashCooldown[i]--;
   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)||sCpuClashCooldown[i]>0)continue;
   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
-  int egoPress=0;{BtlActJMember *cm=BtlMember_GetActive(c);egoPress=(cm&&cm->chara==425&&Port_Setting("cpu_ego_zenkai_press",1)&&Port_ActorEgo(i)>=50);}
+  int egoPress=0;{BtlActJMember *cm=BtlMember_GetActive(c);egoPress=(cm&&r135_mech(cm->chara)==425&&Port_Setting("cpu_ego_zenkai_press",1)&&Port_ActorEgo(i)>=50);}
   if(ct_read(g,12)<(egoPress?25000:40000))continue;
   int act=BtlAct_GetCurrent(c);
   if(!(act==0||act==10||act==11||act==12||act==13)||ct_read(c,0x94c)!=-1||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
@@ -2510,7 +2510,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
  else if(s->winNew&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
   sR126Plan[i].act=0;
   pct=ct_md(i)?100:ct_band_pct(i)*(s->aggr+40)/100;
-  if(charAi&&cid==425&&Port_ActorEgo(i)>=80)pct=100;
+  if(charAi&&r135_mech(cid)==425&&Port_ActorEgo(i)>=80)pct=100;
   if(s->trait&CT_TR_COUNTER)pct+=25; /* Round 20: counter-punchers live for the opening */
   if(ct_r110_lv(i)>1){int dsh=0;if(s->winNew==4)pct=ct_r110_charge(i,pct,&dsh);sR110Dash[i]=dsh; /* Round 110: ki charge punish */
    pct=pct*ai_r110_obstruct_mul(&sR110L[i],ct_r110_tab(ct_r110_lv(i)))/256;if(ct_r110_lv(i)>=3&&s->hpPct<50)pct+=10;
@@ -2530,7 +2530,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
   if(ct_r29_tank(i,s->tgt,(ea>=0xB4&&ea<=0xB6)?3:2)){s->stTank++;return;} /* Round 29: no read against a hit that cannot flinch me */
   pct=ct_md(i)?100:ct_band_pct(i)*(60+s->caution)/100;
   if(charAi){
-   if(cid==425){int ego=Port_ActorEgo(i);if(ego<50)pct/=2;else if(ego>=80)pct=pct*6/10;} /* UE Vegeta: tanks for ego, then trades */
+   if(r135_mech(cid)==425){int ego=Port_ActorEgo(i);if(ego<50)pct/=2;else if(ego>=80)pct=pct*6/10;} /* UE Vegeta: tanks for ego, then trades */
    if(ct_is_bergamo(cid)&&Port_ActorBergamoStacks(i)<40)pct=pct*3/10;                    /* Bergamo eats hits early */
    if(ct_is_gomah(cid)&&Port_ActorGomahAdapt(i)<120&&s->hpPct>40)pct=pct*4/10;          /* Gomah adapts by taking hits */
   }
@@ -2742,7 +2742,7 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    else s->charCd=now+12;return;}
  }
  /* Black Goku / Rose: badly hurt, back off, charge for 60 ticks, then return (zenkai press is the archetype). */
- if(cid==426||cid==355||cid==357){
+ if(r135_mech(cid)==426||r135_mech(cid)==355||r135_mech(cid)==357){
   if(s->backoffPhase==1){if(ct_due(s->backoffAt)){s->backoffPhase=0;if(ct_free(c,i)&&ct_charge(c,i,60,60,CT_HOLD_CANCEL_ON_HIT,0))fprintf(stderr,"bt3: cpu brain: actor%d backs off to charge\n",i);}return;}
   if(s->hpPct<30&&s->d<40.0f&&ct_due(s->charCd)&&ct_free(c,i)){
    if(ct_queue(c,i,ki>=CT_KI_RESERVE?0x20:0x1B)){s->backoffPhase=1;s->backoffAt=now+12;}
@@ -3880,6 +3880,8 @@ static int Port_CpuTryFusion(BtlActJChr*c){
   int maxHp = ct_read(g,4);
   if(maxHp > 0 && (long long)g->health * 100 <= (long long)maxHp * 15) isEmergency = 1;
  }
+ /* Round 135 (the tests, BT3_AB_PAIR=2): the pair fuses as soon as it can, with the Blast stock it needs */
+ {extern char *getenv(const char *);const char *e=getenv("BT3_AB_PAIR");if(e&&*e=='2'){isEmergency=1;if(ct_read(g,20)<500000&&ct_read(g,24)>=500000)*(int*)((unsigned char*)g+20)=500000;}}
  int severeOutmatch=0;long long fuThreat=0;
  if(Port_DanceCooldown(who)>0||Port_FusionClockActive(who)||Port_DefusionPresenting(who))return 0; /* Round 18 */
  {
@@ -3922,7 +3924,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
    action=BtlAct_GetCurrent(ally);if((action>=0xEC&&action<=0xF8)||Port_ClashActorBusy(partner))continue;
   }
   {BtlActJMember *sm=BtlMember_GetActive(c),*pm=BtlMember_Get(c,member);int r=BtlParam_GetUnkB4(c,slot);
-   if(pm)r=Port_Beta8FusionResult(sm->chara,sm->costume,pm->chara,pm->costume,r);
+   if(pm){extern int Port_R135Fusion(int,int,int,int,int,int*);int f135=Port_R135Fusion(sm->chara,sm->costume,pm->chara,pm->costume,BtlParam_GetUnkB1(c,slot),NULL);r=f135>=0?f135:Port_Beta8FusionResult(sm->chara,sm->costume,pm->chara,pm->costume,r);}
    /* Round 25: the same fusion result twice in one match (Gogeta again after the defusion) only in an emergency */
    if(!isEmergency&&sCpuLastFuseRes[who]==r+1&&sCpuLastFuseAge[who]<=sCpuTactics[who].age)continue;
    cSlot[nc]=slot;cMem[nc]=member;cPart[nc]=partner;cRes[nc]=r;cPow[nc]=Port_CharaPowerValue(r,sm->costume);nc++;}

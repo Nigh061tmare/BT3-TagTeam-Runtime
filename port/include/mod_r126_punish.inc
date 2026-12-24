@@ -32,7 +32,7 @@ static int ct_r126_sched(int i,BtlActJChr *c,BtlActJMember *m){CtBrain *s=&sCtB[
  delay=ct_reaction_delay(i,&miss);delay=ct_r110_delay(i,k==3?AI_R110_REACT_RUSH_HSM:AI_R110_REACT_Z_COUNTER,delay,&miss);if(k==2&&delay<12)delay=12;
  if(miss){s->punishCd=now+ct_jit(i,0x9A2u,20);return 0;}
  ct_r126_fill(i,c,s->winClose-now-delay,&in);
- roll=ct_rand(i,0x1261u+(unsigned)k,100);if(s->trait&CT_TR_COUNTER)roll-=12;if(ct_r110_lv(i)>=3&&s->hpPct<50)roll-=5;if(ct_md(i)||(m->chara==425&&Port_ActorEgo(i)>=80))roll=0;
+ roll=ct_rand(i,0x1261u+(unsigned)k,100);if(s->trait&CT_TR_COUNTER)roll-=12;if(ct_r110_lv(i)>=3&&s->hpPct<50)roll-=5;if(ct_md(i)||(r135_mech(m->chara)==425&&Port_ActorEgo(i)>=80))roll=0;
  ai_r126_punish_pick(&in,&sR126Ln[in.arch],roll,&out);sR126Force[i]=0;
  /* A foe charging ki, guard-crashed or dropped out of its form: a technique (about 46 ticks to fire in the logs, longer
     than most windows) stays an option, as before, at odds that follow how it has been landing. */

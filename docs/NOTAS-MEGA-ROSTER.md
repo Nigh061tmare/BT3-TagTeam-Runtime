@@ -633,3 +633,25 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Cierre.** Los efectos que se dibujaban sin comprobar si su paquete tenia datos (causa del cierre en `EftRingShot_Draw`) ahora se saltan.
 - **Gohan.** La primera ira se llena el doble de rapido; las siguientes, igual que antes.
 - **Sin comprobar en pantalla:** la salida del ring con varios, el aspecto de la ira y que las peleas congeladas se recuperen. Que la CPU gane mas sigue sin demostrarse hasta que un aspirante venza.
+
+### Ronda 135: Dragon Ball New Hope y los what-if (24-12-2026)
+- **16 personajes de New Hope** (fan-manga de Burichan, @dbnewhope): Goten por edades, Krillin y Krillin androide, Gohan y Goku del Futuro, Vegeta y Trunks del Otro Mundo, Cell, Janemba, Bojack y Dabura Majin, Kirano y otros.
+- **37 personajes what-if**, basados en ideas de Brokoly, Hyourinjutsu, Hyoutsu y otros canales: Goku Black, Vegeta Kaioken, Saibai, Baby, Baby Vegetto Black, Gokhan, Goku y Vegeta por sagas de Super, Bardock, Raditz, Yamcha, Gohan, Goten, Gotenks, Freezer, Cell, Majin Buu, Piccolo, Turles, Vegetto, Gogeta, Goku GT SSJ Blue 4 y más.
+- En total, 316 formas y 713 combinaciones de forma y traje (ids 828-1143). Todas tienen retrato, miniatura y traje dañado propios.
+- **Mecánicas:** cada forma toma de un luchador del plantel su desgaste, Kaioken, furia, regeneración, golpes y forma de pelear de la CPU. Los golpes y técnicas son del plantel, con nombre propio.
+- **Mecánicas del plantel en los nuevos:** Estado Kaioken unido a sus formas Kaioken, orgullo Ultra Ego en los Ultra Ego, absorción de Moro en Bojack y Metal Cooler con Moro, ira de Gohan en Gohan, Gohan del Futuro, Gokhan, Truhan, Gohanks y Pan, furia en Raditz y Piccolo iracundos, y absorción de golpes en Saibai. Goku Black (What-If) tiene dos trajes con la misma ropa y el mismo poder: el Traje 1 lleva el Zenkai de los Black comunes y el Traje 2 el Zenkai Potenciado, sin tope, del Traje 6 de Goku Black.
+- **Fusiones de los what-if, solo con sus trajes** (como Goku Black con Zamasu; las del plantel no cambian). T = Traje:
+  - Goku (Sagas Super) T5 + Vegeta (Sagas Super) T4 o T5: Vegetto T3. Con Vegeta Kaioken T6: Vegetto T4. Con el Supremo Kaiosama: Goku y Shin.
+  - Goku (Sagas Super) T6 + Vegeta (Sagas Super) T6 o T7: Gogeta T3 (danza).
+  - Goku (DEATH BATTLE!) + Vegeta Kaioken T8: Vegetto T5 o Gogeta T4.
+  - Vegeta Kaioken T1 + Goku (Medio): Vegetto T1. Vegeta Kaioken T3 + Goku (Fin): Vegetto T2 o Gogeta T1.
+  - Gohan (What-If) T2 o T3 + Goku (Fin): Gokhan T1 o T2.
+  - Goten (What-If) T1-T2 + Trunks (Niño), T3-T6 + Trunks (U.16/18): Gotenks con el mismo traje que Goten.
+  - Gohan del Futuro T4 + Trunks del Futuro T3: Gohanks. Gohan del Futuro T6 + Trunks del Futuro T5: Truhan.
+  - Goku Black (What-If) + Baby (What-If) T3 o T4: Baby Vegetto Black T1 o T2.
+- **Apartado Fusiones en la selección:** START sobre un personaje abre la lista de sus fusiones: con quién, con qué traje de cada uno, si es danza o Potara y quién sale. Arriba y abajo recorren la lista, L1 y R1 buscan otro personaje con fusiones y START la cierra. Incluye también las del plantel.
+- **Fusiones equivocadas del plantel quitadas:** salían por leer mal los datos. Entre ellas: Vegeta (Super) + Super Garlic Jr. (Vegetto), Gohan + Trunks del Futuro (Majin Buu), Goku Super Saiyajin Dios + Abuelo Gohan (Tapion), Gohan GT + Uub, y Goku Daima + Gohan Definitivo.
+- **Cierre arreglado:** los modelos de algunas técnicas se leían con un tamaño falso y podían estropear la memoria de otros modelos.
+- **Orden:** los what-if y New Hope van seguidos en la selección, entre las fusiones What-If y el Multiverso. Hasta 16 formas por personaje (antes 10).
+- **Color del aura arreglado, también en personajes de antes:** los Blue y Ultra Instinto traídos de Beta 2.5 usan otra numeración de colores. Sin «Auras brillantes» salían con llama dorada; con ella salían bien, pero los Super Saiyajin clásicos salían azules. Ahora coinciden en los dos casos.
+- Los modelos no van en el repositorio.

@@ -2697,6 +2697,16 @@ void *BObjFile_GetEntry(BObjFile *file, s32 n) {
 #ifdef PORT
     /* Round 34: a damaged mod model whose table points past its own file (the auto battles' crash in
        Res_RelocateOffsets): the entry is left out and said once, instead of reading outside the file. */
+    /* Round 135: the models of the techniques (EftObj_Create) say 0x20 as their size: a constant of the game, not a size.
+       Taken as one, their body or their bones were left out (the Super Ghosts without a model) and the rest was built
+       over memory of others. Their size is not known; what is past their own table is not an entry. */
+    if (file->size == 0x20 && file->id == 0) {
+        if (buf[0] >= 4 && buf[0] < 0x400 && (buf[1] >> 2 << 2) >= 0x10 && (buf[1] >> 2 << 2) < 0x1100 && (u32)n * 4u >= (buf[1] >> 2 << 2)) {
+            static int saidEft;
+            if (saidEft++ < 3) fprintf(stderr, "bt3: technique model: entry %d is past its table (%u entries, the first at 0x%X)\n", (int)n, buf[0], buf[1]);
+            return NULL;
+        }
+    } else
     if (file->size > 0 && (u32)(n + 2) * 4u <= (u32)file->size && buf[n + 1] != buf[n] && (buf[n] >> 2 << 2) >= (u32)file->size) {
         extern void Port_ModelEntryBad(int id, int entry, unsigned off, int size); /* port/src/headless.c */
         static int said[16], saidN;

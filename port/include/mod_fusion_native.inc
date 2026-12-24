@@ -1,4 +1,5 @@
 /* Native dance-fusion lifecycle. Captured only at a committed fusion, never for a preselected fused fighter. */
+#include "mod_r135_roster.h" /* round 135 */
 #ifdef PORT
 extern int Port_Setting(const char *,int),Port_NetActive(void),BattleReplay_IsActive(void);
 extern s32 BtlChar_GetCount(void),BtlChar_IsFrozen(BtlActJChr *);
@@ -62,7 +63,7 @@ void Port_FusionClockCapture(void *actor,int partner,int kind,int newChara){
  if(who<0||who>=12||Port_NetActive()||BattleReplay_IsActive()||!Port_Setting("fusion_duration_enabled",1))return;
  cur=newChara;
  /* Dance fusion (0xF1) always has a timer; DBS mortal Potaras (Vegetto Super 447, Kefla 371) also use the timer. */
- if(kind!=0xF1&&!(kind==0xF2&&(cur==447||cur==371)))return;
+ if(kind!=0xF1&&!(kind==0xF2&&(cur==447||cur==371||(r135_card(cur)&&r135_card(cur)->owner==R135_ID_VEGETTO_WHAT_IF))))return;
  r=&sFusionReceipts[who];if(r->state||partner<0||partner>=5)return;
  r->slot=pf_rd(c,0x994);if(r->slot<0||r->slot>=5||r->slot==partner)return;
  sec=Port_Setting("fusion_duration_seconds",180);if(sec<1)sec=1;if(sec>400)sec=400;
@@ -74,7 +75,7 @@ static int pf_rate(int chara){
  int tier=0,preset=Port_Setting("fusion_form_drain_preset",1);
  static const int penalties[3][6]={{0,5,12,25,35,45},{0,10,22,42,58,68},{0,18,35,58,72,80}};
  if(!Port_Setting("fusion_time_by_form",1))return 65536;
- switch(chara){
+ switch(r135_twin(chara)){ /* round 135 */
  case 49:case 52:case 53:case 216:case 220:case 225:case 235:case 448:case 450:case 471:case 487:case 616:case 618:tier=1;break;
  case 166:case 249:case 218:case 221:case 226:case 238:case 331:case 372:case 554:case 567:case 431:case 472:case 617:case 619:tier=2;break;
  case 50:case 149:case 172:case 219:case 222:case 229:case 239:case 342:case 598:case 432:case 473:case 488:tier=3;break;

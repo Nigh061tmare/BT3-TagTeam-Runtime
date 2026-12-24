@@ -373,9 +373,17 @@ static void ms_ab_recent_add(const MsView *v){FILE *f;int i,j;
  fclose(f);}
 /* Round 33: auto battles (headless.c). A random fighter of the grid: a random cell, a random costume with a model,
    one time in three one of its forms on the select. */
+static int sMsAbList;
 static int ms_auto_pick(MsView *v,int slot){
  int tries,c,cost,n;
  /* Round 132 (the tests): BT3_AB_FIRST=<character>: the first fighter of every draw, to try one without a window */
+ /* Round 135: a list, BT3_AB_FIRST=872:0,873:1,...: each fight takes the next two */
+ if(slot<=1){extern char *getenv(const char *);static int at;int k,c,cost;const char *e=getenv("BT3_AB_FIRST"),*q;
+  for(q=e;q!=NULL&&*q!=0&&*q!=',';q++){}
+  if(q!=NULL&&*q==','){for(k=0,q=e;k<at&&*q!=0;q++)if(*q==',')k++;
+   if(k==at&&*q>='0'&&*q<='9'){for(c=0;*q>='0'&&*q<='9'&&c<2048;q++)c=c*10+(*q-'0');cost=*q==':'&&q[1]>='0'&&q[1]<='7'?q[1]-'0':0;at++;
+    fprintf(stderr,"bt3: ab list: %d:%d %s\n",c,cost,Port_ModSelectCostumeOk(c,cost)?"ok":"NO MODEL");
+    if(Port_ModSelectCostumeOk(c,cost)){sMsAbList=1;v->slot=slot;v->preset=0;v->pick[slot].chara=c;v->pick[slot].costume=cost;ms_items(v,c,v->pick[slot].items);return 1;}}}}
  if(slot==0){extern char *getenv(const char *);const char *e=getenv("BT3_AB_FIRST");
   if(e!=NULL&&*e>='0'&&*e<='9'){c=0;while(*e>='0'&&*e<='9'&&c<2048)c=c*10+(*e++-'0');cost=0;if(*e==':'&&e[1]>='0'&&e[1]<='7')cost=e[1]-'0'; /* 485:5 = with its Traje 6 */
    if(Port_ModSelectCostumeOk(c,cost)){v->slot=0;v->preset=0;v->pick[0].chara=c;v->pick[0].costume=cost;ms_items(v,c,v->pick[0].items);return 1;}}}
@@ -398,7 +406,7 @@ static int ms_auto_pick_near(MsView *v,int slot,long long ref){
  extern long long Port_CharaPowerValue(int,int);
  int k,bc=-1,bk=0,bi[8];long long best=-1; /* (integers only: no __floatdidf in this port) */
  for(k=0;k<25;k++){long long p,r,big,small;
-  if(!ms_auto_pick(v,slot))break;
+  sMsAbList=0;if(!ms_auto_pick(v,slot))break;if(sMsAbList)return 1;
   p=Port_CharaPowerValue(v->pick[slot].chara,v->pick[slot].costume);if(p<=0||ref<=0)return 1;
   big=p>ref?p:ref;small=p>ref?ref:p;r=big/(small/100>0?small/100:1); /* ratio x100 */
   if(best<0||r<best){best=r;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
@@ -422,7 +430,7 @@ static int ms_strength(MsView*v,int c,int cost){
 static int ms_auto_pick_even(MsView *v,int slot,int target,int tol,int *got){
  int k,s,d,best=-1,bc=-1,bk=0,bs=0,bi[8];
  for(k=0;k<200;k++){
-  if(!ms_auto_pick(v,slot))break;
+  sMsAbList=0;if(!ms_auto_pick(v,slot))break;if(sMsAbList){*got=target;return 1;}
   s=ms_strength(v,v->pick[slot].chara,v->pick[slot].costume);d=s>target?s-target:target-s;
   if(best<0||d<best){best=d;bs=s;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
   if(d<=tol)break;
@@ -453,6 +461,7 @@ static int ms_auto_draft(MsView *v){
  if(kind<50){teams=2;sizes[0]=sizes[1]=1;}
  else if(kind<75){teams=2;do{sizes[0]=1+Rand_Range(3);sizes[1]=1+Rand_Range(3);}while(sizes[0]+sizes[1]<3);}
  else{teams=3+Rand_Range(2);for(t=0;t<teams;t++)sizes[t]=1;}
+ {extern char *getenv(const char *);if(getenv("BT3_AB_PAIR")!=NULL){teams=2;sizes[0]=2;sizes[1]=1;}} /* round 135 (the tests): the two of the list in one team, for the fusions */
  for(t=0;t<teams;t++)total+=sizes[t];
  v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
  for(i=0,t=0,k=0;i<total;i++){
@@ -490,6 +499,30 @@ static int ms_auto_draft(MsView *v){
  Port_AutoBattleBegin(line);
  return 1;
 }
+/* Round 135: START on a fighter: who he can fuse with (mod_fusion_book.inc). It owns the input while it is open. */
+#define MS_FUS_PAGE 7
+extern int Port_FusionBook(const int *roster,int count,int root,MsFusion *out,int max);
+static void ms_fusions(MsView *v){static int rosterCopy[MS_ROSTER];memcpy(rosterCopy,v->roster,sizeof(rosterCopy));
+ v->fus_chara=v->roster[v->cursor];v->fus_top=0;v->fus_count=Port_FusionBook(rosterCopy,v->roster_count,v->fus_chara,v->fus,MS_FUSIONS);}
+static int ms_fusions_input(MsView *v,const Pad *pad){
+ static int seek,left;static unsigned char none[MS_CHARACTERS];int step=0;
+ if(!v->fus_open){
+  if((v->phase!=1&&v->phase!=2)||v->mode<1||v->mode>3||!(pad->pressed&PAD_START)||v->roster[v->cursor]<0)return 0;
+  ms_fusions(v);v->fus_open=1;seek=0;Snd_PlaySe(1,1);return 1;
+ }
+ if(pad->pressed&(PAD_START|PAD_TRIANGLE|PAD_CIRCLE)){v->fus_open=0;seek=0;Snd_PlaySe(1,2);return 1;}
+ if((pad->repeat&(PAD_DOWN|PAD_LSTICK_DOWN))&&v->fus_top+MS_FUS_PAGE<v->fus_count){v->fus_top++;Snd_PlaySe(1,0);}
+ else if((pad->repeat&(PAD_UP|PAD_LSTICK_UP))&&v->fus_top>0){v->fus_top--;Snd_PlaySe(1,0);}
+ if(seek){int c; /* looking for the next one who has any: a few per frame, so that the screen never stops */
+  do{v->cursor=MS_Move(v->cursor,seek,v->roster_count);c=v->roster[v->cursor];left--;}while(left>0&&(c<0||none[c]));
+  if(c>=0){ms_fusions(v);if(v->fus_count<1)none[c]=1;}
+  if(v->fus_count>0||left<=0){seek=0;v->costume=0;Snd_PlaySe(1,0);}
+  return 1;
+ }
+ if(v->phase==1&&(pad->pressed&(PAD_R1|PAD_L1)))step=pad->pressed&PAD_R1?1:-1; /* the next one who has any */
+ if(step){seek=step;left=v->roster_count;}
+ return 1;
+}
 static int ms_run(MsPick *tourOutput,int tourSize){
  sMsTourOutput=tourOutput;sMsTourSize=tourSize;
  MsView v;int i,ret=0,viewer=0,last=-1,lastCost=-1,settle=0,old=-1,oldCost=-1,quitting=0;
@@ -503,6 +536,10 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  {int fixed=sMsTourOutput?-1:ms_story_fixed(&v);if(fixed>=0)return fixed;}
  v.a=MS_Size(Port_Setting("mod_team_a",5));if(sMsTourOutput)v.mode=4;
  if(!ms_catalog(&v,1))return 0;
+ if(getenv("BT3_FUSION_DUMP")){int d,r;extern const char *Port_CharaName(int);
+  for(d=0;d<v.roster_count;d++)if(v.roster[d]>=0){v.cursor=d;ms_fusions(&v);for(r=0;r<v.fus_count;r++){const MsFusion *f=&v.fus[r];
+   fprintf(stderr,"bt3: fusion book: %d %s [%s, 0x%x] + %d %s [0x%x] seq %d -> %d %s T%d\n",v.fus_chara,Port_CharaName(v.fus_chara),Port_CharaName(f->from),f->mine,f->with,Port_CharaName(f->with),f->his,f->seq,f->result,Port_CharaName(f->result),f->outfit+1);}}
+  v.cursor=0;fprintf(stderr,"bt3: fusion book: end\n");}
  {extern int Port_AutoBattleOn(void);
   if(!sMsTourOutput&&Port_AutoBattleOn()&&!Port_ScenarioActive()&&Port_ModesFight()!=3){
    int k;for(k=0;k<5;k++)if(ms_auto_draft(&v))return 1;
@@ -530,17 +567,18 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    if(!v.form_count||v.forms[v.form_cursor]!=wanted){fprintf(stderr,"bt3: select probe missing form%d owner%d\n",wanted,root);return 0;}
    v.phase=2;
   }
+  if(getenv("BT3_SELECT_FUSIONS")){ms_fusions(&v);v.fus_open=1;}
   fprintf(stderr,"bt3: select probe existing catalog id%d owner%d index%d forms%d\n",wanted,root,found,v.form_count);
  }}
  /* Init owns the viewer's jobs/resources only until the draft ends. No battle is running. */
  Port_ChrViewTournament(v.mode==4?Port_TagTourConfig(2)+1:0);ChrView_Init();if(!File_IsPartitionLoaded(2)){File_LoadPartitionNw(2);File_WaitPartition(2);}Bgm_Play(v.mode==4?TT_ThemeMusic(Port_TagTourConfig(2)):PORT_BGM_FILE(Port_ModSelectMusic()));viewer=1;Port_ModSelectTrace(1,0,0);OrbitCam_SetPadLocked(1);Port_MenuScene3D(1);
  ColorFade_StartIn(0,0,0,0x14);
  for(;;){
-  i=v.potara_draft?v.pad:(v.phase==1||v.phase==2)?ms_owner(&v):0;
+  i=(v.potara_draft||v.fus_open)?v.pad:(v.phase==1||v.phase==2)?ms_owner(&v):0;
   if(i!=v.pad){cursors[v.pad]=v.cursor;costumes[v.pad]=v.costume;v.cursor=cursors[i];v.costume=costumes[i];}
   v.pad=i;PortInput_KeyboardContext(1u<<v.pad);
   Gfx_BeginFrame();Pad_Update();Snd_Update();ColorFade_Update();
-  if(v.phase==1&&!v.potara_draft){
+  if(v.phase==1&&!v.potara_draft&&!v.fus_open){
    int p;for(p=0;p<v.player_count;p++)if(p!=v.pad&&PortInput_PlayerAvailable(p)){
     Pad *other=Port_Pad(p);int slot=ms_slot_for_pad(&v,p);
     if(slot>=0&&(other->pressed||other->repeat)){
@@ -552,7 +590,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   frameCursor=v.cursor;framePhase=v.phase;frameCost=v.costume;frameSlot=v.slot;
   pad=Port_Pad(v.pad);
   pressed=pad->pressed;repeat=pad->repeat;
-  if(ms_potara_input(&v,pad)){
+  if(ms_fusions_input(&v,pad)||ms_potara_input(&v,pad)){
    pressed=repeat=0;
    Port_ModSelectTakeMouse();
    goto ms_publish;

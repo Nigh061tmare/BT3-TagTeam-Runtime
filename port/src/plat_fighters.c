@@ -1608,6 +1608,7 @@ static int skill_partners(const unsigned char *p, int idx, int *out) {
     return n;
 }
 
+extern const char *Port_R135FusionText(int chara, int costume, int seq, int partners); /* round 135, plat_beta8.c */
 /* Writes "!F*" + two icon digits + the cost digit + the name (no line break); returns the units written. */
 static int skill_emit_entry(uint16_t *out, int cap, int icon, int cost, const char *name) {
     int n = 0;
@@ -1816,13 +1817,14 @@ if (chara == 29 && costume == 4) {
             }
         }
     }
+    { extern void Port_R135FusionParam(int, int, unsigned char *); Port_R135FusionParam(chara, costume, p); } /* round 135 */
     for (i = 0; i < 4; i++) {
         if (p[0x98 + i] != 0xFF) {
             formSlots[liveTrans++] = i;
         }
     }
     for (i = 0; i < 3; i++) {
-        if (p[0xB4 + i] != 0xFF && p[0xBA + 4 * i] != 0xFF) {
+        if (p[0xB4 + i] != 0xFF && (p[0xBA + 4 * i] != 0xFF || (p[0xB4 + i] == 254 && chara >= 828))) {
             recipeSlots[liveFusion++] = i;
         }
     }
@@ -2025,7 +2027,7 @@ if (chara == 29 && costume == 4) {
                 int ids[4];
                 int n = skill_partners(p, j, ids);
                 int first = 1;
-                const char *nm = Port_CharaName(p[0xB4 + j]);
+                const char *nm = p[0xB4 + j] == 254 ? Port_R135FusionText(chara, costume, p[0xB1 + j], 0) : Port_CharaName(p[0xB4 + j]);
 
                 if (chara == 3 && p[0xBA + 4 * j] == 21 && p[0xB4 + j] == 51) {
                     nm = "Gokhan";
@@ -2054,6 +2056,12 @@ if (chara == 29 && costume == 4) {
                 at += skill_name_units(out + at, cap - at - 2, nm);
                 out[at++] = ']';
                 out[at++] = '\n';
+                if (p[0xB4 + j] == 254) { /* round 135 */
+                    out[at++] = '!'; out[at++] = 'F'; out[at++] = '%'; out[at++] = '0';
+                    at += skill_name_units(out + at, cap - at - 2, "Pareja: ");
+                    at += skill_name_units(out + at, cap - at - 2, Port_R135FusionText(chara, costume, p[0xB1 + j], 1));
+                    out[at++] = '\n';
+                }
                 if (n > 0) {
                     out[at++] = '!';
                     out[at++] = 'F';
@@ -2095,7 +2103,7 @@ if (chara == 29 && costume == 4) {
             if(skipFormDetails){lineStart=i+1;prevSlot=-1;continue;}
         }
         if (slot >= 0 && slot < 3 && p[0xB4 + slot] != 0xFF && at + 2048 < cap) {
-            const char *nm = Port_CharaName(p[0xB4 + slot]);
+            const char *nm = p[0xB4 + slot] == 254 ? Port_R135FusionText(chara, costume, p[0xB1 + slot], 0) : Port_CharaName(p[0xB4 + slot]);
             int outStart = at;
             int lb = -1, rb = -1;
 
@@ -2169,6 +2177,7 @@ if (chara == 29 && costume == 4) {
                     found++;
                 }
                 n = skill_partners(p, prevSlot, ids);
+                if (p[0xB4 + prevSlot] == 254) jn += skill_name_units(joined + jn, 512 - jn - 2, Port_R135FusionText(chara, costume, p[0xB1 + prevSlot], 1)); /* round 135 */
                 for (j = 0; j < n; j++) {
                     const char *pn = Port_CharaName(ids[j]);
 

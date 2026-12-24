@@ -1521,6 +1521,9 @@ s32 BtlParam_GetUnkB1(BtlTechChr *chr, s32 n) {
    abilities 0x4D..0x53, 0x74, 0x54..0x56 (first match in that order). */
 s32 BtlParam_GetAuraKind(BtlTechChr *chr) {
     s32 v = STC_param(chr)->auraKind;
+#ifdef PORT
+    {extern int Port_AuraKind(int,int);BtlTechMember *m=BtlMember_GetActive(chr);if(m)v=Port_AuraKind(m->chara,v);} /* round 135 */
+#endif
 
     if (BtlMember_HasAbility(chr, 0x4D)) {
         v = 0;
