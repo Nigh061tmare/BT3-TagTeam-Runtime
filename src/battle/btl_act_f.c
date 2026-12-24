@@ -2197,6 +2197,7 @@ void BtlAct_SuperRushStrikeHandler(ActGChr *chr, s32 phase) {
    had come and its request was over, and waited in action 0x13A for ever; a fighter in the sequence holds the
    battle clock, so the fight never ended). The one that waits for the OTHER's load also goes on when the other
    is already past this step, or has left the sequence. */
+#include <stdio.h>
 extern s32 BtlChar_GetCount(void);
 extern void Port_Dbg3(const char *what, int a, int b, int c, int d); /* port/src/plat_stub.c (BT3_HEAPCHK) */
 static s32 Port_RushLoaded(ActGChr *chr, s32 side, s32 level) {
@@ -2206,11 +2207,20 @@ static s32 Port_RushLoaded(ActGChr *chr, s32 side, s32 level) {
     if (BtlChange_IsLoadedFor(side)) {
         return 1;
     }
-    if (BtlChar_GetCount() <= 2 || side == chr->player || (u32)side >= (u32)BtlChar_GetCount()) {
+    if (side == chr->player || (u32)side >= (u32)BtlChar_GetCount()) {
         return 0;
     }
     other = (ActGChr *)BtlChar_Get(side);
     action = BtlAct_GetCurrent(other);
+    if (BtlChar_GetCount() <= 2) { /* round 133e: two alone, only when the other one is out of the sequence for good */
+        extern int Port_NetActive(void), BattleReplay_IsActive(void);
+        if (Port_NetActive() || BattleReplay_IsActive() || (action >= 0x12D && action <= 0x12F) ||
+            (action >= 0x139 && action <= 0x13B) || chr->actionFrame < 45) {
+            return 0;
+        }
+        fprintf(stderr, "bt3: rush sequence: actor%d goes on, its rival left it (action 0x%X, step %d)\n", (int)chr->player, (unsigned)action, (int)level);
+        return 1;
+    }
     if (!((action >= 0x12D && action <= 0x12F) || (action >= 0x139 && action <= 0x13B)) ||
         BtlAct_GetMotionLevel(other, BtlAnim_GetId(other)) > level) {
         Port_Dbg3("rush sequence: fighter / goes on without the load of / that one's action / step", chr->player, side, action, level);

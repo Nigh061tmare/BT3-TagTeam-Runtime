@@ -13,6 +13,7 @@ static int sExhaustionCollapsedInThisKnockdown[EXH_N];
 static int sExhaustionRollCooldown[EXH_N];
 static int sExhaustionPendingSlot[EXH_N];
 static int sExhaustionPendingChara[EXH_N];
+static int sCollapseHold[EXH_N], sCollapseSame[EXH_N], sCollapseSameChara[EXH_N]; /* round 133e: a collapse on its way, and the ones that did not change the form */
 static int sExhaustionPendingRefusals[EXH_N]; /* consecutive BtlAct_QueueTransform refusals of the pending collapse */
 static int sFormStamina[EXH_N];
 static int sFormStaminaChara[EXH_N];
@@ -1380,6 +1381,7 @@ void Port_FormExhaustionReset(void) {
         sWasTechnique[i] = 0;
         sExhaustedActor[i] = 0;
         sCollapseSerial[i] = 0;
+        sCollapseHold[i] = sCollapseSame[i] = sCollapseSameChara[i] = 0;
         sExhaustedFrom[i] = -1;
         sExhaustedLanded[i] = -1;
         sBigHitTrigger[i] = 0;
@@ -2310,7 +2312,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             static int sUiHits[EXH_N];
             if (++sUiHits[defSide] % every == 0) {
                 amount = 0;
-                BtlAct_Request(dc, 36); /* 0x24: vanish behind the attacker */
+                { extern int Port_MayVanish(void *, int); if (Port_MayVanish(dc, defSide)) BtlAct_Request(dc, 36); } /* 0x24: vanish behind the attacker */
                 fprintf(stderr, "bt3: ui dodge: chara%d side%d\n", dm->chara, defSide);
             }
         }
@@ -3371,11 +3373,16 @@ void Port_FormExhaustionTick(void) {
         else sZeroStamina[i] = 0;
 
         /* Execute pending exhaustion collapse as soon as the fighter is free / recovered so knockdown get-up never drops it. */
+        /* Round 133e (the exam's logs: 611 "collapsed" 7229 times in one run): executing it again on every frame starts its
+           action over before the model is asked for, so the form never changed. One at a time, and not over a change. */
+        if (sCollapseHold[i] > 0) sCollapseHold[i]--;
+        { extern s32 Port_ChangePending(s32); extern int Port_QuickTransformRunning(int);
+          if ((act >= 0xEC && act <= 0xF8) || Port_QuickTransformRunning(i) || Port_ChangePending(i)) { if (sCollapseHold[i] < 15) sCollapseHold[i] = 15; } }
         if (sExhaustionPendingSlot[i] > 0) {
             if (cid != sExhaustionPendingChara[i]) {
                 sExhaustionPendingSlot[i] = 0;
                 sExhaustionPendingChara[i] = -1;
-            } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr) && !Port_ClashActorBusy(i)) {
+            } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr) && !Port_ClashActorBusy(i) && sCollapseHold[i] == 0) {
                 extern int Port_FormPresentationOwner(void);
                 if (Port_FormPresentationOwner() < 0) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
@@ -3402,6 +3409,8 @@ void Port_FormExhaustionTick(void) {
                           if (cf > 0 && ctr >= 0 && (cid != 455 || Port_IsBeta25())) for (k = 0; k < 1024; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
                               if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < cdLock) sExhaustionCharaCooldown[k] = cdLock; } }
                         sCollapseSerial[i]++;
+                        if (sCollapseSameChara[i] == cid + 1) sCollapseSame[i]++; else { sCollapseSame[i] = 1; sCollapseSameChara[i] = cid + 1; }
+                        sCollapseHold[i] = sCollapseSame[i] >= 3 ? 1800 : 90; /* three that led nowhere: a minute without trying */
                         sExhaustedActor[i] = 1;
                         sExhaustedFrom[i] = cid;
                         sExhaustedLanded[i] = -1;
@@ -3470,7 +3479,7 @@ void Port_FormExhaustionTick(void) {
         int catastrophic = (bigHit >= bigHitThreshold || sRecentShock[i] >= 60);
         if (sExhaustionRollCooldown[i] > 0) sExhaustionRollCooldown[i]--;
         int unstable = (!is_biological_form && (ki < kiThreshold || sFormStamina[i] < staminaThreshold || catastrophic));
-        if (unstable && sExhaustionRollCooldown[i] == 0 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && !Port_ClashActorBusy(i)) {
+        if (unstable && sExhaustionRollCooldown[i] == 0 && sCollapseHold[i] == 0 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && !Port_ClashActorBusy(i)) {
             if (is_full_control && hpPct >= 55 && sFormStamina[i] > 15000 && bigHit < 45) {
                 sBigHitTrigger[i] = 0;
                 continue;

@@ -1,0 +1,20 @@
+/* Round 133e: a model change nobody will acknowledge. Pure (integers only), tested by test_strand_r133.c.
+   The battle time stands still while a change is being served, and the change ends when its fighter, inside the
+   action that asked for it, says "swap now" and "done". A fighter taken out of that action (a dodge that vanishes
+   in the middle of the scene of an ultimate, a form given up on the same frame) never says it: the time stayed
+   stopped for good and everybody with it (the exam's logs: 319 fights that stood still for 10 s). */
+#ifndef AI_CHANGE_STRAND_H
+#define AI_CHANGE_STRAND_H
+#define AI_STRAND_LEFT 45   /* 1.5 s: its fighter is in an action that has nothing to do with a change */
+#define AI_STRAND_SCENE 360 /* 12 s: it still is in a scene, but the scene does not move on */
+/* The actions that ask for a change and acknowledge it: transformations and swaps, and the big techniques' scenes. */
+static inline int ai_change_scene_act(int a) { return (a >= 0xEC && a <= 0xF8) || (a >= 0x104 && a <= 0x13F); }
+/* state: 3 the files are in memory, 4 the swap is allowed. asked: the fighter's action when it asked. now: its action.
+   ticks: frames (30 a second, none while paused) it has been so. 1 = finish it without its fighter. */
+static inline int ai_change_stranded(int state, int asked, int now, int ticks) {
+    if (state != 3 && state != 4) return 0;
+    return ticks >= (ai_change_scene_act(now) || now == asked ? AI_STRAND_SCENE : AI_STRAND_LEFT);
+}
+/* 1 = this fighter may vanish out of its action: not in a scene, and no change of its own on its way. */
+static inline int ai_change_may_vanish(int act, int pending) { return !pending && act < 0xEC; }
+#endif

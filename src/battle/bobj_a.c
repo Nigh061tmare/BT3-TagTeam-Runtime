@@ -814,6 +814,36 @@ void BtlObjAnim_SetStep(BobjObj *obj, f32 step) {
     obj->anim.step = step;
 }
 
+#ifdef PORT
+/* Round 133e: a fighter's file without this motion (or with one that does not decode) left it with no motion at all:
+   the T pose, and an action waiting for the id of a motion that never started. Its own standing motion plays under
+   the id that was asked for. A Story clip that is blank on purpose stays blank. */
+static BobjAnim *Port_AnimStandIn(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from) { /* from: whose motion was asked for */
+    extern int Port_StoryGameplayBankForObject(void *, int);
+    extern int Port_ObjOwner(void *, int *, int *);
+    static struct { int chara, costume, anim; } said[128];
+    static int n;
+    static const short other[] = {0, 1, 7, 11}; /* standing, its other stance, moving */
+    BobjAnim *d = NULL;
+    int i, ch = -1, co = -1, used = -1;
+
+    if (Port_StoryGameplayBankForObject(from, anim)) return NULL;
+    for (i = 0; i < 4 && d == NULL; i++) {
+        if (other[i] == anim && from == obj) continue;
+        d = BtlObjAnim_Load(obj, buf, other[i], size);
+        used = other[i];
+    }
+    Port_ObjOwner(from, &ch, &co);
+    for (i = 0; i < n; i++) if (said[i].chara == ch && said[i].costume == co && said[i].anim == anim) break;
+    if (i == n && n < 128) {
+        said[n].chara = ch; said[n].costume = co; said[n].anim = anim; n++;
+        fprintf(stderr, "bt3: motion missing: chara=%d costume=%d motion=0x%X (%s, %u bytes): %s %d\n", ch, co, (unsigned)anim,
+                from->mdl.anims[anim] == NULL ? "not in its file" : "does not decode", from->mdl.anims[anim] == NULL ? 0u : (unsigned)*(u32 *)from->mdl.anims[anim], d != NULL ? "stand-in" : "no stand-in", d != NULL ? used : -1);
+    }
+    return d;
+}
+#endif
+
 /* Starts motion `anim` on a layer. Layer 0 with reset restarts at frame 0; without it the frame is kept
    (clamped to the new length). The owner steps the object from now on (anim.manual). */
 void BtlObjAnim_Play(BobjObj *obj, s32 layer, s32 anim, s32 reset) {
@@ -827,6 +857,9 @@ void BtlObjAnim_Play(BobjObj *obj, s32 layer, s32 anim, s32 reset) {
     if (layer == 0) {
         l = &ap->layer[0];
         l->data = BtlObjAnim_Load(obj, work->layer[0], anim, &size);
+#ifdef PORT
+        if (l->data == NULL && obj->type == 0 && anim >= 0 && anim < BOBJ_ANIM_MAX) l->data = Port_AnimStandIn(obj, work->layer[0], anim, &size, obj);
+#endif
     } else {
         data = BtlObjAnim_Load(obj, work->layer[1], anim, &size);
         l = &obj->anim.layer[1];
@@ -867,6 +900,12 @@ void BtlObjAnim_PlayFrom(BobjObj *obj, BobjObj *other, s32 anim, s32 useTable) {
     ap = &obj->anim;
     ap->layer[0].data = BtlObjAnim_Load(other, obj->work->layer[0], anim, &size);
     obj->hit.node = 3;
+#ifdef PORT
+    if (ap->layer[0].data == NULL && obj->type == 0 && anim >= 0 && anim < BOBJ_ANIM_MAX) {
+        ap->layer[0].data = Port_AnimStandIn(obj, obj->work->layer[0], anim, &size, other);
+        if (ap->layer[0].data != NULL) { useTable = 0; other = obj; } /* (its own motion: nothing to retarget) */
+    }
+#endif
     data = ap->layer[0].data;
     if (data != NULL) {
         ap->manual = 1;
@@ -875,6 +914,9 @@ void BtlObjAnim_PlayFrom(BobjObj *obj, BobjObj *other, s32 anim, s32 useTable) {
         ap->frame = 0.0f;
         ap->prevFrame = 0.0f;
         memset(ap->layer[0].cursor, 0, sizeof(ap->layer[0].cursor));
+#ifdef PORT
+        if (other != obj)
+#endif
         BtlObjAnim_Retarget(ap->layer[0].data, obj, other, useTable, 0);
     }
 }

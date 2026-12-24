@@ -563,7 +563,15 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     BtlObjAnim_SamplePose(obj);
     BtlChar_PoseToObj(chr, 1);
     BtlObjPose_CalcMatrices(obj);
-    switch (BtlAct_GetCurrent(chr)) {
+    s32 loadedAct = BtlAct_GetCurrent(chr);
+#ifdef PORT
+    {   /* round 133e: a change its fighter left behind is applied as the action that asked for it would */
+        extern s32 Port_StrandAction(s32, s32 *, s32 *, s32 *);
+        s32 sc, sk, sv, sa = Port_StrandAction(chr->side, &sc, &sk, &sv);
+        if (sa >= 0) { loadedAct = sa; chr->newChara = sc; chr->newCostume = sk; chr->new20 = sv; }
+    }
+#endif
+    switch (loadedAct) {
     case 0xEC:
     case 0xED:
     case 0xEE:
@@ -2205,6 +2213,7 @@ void BtlChars_OnModelLoaded(s32 side) {
            Story owner's request finish. Its model remains hidden/removed. */
         {extern s32 Port_StoryRetired(s32),Port_StorySceneParked(s32);extern void BtlChange_SetDone(s32);
          if(Port_StoryRetired(side)||Port_StorySceneParked(side))BtlChange_SetDone(side);}
+        {extern void Port_StrandLoaded(s32);Port_StrandLoaded(side);}
 #endif
     }
 }

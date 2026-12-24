@@ -13,7 +13,7 @@ if (dm && amount > 0 && Port_Setting("r26_mechanics", 1)) {
         int h = ++sR26Hits[defSide];
         if (((r26cls == 1 && h % 4 == 0) || (r26cls == 6 && h % 5 == 0)) && ai_r26_dodge_allowed(sBattleLogFrame, sR26Dodge[defSide], sR26DodgeN[defSide])) { /* r52/r64: one every 4 s, 20 a fight (Kus: 57 in 11:33) */
             sR26Dodge[defSide] = sBattleLogFrame; sR26DodgeN[defSide]++;
-            amount = 0; BtlAct_Request(dc, 36);
+            amount = 0; { extern int Port_MayVanish(void *, int); if (Port_MayVanish(dc, defSide)) BtlAct_Request(dc, 36); }
             fprintf(stderr, "bt3: r26 dodge: chara%d side%d\n", dm->chara, defSide);
         } else if (r26cls == 5 && h % 6 == 0) {
             amount = 0;

@@ -60,6 +60,126 @@ s32 Port_ChangeOwner(void) {
 }
 #endif
 
+#ifdef PORT
+#include <stdio.h>
+#include "battle/battle.h"
+#include "ai_change_strand.h"
+/* Round 133e: the change of a fighter that is no longer in the action that asked for it (ai_change_strand.h). It is
+   finished here, model and all: a request dropped half way leaves the loader's job waiting for ever. */
+extern s32 BtlAct_GetCurrent(void *);
+extern void *BtlChar_Get(s32);
+extern int Port_StoryChapter(void), Port_NetActive(void), BattleReplay_IsActive(void);
+static s32 sStrandAsked[16]; /* each fighter's action when it last asked for a change */
+static s32 sStrandAct = -1;  /* >= 0: the change being served is finished from here, as this action would */
+static s32 sStrandTicks, sStrandNow = -1;
+static BtlChangeReq *sStrandCur;
+
+static void Port_StrandAsk(s32 player) {
+    void *c = player >= 0 && player < 16 ? BtlChar_Get(player) : NULL;
+
+    if (c != NULL) {
+        sStrandAsked[player] = BtlAct_GetCurrent(c);
+    }
+}
+
+/* BtlChar_OnModelLoaded: the action whose form change is applied, for a change finished from here (-1: its own). */
+s32 Port_StrandAction(s32 player, s32 *chara, s32 *costume, s32 *variant) {
+    BtlChangeReq *cur = gBtlChars->change.cur;
+
+    if (sStrandAct < 0 || cur == NULL || cur->player != player || cur->kind != BTL_CHANGE_KIND_CHARA) {
+        return -1;
+    }
+    *chara = cur->chara;
+    *costume = cur->costume;
+    *variant = cur->variant;
+    return sStrandAct;
+}
+
+/* 1 while this player has a change being served or waiting its turn. */
+s32 Port_ChangePending(s32 player) {
+    BtlChangeQueue *q = &gBtlChars->change;
+    s32 i;
+
+    if (q->cur != NULL && q->state != BTL_CHANGE_DONE && q->cur->player == player) {
+        return 1;
+    }
+    for (i = q->read; i != q->write; i = (i + 1) % BTL_CHANGE_RING) {
+        if (q->req[i].player == player) {
+            return 1;
+        }
+    }
+    for (i = 0; i < sPortChangeMoreCount; i++) {
+        if (sPortChangeMore[i].player == player) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Whether a dodge may take this fighter out of its action (r26_mechanics.inc, the Ultra Instinct one). */
+int Port_MayVanish(void *chr, int player) {
+    if (Port_NetActive() || BattleReplay_IsActive()) {
+        return 1;
+    }
+    return ai_change_may_vanish(BtlAct_GetCurrent(chr), Port_ChangePending(player));
+}
+
+static void Port_StrandTick(BtlChangeQueue *q) {
+    BtlChangeReq *cur = q->cur;
+    void *c = cur != NULL ? BtlChar_Get(cur->player) : NULL;
+    s32 now;
+
+    if (cur != sStrandCur || c == NULL) {
+        sStrandCur = cur;
+        sStrandTicks = 0;
+        sStrandAct = sStrandNow = -1;
+        if (c == NULL) {
+            return;
+        }
+    }
+    if (cur->player >= 16 || Port_NetActive() || BattleReplay_IsActive() || Port_StoryChapter() >= 0 ||
+        !(q->state == BTL_CHANGE_LOADED || q->state == BTL_CHANGE_READY)) {
+        sStrandTicks = 0;
+        return;
+    }
+    if (Battle_GetWork()->flags & BATTLE_FLAG_PAUSE) {
+        return;
+    }
+    now = BtlAct_GetCurrent(c);
+    if (sStrandAct >= 0) { /* the loader has had its time to swap (a fighter's own swap ends in BtlChars_OnModelLoaded) */
+        if (++sStrandTicks >= (cur->kind == BTL_CHANGE_KIND_CHARA ? 150 : 10)) {
+            q->state = BTL_CHANGE_DONE;
+        }
+        return;
+    }
+    if (now != sStrandNow) {
+        sStrandNow = now;
+        sStrandTicks = 0;
+    }
+    sStrandTicks++;
+    if (ai_change_stranded(q->state, sStrandAsked[cur->player], now, sStrandTicks)) {
+        fprintf(stderr, "bt3: change left behind: actor%d (action 0x%X, asked in 0x%X) kind %d id %d state %d: finished without it\n",
+                (int)cur->player, (unsigned)now, (unsigned)sStrandAsked[cur->player], (int)cur->kind, (int)cur->id, (int)q->state);
+        if (q->state == BTL_CHANGE_READY) { /* already swapped: only "done" was missing */
+            q->state = BTL_CHANGE_DONE;
+            return;
+        }
+        sStrandAct = sStrandAsked[cur->player];
+        sStrandTicks = 0;
+        q->state = BTL_CHANGE_READY;
+    }
+}
+
+/* BtlChars_OnModelLoaded: the swap of a change finished from here is over. */
+void Port_StrandLoaded(s32 player) {
+    BtlChangeQueue *q = &gBtlChars->change;
+
+    if (sStrandAct >= 0 && q->cur != NULL && q->cur->player == player) {
+        q->state = BTL_CHANGE_DONE;
+    }
+}
+#endif
+
 /* Reserves the next slot of the request ring, or returns NULL when it is full. */
 BtlChangeReq *BtlChange_Alloc(void) {
     BtlChangeQueue *q = &gBtlChars->change;
@@ -142,7 +262,14 @@ void BtlChange_Update(void) {
     /* Round 31c: a quick transformation's request whose action is gone is retired (mod_quick_transform.inc) */
     {extern int Port_QuickTransformOrphan(int,int,int);
      if(q->cur&&q->cur->kind==BTL_CHANGE_KIND_CHARA&&q->state!=BTL_CHANGE_DONE&&
-        Port_QuickTransformOrphan(q->cur->player,q->cur->chara,q->state==BTL_CHANGE_LOADED))q->state=BTL_CHANGE_DONE;}
+        Port_QuickTransformOrphan(q->cur->player,q->cur->chara,q->state==BTL_CHANGE_LOADED)){
+      /* round 133e: finished, not dropped: the loader's job went on waiting and every later change behind it */
+      if(q->state==BTL_CHANGE_LOADED&&sStrandAct<0&&q->cur->player>=0&&q->cur->player<16){
+       sStrandCur=q->cur;sStrandAct=0xEC;sStrandTicks=0;q->state=BTL_CHANGE_READY;}
+      else q->state=BTL_CHANGE_DONE;}}
+#endif
+#ifdef PORT
+    Port_StrandTick(q);
 #endif
     if (q->state == BTL_CHANGE_DONE) {
         q->state = BTL_CHANGE_IDLE;
@@ -175,6 +302,7 @@ void BtlChange_RequestChara(s32 player, s32 chara, s32 costume, s32 variant, s32
     BtlChangeReq *req = BtlChange_Alloc();
 #ifdef PORT
     if (player >= 0 && player < 12) { extern s32 BtlChar_FrameMod(s32); sPortChangeReq[player] = BtlChar_FrameMod(0x7fffffff); }
+    Port_StrandAsk(player);
 #endif
 
     if (req != NULL) {
@@ -193,6 +321,9 @@ void BtlChange_RequestChara(s32 player, s32 chara, s32 costume, s32 variant, s32
 /* Queues the load of an extra object for a player. */
 static void request_object(s32 player, s32 id, s32 costume, s32 variant, s32 slot, s32 nativeObject) {
     BtlChangeReq *req = BtlChange_Alloc();
+#ifdef PORT
+    Port_StrandAsk(player);
+#endif
 
     if (req != NULL) {
         req->player = player;
