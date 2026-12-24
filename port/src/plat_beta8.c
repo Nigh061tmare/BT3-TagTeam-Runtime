@@ -375,7 +375,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     costume = r88_stat_costume(chara, costume); /* Round 88: Gohan (Joven) Traje 5 = Traje 4, Trunks (29M) Traje 6 = Traje 1 */
     if (chara == 23 && costume >= 3 && costume <= 5) costume -= 3; /* round 30f: Piccolo (Fin) Trajes 4..6 = 1..3 with the Estado Kaioken */
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
-    if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
+    if (chara == 60 && costume >= 2 && costume <= 6) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B); round 137: Trajes 5..7 (400B, 1.000B, 5.000B) */
     if ((chara == 97 || (chara >= 296 && chara <= 298)) && costume == 3) costume = 0; /* Round 72: King Cold Traje 4 reuses Traje 1 model/portrait/stats */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
     if (chara == 232 && costume == 4) costume = 0; /* round 39b: Kaioken x20 Traje 5 = Traje 1 model */
@@ -549,7 +549,7 @@ if (chara == 44 || chara == 45) { if (costume && (*costume < 0 || *costume >= 4)
 if (chara >= 48 && chara <= 50) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 77) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 80) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
-if (chara == 60) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
+if (chara == 60) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } /* round 137: it said 3, so Traje 4 (200B) could not be reached; Trajes 5..7 are new */
 if (chara == 232 && !Port_IsBeta25()) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* round 39b: Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form; Traje 1 model) */
 if (chara == 121) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 131 && chara <= 133) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
@@ -1399,8 +1399,8 @@ int Port_Beta8FormList(int id, int *out, int max) {
     }
 #include "r26_formlist.inc"
     else if (r135_card(id)) { /* round 135: the family of its card */
-        static int r135_f[8];
-        for (n = 0; n < 8 && r135_card(id + n) && r135_card(id + n)->owner == r135_card(id)->owner; n++) r135_f[n] = id + n;
+        static int r135_f[16]; /* round 137: 8 cut the last forms of 14 families; the select holds MS_FORMS (16) */
+        for (n = 0; n < 16 && r135_card(id + n) && r135_card(id + n)->owner == r135_card(id)->owner; n++) r135_f[n] = id + n;
         src = r135_f;
     }
     else if (id >= SX_FIRST_ID && id <= SX_LAST_ID) {
@@ -3113,7 +3113,7 @@ if((c==44||c==45)&&slot>=0&&slot<4)return 1;
 if((c>=48&&c<=50)&&slot>=0&&slot<3)return 1;
 if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
-if(c==60&&slot>=0&&slot<4)return 1;
+if(c==60&&slot>=0&&slot<7)return 1;
 if(c==277&&slot>=0&&slot<6)return 1;
 if((c==97||(c>=296&&c<=299))&&slot>=0&&slot<4)return 1; /* Round 72: King Cold Traje 4 selectable */
 if(c==121&&slot>=0&&slot<5)return 1;

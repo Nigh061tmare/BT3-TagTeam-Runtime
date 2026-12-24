@@ -665,3 +665,15 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Formas en la selección:** con más de 9 formas la lista pasa a 4 o 5 columnas; antes la última fila quedaba tapada por los equipos (Ultra Instintos de Goku DEATH BATTLE).
 - **SSJ3 de Goten, Trunks, Turles y Vegeta Black:** cabeza SSJ3 completa; antes no había cráneo tras el flequillo y se veía de perfil. Goku y Shin tiene un cuello propio y cerrado.
 - **Super Baby 1 en pose de T en la selección:** su modelo original trae dañado el movimiento de reposo; ahora se muestra una copia con el de Baby.
+
+### Ronda 137: Beerus, Kaioken x20 y modelos rehechos
+- **Beerus:** siete trajes con el mismo modelo: 5T, 60B, 70B, 200B, 400B, 1.000B y 5.000B. El de 200B ya existía, pero el selector solo contaba tres trajes y no se podía elegir.
+- **Lista de formas completa:** admitía 8 y las demás se perdían; ahora 16. Afectaba a 14 familias, entre ellas Goku DEATH BATTLE (Ultra Instinto, Dominado y Kaioken x100).
+- **Kaioken x20:** Goku (Sagas Super) en base, Goku (Super) en Blue y Goku Black (What-If) en base, SSJ4 y Rosé, este sin necesitar poca vida.
+- **Goku (Sagas Super) T3:** sin SSJ2.
+- **Vegeta (Sagas Super) T8, Dios Evolution:** la cabeza del Blue Evolution en rojo sobre la armadura azul de sus otras formas; el roto es ese mismo traje destrozado.
+- **Raditz (What-If):** SSJ3, Iracundo, Señal del Ego (modelo propio) y Ultra Ego rehechos.
+- **Baby (What-If):** Dios y Ultra Ego con pelo propio en lugar de un cambio de color.
+- **Goten (New Hope):** cuerpo de adulto fuerte en los Trajes 2 a 7 menos el 4, sanos y rotos.
+- **Miniaturas nuevas:** Vegeta Kaioken y Bardock (What-If).
+- **Pelo con sombra casi negra:** corregido en Raditz SSJ3 y Ultra Ego, Goku Black Dios, Goku Sagas Dios, Vegeta Black Rosé, Gogeta Evolution, Gohanks Bestia, Goku y Shin, y Bojack con Moro.

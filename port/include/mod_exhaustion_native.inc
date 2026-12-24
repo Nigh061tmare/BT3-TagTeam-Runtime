@@ -548,6 +548,7 @@ int Port_KaiokenCap(int chara, int costume) {
     case 821: case 822: case 823: case 824: return 5; /* Round 76: back to x5 so the Kaioken forms 581..584 (x10..x20) keep their purpose */
     case 809: return 30;                                             /* Videl (U.9): x30 */
     case 811: return Port_IsBeta25() ? 0 : 20;                       /* Trunks (U.9): learned Kaioken, x20 */
+    case 344: return Port_IsBeta25() ? 0 : 20;                       /* round 137: Goku (Super) Blue: x20 without leaving the Blue */
     case 463: return 100;                                            /* Uub (U.18): round 49 x100 (his form is the Trascendental) */
     case 167: return Port_IsBeta25() ? 0 : 10;                       /* Piccolo What If Kaio-Ken: x10 */
     case 23:  return (!Port_IsBeta25() && costume >= 3) ? 20 : 0;    /* Piccolo (Fin) Trajes 4..6: x20 */
@@ -644,6 +645,7 @@ static int kk_form_gate(int chara, int mult) {
     if (mult >= 150) return 50;
     if (mult == 30) return 35;
     if (chara >= 581 && chara <= 584 && mult == 20) return 35;
+    if (mult == 20 && r135_card(chara) && r135_card(chara)->owner == R135_ID_GOKU_BLACK_WHAT_IF) return 101; /* round 137: his forms climb to x20 at any health */
     if (mult == 20 && r135_card(chara)) { int t135; for (t135 = 0; t135 < 8; t135++) { const R135Outfit *o135 = r135_outfit(chara, t135); if (o135 && o135->kform == 10) return 35; } } /* round 135 */
     return 101;
 }

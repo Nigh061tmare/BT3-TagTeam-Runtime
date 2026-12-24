@@ -14,7 +14,7 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 306:n=2;break; /* costume 1: Vegeta Daima SSJ4 route */
     case 620:case 621:case 622:case 623:n=2;break; /* Vegeta Majin: costume 0 up to SSJ2, costume 1 up to SSJ3 */
     case 29:case 91:n=6;break;
-    case 60:n=4;break;
+    case 60:n=7;break; /* round 137: Trajes 5..7 = 400B, 1.000B, 5.000B */
     case 277:n=6;break; /* round 27: Raichi 100MM, 10MM, 2B, 20B, 200B, 500B */ /* round 27: Bills Traje 3 (70B) and Traje 4 (200B) */
     case 75:case 190:case 31:case 32:case 33:n=3;break;
     case 195:case 197:n=3;break; /* 27av: Pumbukin / Tottepo like Fasha / Toma: base, base+Ozaru, trained base+SSJ */
