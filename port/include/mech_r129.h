@@ -8,6 +8,7 @@
 #ifndef MECH_R129_H
 #define MECH_R129_H
 #include "mech_r128.h"
+#include "mod_r135_roster.h"
 
 #define MECH_R129_MAX      1000
 #define MECH_R129_BURSTS   3
@@ -37,6 +38,8 @@ static const MechR128Profile MECH_R129_TAKEN = { 22, 60, 140 };
 static const MechR128Profile MECH_R129_DEALT = { 22, 35, 70 };
 
 static inline int mech_r129_tier(int c) {
+    if (r135_card(c) && r135_card(c)->rage) return r135_card(c)->rage; /* round 135 */
+    c = r135_twin(c);
     switch (c) {
     case 13: case 284: return 1;
     case 14: case 15: return 2;

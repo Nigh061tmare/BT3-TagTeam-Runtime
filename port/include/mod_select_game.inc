@@ -312,6 +312,7 @@ static int ms_catalog(MsView *v,int random){int i;
  if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
   static const int b25_cells[]={
 #include "r26_cells.inc"
+#include "r135_cells.inc"
 356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,422,423,429,435,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586,599,600,601,602,605,607,610,612,616,618}; /* 364/425/404 live only in 418/423/435 reels; 599..618: new bases (forms via Port_Beta8FormList) */
   int k,j,have;
   for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
@@ -376,7 +377,7 @@ static int ms_auto_pick(MsView *v,int slot){
  int tries,c,cost,n;
  /* Round 132 (the tests): BT3_AB_FIRST=<character>: the first fighter of every draw, to try one without a window */
  if(slot==0){extern char *getenv(const char *);const char *e=getenv("BT3_AB_FIRST");
-  if(e!=NULL&&*e>='0'&&*e<='9'){c=0;while(*e>='0'&&*e<='9'&&c<1024)c=c*10+(*e++-'0');cost=0;if(*e==':'&&e[1]>='0'&&e[1]<='7')cost=e[1]-'0'; /* 485:5 = with its Traje 6 */
+  if(e!=NULL&&*e>='0'&&*e<='9'){c=0;while(*e>='0'&&*e<='9'&&c<2048)c=c*10+(*e++-'0');cost=0;if(*e==':'&&e[1]>='0'&&e[1]<='7')cost=e[1]-'0'; /* 485:5 = with its Traje 6 */
    if(Port_ModSelectCostumeOk(c,cost)){v->slot=0;v->preset=0;v->pick[0].chara=c;v->pick[0].costume=cost;ms_items(v,c,v->pick[0].items);return 1;}}}
  for(tries=0;tries<40;tries++){
   v->cursor=Rand_Range(v->roster_count);c=v->roster[v->cursor];if(c<0)continue;

@@ -14,7 +14,7 @@
 
 #define AI_R133_CTX_RULES       48
 #define AI_R133_CTX_FEATS       23  /* 4 arch + 6 rstate + 3 dist + 3 ki + 3 hp + 4 habit */
-#define AI_R133_CTX_CHARAS      900
+#define AI_R133_CTX_CHARAS      2048
 #define AI_R133_CTX_CAP_F       256
 #define AI_R133_CTX_CAP_C       64
 #define AI_R133_CTX_MIN_N       8   /* Zero correction below 8 samples */

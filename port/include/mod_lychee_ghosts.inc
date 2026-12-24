@@ -59,7 +59,7 @@ static int sLgRoomLog[2], sLgOwnSide[2] = {1, 1};
 /* Round 27: what the fights taught, kept in bt3_lychee_memory.txt beside the game:
    perf <fighters on the field> <sum of fight fps x10> <samples>   -> the field cap this PC can carry
    ghost <chara> <summons> <frames standing>                      -> ghosts that last are preferred a little */
-#define LG_MEM_CHARA 1024
+#define LG_MEM_CHARA 2048
 static int sLgMemLoaded, sLgMemDirty, sLgPfSum[17], sLgPfN[17];
 static unsigned short sLgLifeN[LG_MEM_CHARA]; static int sLgLifeSum[LG_MEM_CHARA];
 static void lg_mem_load(void) {
@@ -348,14 +348,14 @@ static int lg_shz_banned(int ch) {
 static int lg_root(int ch) { extern int Port_Beta8SelectFormOwner(int); int o = Port_Beta8SelectFormOwner(ch); return o >= 0 ? o : ch; }
 /* Round 35/36: Shantsa's cast: Raichi's catalogue, then the whole roster. canon bit 2: erased universes (9, 10, 2, 6),
    bit 4: the era of a rival. Fighters on the field (by family root) are left out. */
-static LgEntry sLgShz[1024 + LG_CAT];
+static LgEntry sLgShz[2048 + LG_CAT];
 static int lg_shz_catalog(const int *fieldRoots, int nField, const int *rivalKeys, int nRival) {
     extern const char *Port_CharaName(int);
     extern long long Port_CharaPowerValue(int, int);
     static const char *const kErased[] = {"(U.9)", "(U.10)", "(U.2)", "(U.6)"};
     int ch, n = 0, j, lv, have, root, key, cap = (int)(sizeof(sLgShz) / sizeof(sLgShz[0]));
     long long pw;
-    for (ch = 0; ch < 1024 && n < cap; ch++) {
+    for (ch = 0; ch < 2048 && n < cap; ch++) {
         const char *nm = Port_CharaName(ch);
         if (lg_shz_banned(ch)) continue;
         root = lg_root(ch);
@@ -403,7 +403,7 @@ static void lg_setup(void) {
         long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] == 3 ? lg_shz_ref(ownerCostume[k]) : ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
         const LgEntry *cat = kLgCatalog;
         int catN = LG_CAT;
-        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[1024 + LG_CAT], rolled[1024 + LG_CAT];
+        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[2048 + LG_CAT], rolled[2048 + LG_CAT];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
             int slot = MS_RootSlot(&sMsPlan, i), side = slot >= 0 ? MS_Side(&sMsPlan, slot) : -1;
@@ -425,7 +425,7 @@ static void lg_setup(void) {
                 int slot = MS_RootSlot(&sMsPlan, i);
                 if (!Port_ModSelectPlan(&p, i) || (slot >= 0 && MS_Side(&sMsPlan, slot) == ownerTeam[k])) continue;
                 if (!Port_CpuFormTier(p.chara, &rf, &rt) || rf <= 0) continue;
-                for (j = 0; j < 1024; j++) {
+                for (j = 0; j < 2048; j++) {
                     long long pw;
                     if (!Port_CpuFormTier(j, &f, &t) || f != rf) continue;
                     /* round 27: forms his outfit cannot take, as in Port_IsFormAllowed (not called here: it drags beta25 into

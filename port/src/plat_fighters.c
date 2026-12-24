@@ -68,7 +68,7 @@
 struct PortProgressStub { int unk0, baseFile; };
 extern struct PortProgressStub GAME_PTR gProgress;
 __attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
-#define CHARA_COUNT 1024  /* stock roster, Beta 8 aliases, Beta 2.5 (330..450), Multiverse (451..522), Super Expansion (523+) */
+#define CHARA_COUNT 2048  /* stock roster, Beta 8 aliases, Beta 2.5 (330..450), Multiverse (451..522), Super Expansion (523+) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
@@ -2437,6 +2437,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (Port_IsFormExhausted(targetChara)) {
         return 0; /* Form collapsed from exhaustion and is on 10s cooldown */
     }
+    if (!Port_IsBeta25() && r135_card(currentChara)) return r135_form_ok(currentChara, costume, targetChara); /* Round 135 */
     if (currentChara == 728 || currentChara == 794 || currentChara == 793 || currentChara == 803 || currentChara == 804 || currentChara == 764) {
         if (costume != 1 && targetChara == 764) return 0; /* round 29c: Freezer (U.8) Traje 1 -> 5a forma */
         if (costume == 1 && targetChara == 804) return 0; /*             Traje 2 -> Majin */
@@ -2774,9 +2775,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     return 1;
 }
 
-static unsigned int sExtendedParamTbl[1024 * 4];
+static unsigned int sExtendedParamTbl[2048 * 4];
 static int port_ref_health_max(int cid) {
-    return (cid >= 0 && cid < 1024) ? (int)sExtendedParamTbl[cid * 4 + 0] : 0;
+    return (cid >= 0 && cid < 2048) ? (int)sExtendedParamTbl[cid * 4 + 0] : 0;
 }
 
 /* Round 128: the health a fight will load for this fighter (btl_char_member.c), outside a fight: even auto battles. */
@@ -3120,7 +3121,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
         }
     } else {
-        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 1024); /* also alias rows above 619 (Vegeta Majin 620..623) */
+        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 2048); /* also alias rows above 619 (Vegeta Majin 620..623) */
         if (Port_HasBeta25DLC()) {
             int c;
             b25_load_dlc_stats();
@@ -3153,7 +3154,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 }
             }
             /* Beta 8 reviewed rows for Beta 2.5 copies (330/331/352/356/361/408) win over dlc/*.bin; ids < 330 are unchanged. */
-            Port_Beta8ApplyMemberStats(sExtendedParamTbl, 1024);
+            Port_Beta8ApplyMemberStats(sExtendedParamTbl, 2048);
         }
         {
             int m;
@@ -3173,6 +3174,13 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             }
             /* Round 27: the round 26 roster (624..808) kept the health of the model it borrows (XXI fought with 120000
                of his 550000): its own rows, as Multiverse and Super above. */
+            for (m = 0; m <= R135_LAST_ID - R135_FIRST_ID; m++) { /* Round 135 */
+                int cid = R135_FIRST_ID + m;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kR135Chars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kR135Chars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kR135Chars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kR135Chars[m].blast;
+            }
             for (m = 0; m <= R26_LAST_ID - R26_FIRST_ID; m++) {
                 int cid = R26_FIRST_ID + m;
                 if (kR26Chars[m].id != cid || kR26Chars[m].hp <= 0) continue;
@@ -3199,7 +3207,7 @@ int Port_MatchTransformsAllowed(int actor){
 
 /* ---- Round 64: refused models, aura flames and the load log ---- */
 #include "ai_pure_r64.h"
-static unsigned char sModelBroken[1024]; /* bit k: costume k of that character had its model refused */
+static unsigned char sModelBroken[2048]; /* bit k: costume k of that character had its model refused */
 static int sModelBrokenLoaded;
 static void model_broken_load(void) {
     FILE *f; int ch, co;
@@ -3207,18 +3215,18 @@ static void model_broken_load(void) {
     sModelBrokenLoaded = 1;
     f = fopen("bt3_model_broken.txt", "r");
     if (!f) return;
-    while (fscanf(f, "%d %d", &ch, &co) == 2) if (ch >= 0 && ch < 1024 && co >= 0 && co < 8) sModelBroken[ch] |= (unsigned char)(1u << co);
+    while (fscanf(f, "%d %d", &ch, &co) == 2) if (ch >= 0 && ch < 2048 && co >= 0 && co < 8) sModelBroken[ch] |= (unsigned char)(1u << co);
     fclose(f);
 }
 int Port_ModelBroken(int chara, int costume) {
-    if (chara < 0 || chara >= 1024 || costume < 0 || costume >= 8 || !Port_Setting("model_broken_memory", 1)) return 0;
+    if (chara < 0 || chara >= 2048 || costume < 0 || costume >= 8 || !Port_Setting("model_broken_memory", 1)) return 0;
     model_broken_load();
     return (sModelBroken[chara] >> costume) & 1;
 }
 void Port_ModelBrokenNote(int chara, int costume, const char *when) {
     FILE *f;
     fprintf(stderr, "bt3: MODEL-FALLBACK chara %d costume %d (%s): its model was refused; the fighter is kept without drawing it and is not drawn or taken as a form again\n", chara, costume, when ? when : "?");
-    if (chara < 0 || chara >= 1024 || costume < 0 || costume >= 8) return;
+    if (chara < 0 || chara >= 2048 || costume < 0 || costume >= 8) return;
     model_broken_load();
     if ((sModelBroken[chara] >> costume) & 1) return;
     sModelBroken[chara] |= (unsigned char)(1u << costume);

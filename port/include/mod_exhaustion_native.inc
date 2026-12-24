@@ -7,7 +7,7 @@
 #ifdef PORT
 
 extern int Port_ClashActorBusy(int); /* btl_char_flag_clash.c: actor is in / about to be in a clash (0xFA..0xFC, struggle) */
-static int sExhaustionCharaCooldown[1024];
+static int sExhaustionCharaCooldown[2048];
 #define EXH_N 16 /* Round 29b: every fighter slot (was 12: fighters 13..16 had no form drain or special mechanics) */
 static int sExhaustionCollapsedInThisKnockdown[EXH_N];
 static int sExhaustionRollCooldown[EXH_N];
@@ -501,6 +501,7 @@ int Port_KaiokenNoTint(int actor) {
     return m && kk_android(m->chara);
 }
 static int kk_mastery(int cid) {
+    cid = r135_twin(cid); /* round 135 */
     switch (cid) {
     case 490: return 50; /* round 61: Android Yamcha */
     case 0: case 1: case 3: case 20: case 408: case 451: case 463: return 80;
@@ -532,6 +533,7 @@ int Port_KaiokenLit(int actor) { /* 0 off, 1 lit (x2..x5), 2 burning (x10 and up
 /* The fighters (and costumes) with the Estado Kaioken, and their top multiplier. */
 int Port_KaiokenCap(int chara, int costume) {
     if (!Port_Setting("r26_mechanics", 1)) return 0;
+    if (!Port_IsBeta25() && r135_card(chara)) return r135_card(chara)->kaioken; /* round 135 */
     switch (chara) {
     case 489: case 491: return 50;                                   /* Krillin, Tenshinhan (U.9): x50 on every Traje (Traje 6: + Trascendental x50..x100) */
     case 490: return (!Port_IsBeta25() && costume >= 4 && costume < 8) ? 20 : 0; /* round 61: Android Yamcha (U.9) Potencia Maxima, Trajes 5-8 */
@@ -599,6 +601,7 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
     const char *nm;
     int i, nom = 0;
     if (!Port_Setting("r26_mechanics", 1)) return 0;
+    chara = r135_twin(chara); /* round 135 */
     switch (chara) {
     /* Round 38: the low steps belong to the Estado Kaioken now; the forms are the dangerous ones ("al Limite"):
        Goku Kaioken x3 -> x4, the Kaioken x20 forms x20 / x30 (x30 only under 35% health, and it burns health),
@@ -1006,6 +1009,7 @@ long long Port_ActorEffectivePower(int actor) {
 
 /* Round 50: the great apes and the giants keep their authored health (their bar is part of the size). */
 int Port_CharaKeepsHealth(int cid) {
+    cid = r135_twin(cid); /* round 135 */
     int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
     return norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 || norm == 180 || norm == 188 ||
            norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509 || cid == 592 ||
@@ -1303,7 +1307,7 @@ int Port_HitTimeSkipReady(int actor) {
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
-    if (targetChara >= 0 && targetChara < 1024) {
+    if (targetChara >= 0 && targetChara < 2048) {
         return sExhaustionCharaCooldown[targetChara] > 0;
     }
     return 0;
@@ -1368,7 +1372,7 @@ void Port_BodyChangeSwapState(int a, int b) {
 
 void Port_FormExhaustionReset(void) {
     int i;
-    for (i = 0; i < 1024; i++) sExhaustionCharaCooldown[i] = 0;
+    for (i = 0; i < 2048; i++) sExhaustionCharaCooldown[i] = 0;
     for (i = 0; i < EXH_N; i++) {
         sExhaustionCollapsedInThisKnockdown[i] = 0;
         sExhaustionRollCooldown[i] = 0;
@@ -1456,6 +1460,7 @@ static int moro_is_chara(int cid) {
 }
 
 static int moro_target_immune(int cid) {
+    cid = r135_twin(cid); /* round 135 */
     /* Angeles, Dioses de la Destruccion, Majins y Androides/Artificiales son inmunes a Moro */
     if (cid == 343 || cid == 413 || cid == 414 || (Port_IsBeta25() && (cid == 178 || cid == 248 || cid == 249))) return 1; /* Angeles */
     if (cid == 60 || cid == 429 || cid == 374 || (Port_IsBeta25() && cid == 209)) return 1; /* Dioses de la Destruccion (429 = Bills) */
@@ -1662,10 +1667,12 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
 /* Garlic Jr. immortality: base 118, Super 119 (movie) and 173 (Beta 8 / saga Super), every costume except
    costume 5 (UI 6) "Saga Garlick Jr" (the mortal saga version). */
 static int garlic_immortal(int cid, int costume) {
+    cid = r135_twin(cid); /* round 135 */
     return (cid == 118 || cid == 119 || cid == 173) && costume != 5;
 }
 
 static int roster_regen_rate10(int cid, int costume) {
+    cid = r135_twin(cid); /* round 135 */
     if ((cid == 359 && (costume == 0 || costume == 2)) || garlic_immortal(cid, costume)) return 35; /* Zamas Inmortal & Garlic Jr.: 3.5%/s */
     if (cid == 360) return (costume == 1 || costume == 3) ? 20 : 25; /* Zamas Fusion: 2.5%/s Manga, 2.0%/s Anime */
     if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
@@ -1711,6 +1718,7 @@ static void moro_add_absorbed(int actor, int add) {
 }
 
 static int broly_tier(int cid) {
+    cid = r135_twin(cid); /* round 135 */
     if (Port_IsBeta25()) { /* 2.5 raw: Broly (Super) 214..217; 248 is Merus there */
         if (cid == 217) return 2;
         return (cid == 214 || cid == 215 || cid == 216) ? 1 : 0;
@@ -1732,6 +1740,7 @@ static void broly_add_fury(int actor, int add) {
 }
 
 static int hilde_is_chara(int cid) {
+    cid = r135_twin(cid); /* round 135 */
     return cid == 139 || cid == 317 || cid == 576 || cid == 577 || cid == 496;
 }
 
@@ -1770,6 +1779,7 @@ static void black_add_zenkai(int actor, int cid, int costume, int add) {
 
 static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int *kiEnd) {
     int c = 0, p = 0, k = 0;
+    cid = r135_twin(cid); /* round 135 */
     switch (cid) {
         /* Round 49: the cost was 3-4 Blast bars: in every log the CPU wanted it ~80 times and never had them, and no
            player ever used it. 2 bars now (Cell (U.17) 3). */
@@ -1808,6 +1818,7 @@ static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int 
 
 static int gohan_rage_spec(int cid, int *atkPct, int *superPct, int *kiPerTick, int *ticks) {
     int a = 0, s = 0, k = 0, t = 720;
+    cid = r135_twin(cid); /* round 135 */
     switch (cid) {
         case 13: a = 30; k = 60; t = 600; break;
         case 14: case 15: a = 25; k = 45; t = 720; break;
@@ -1917,6 +1928,7 @@ int Port_CpuRegenReserve(int actor) {
    0.15%/s, Cell 0.3%/s. Three seconds after a hit it pauses. */
 /* (sSmallRegen* declared with the Kaioken state, round 49) */
 static int small_regen_rate100(int cid) {
+    cid = r135_twin(cid); /* round 135 */
     switch (cid) {
     case 22: case 23: case 24: case 105: case 106: case 152: case 153: case 155:
     case 406: case 407: case 444: case 462: case 497: case 498: return 15;
@@ -2864,7 +2876,7 @@ void Port_FormExhaustionTick(void) {
     }
 
     int c;
-    for (c = 0; c < 1024; c++) {
+    for (c = 0; c < 2048; c++) {
         if (sExhaustionCharaCooldown[c] > 0) {
             sExhaustionCharaCooldown[c]--;
             if (sExhaustionCharaCooldown[c] == 0) {
@@ -3152,6 +3164,9 @@ void Port_FormExhaustionTick(void) {
         }
         if (sRecentShock[i] > 0 && (BtlChar_FrameMod(2) == 0)) sRecentShock[i]--;
         int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
+        const int own135 = cid; /* round 135: which kind of form it is comes from its twin; its family and where it falls, from its card */
+        cid = r135_twin(cid);
+        if (cid != own135) norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
         /* The norm lists below hold Beta 2.5 raw IDs. In Beta 8 these native fighters share those
            numbers but are different, untransformed characters: never let them match a form flag. */
         if (!Port_IsBeta25()) switch (cid) {
@@ -3170,7 +3185,7 @@ void Port_FormExhaustionTick(void) {
         default: break;
         }
         int fam = 0, tier = -1;
-        ct_tier(cid, &fam, &tier);
+        ct_tier(own135, &fam, &tier);
         /* Mega (2.5-in-Beta 8) forms with no CPU tier family stand alone in Beta 8 (no base to fall back to):
            never flag them, or they would drain forever without a collapse target. */
         if (!Port_IsBeta25() && cid >= 330 && cid <= 417 && fam == 0) norm = -1;
@@ -3265,6 +3280,7 @@ void Port_FormExhaustionTick(void) {
                               is_biological_form ? 0 :
                               (is_full_control || is_ssj_god || is_dbs_branch_ui_ue || is_ssj2 || is_experienced_ssj2 ||
                                is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
+        cid = own135;
         { /* Round 133: no lower form to fall to, no wear (wear_r133.h) */
             extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
             int wd[4], wf[4], wt[4], ws4;
@@ -3274,8 +3290,8 @@ void Port_FormExhaustionTick(void) {
                 if (wd[ws4] >= 0 && wd[ws4] != 255) ct_tier(wd[ws4], &wf[ws4], &wt[ws4]);
             }
             if (sFormDrainActive[i] && (sWearNoWay[i] == cid + 1 || !wear_r133_way_down(cid, fam, tier, wd, wf, wt, 4))) {
-                static short said[1024];
-                if (cid >= 0 && cid < 1024 && !said[cid]) { said[cid] = 1; fprintf(stderr, "bt3: form wear: chara %d has no lower form to fall to: it does not wear out\n", cid); }
+                static short said[2048];
+                if (cid >= 0 && cid < 2048 && !said[cid]) { said[cid] = 1; fprintf(stderr, "bt3: form wear: chara %d has no lower form to fall to: it does not wear out\n", cid); }
                 sFormDrainActive[i] = 0;
                 wornNoWay = 1;
             }
@@ -3284,6 +3300,7 @@ void Port_FormExhaustionTick(void) {
            + sparks, 4 God crimson + embers, 5 Blue cyan + shimmer, 6 Ultra Instinct silver + shimmer, 7 Ultra Ego /
            Black purple, 8 Kaioken red + heat, 9 Golden metal + shimmer, 10 Oozaru brown + pulse, 11 100 % / muscle
            magenta + pulse, 12 Cell / Dai Ni green, 13 Blue Kaioken blue-red, 0 amber (the rest). */
+        cid = r135_twin(cid); /* round 135: the look too */
         sWearStyle[i] = (cid == 363 || cid == 364) ? 13 : (is_kaioken_heavy || is_kaioken) ? 8 :
                         is_dbs_branch_ui_ue ? ((cid == 425 || norm == 239) ? 7 : 6) : is_blue_divine ? 5 : is_ssj_god ? 4 :
                         is_ssj3 ? 3 : is_golden ? 9 : is_oozaru ? 10 : (is_muscle_100 || is_dai_san_dankai) ? 11 :
@@ -3320,6 +3337,7 @@ void Port_FormExhaustionTick(void) {
             }
             if (ws > 0 && sWearStyle[i] != 8 && sWearStyle[i] != 13) sWearStyle[i] = ws;
         }
+        cid = own135;
 
         if (!sFormDrainActive[i] && sWearFat[i] > 0 && sWearFat[i] < AI_R113_FAT_ONE && BtlChar_FrameMod(15) == 0) sWearFat[i]++; /* round 113: rest */
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
@@ -3406,7 +3424,7 @@ void Port_FormExhaustionTick(void) {
                              worn one in its family cool down too, so the collapse is not undone through another branch */
                           int cf = 0, ctr = -1, k; ct_tier(cid, &cf, &ctr);
                           /* Round 127: Goku (U.18)'s Kaioken is only his body's strain: the Super Saiyan forms stay open. */
-                          if (cf > 0 && ctr >= 0 && (cid != 455 || Port_IsBeta25())) for (k = 0; k < 1024; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
+                          if (cf > 0 && ctr >= 0 && (cid != 455 || Port_IsBeta25())) for (k = 0; k < 2048; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
                               if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < cdLock) sExhaustionCharaCooldown[k] = cdLock; } }
                         sCollapseSerial[i]++;
                         if (sCollapseSameChara[i] == cid + 1) sCollapseSame[i]++; else { sCollapseSame[i] = 1; sCollapseSameChara[i] = cid + 1; }
@@ -3792,6 +3810,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 617) targetDest = 616;
                 else if (cid == 619) targetDest = 618;
             }
+            if (r135_card(cid)) targetDest = r135_down(cid, m->costume, hpPct); /* round 135 */
             /* Forms with no category branch above (extreme / Dai San Dankai only): explicit targets. */
             if (targetDest < 0) {
                 if (cid == 613) targetDest = (hpPct >= 40) ? 564 : 17;          /* Gohan AF SSJ4 -> SSJ3 o Base */

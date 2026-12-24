@@ -13,6 +13,7 @@ Verifies:
    - Other characters: completely unaffected.
 3. Proper handling in Beta 2.5 mode.
 """
+import os
 import subprocess, tempfile, os
 from pathlib import Path
 
@@ -23,6 +24,7 @@ TEST_C = r'''
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#include "mod_r135_roster.h"
 
 static int s_setting_form_limits = 0;
 static int s_mock_beta25 = 0;
@@ -273,7 +275,7 @@ def main():
 
     exe_path = src_path + '.bin'
     try:
-        subprocess.check_call(['gcc', '-O2', '-Wall', '-Wextra', src_path, '-o', exe_path])
+        subprocess.check_call(['gcc', '-O2', '-Wall', '-Wextra', '-Wno-unused-function', '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'include'), src_path, '-o', exe_path])
         subprocess.check_call([exe_path])
     finally:
         if os.path.exists(src_path): os.unlink(src_path)

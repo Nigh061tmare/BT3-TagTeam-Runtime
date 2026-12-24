@@ -39,7 +39,7 @@ static void ms_stage_art_path(char *path,size_t n,const char *directory,const ch
 static SDL_GPUTexture *ms_art_lookup(int cid,bool stage,bool *pending){
  if(!stage&&(cid==445||cid==446))cid=(cid==445)?39:40;
  const char *file = stage && pending ? PortStages_File(cid) : "";
- int key=cid+1+(*file?20000:stage?10000:0) /* ids reach 1024: keep chip/stage/external keys apart */,slot=0;char path[700];uint32_t wh[2];
+ int key=cid+1+(*file?20000:stage?10000:0) /* ids reach 2048: keep chip/stage/external keys apart */,slot=0;char path[700];uint32_t wh[2];
  for(int i=0;i<512;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
  if(stage&&pending){
   if(sMsStageUploads<=0){*pending=true;return nullptr;}
@@ -51,7 +51,7 @@ static SDL_GPUTexture *ms_art_lookup(int cid,bool stage,bool *pending){
  else
   snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);
  FILE*f=fopen(path,"rb");
- if(!f&&!stage&&cid>=330&&cid<1024){
+ if(!f&&!stage&&cid>=330&&cid<2048){
   int pid=Port_Beta8PortraitFileId(cid,0);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;

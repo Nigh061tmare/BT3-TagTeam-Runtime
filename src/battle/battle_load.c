@@ -35,6 +35,7 @@ extern int Port_VoiceDonorOverride(int chara);  /* plat_beta8.c: corrected MT/SX
 extern int Port_StreamVoiceDonor(int logical);  /* plat_beta8.c: a stock character 0..160 for every id */
 extern int Port_IsBeta25(void);
 /* A voice bank exists only for the stock character ids; an added character uses the first stock voice. */
+extern int Port_R135Voice(int chara,int costume); /* plat_beta8.c, round 135: a child's outfit speaks as a child */
 static s32 Port_BattleVoiceFile(s32 chara){
  s32 language=(gSaveData->flags&SAVE_FLAG_VOICE)!=0;
  if(chara==301||(chara>=330&&chara<=450)||(chara>=624&&chara<=820&&Port_VoiceDonorOverride(chara)<0)){ /* 624..820: round 26 / 30 own ISO voice banks (unless corrected: 813) */
@@ -576,7 +577,7 @@ s32 BtlLoad_StepChara(BtlJob *job) {
             file8=Port_Beta8ResolveFile(job->animChara,job->costume,job->variant!=0,1,file8);
             file9=Port_Beta8ResolveFile(job->unk1C,job->costume,job->variant!=0,2,file9);
 #endif
-            voice = Port_BattleVoiceFile(job->voiceChara);
+            voice = Port_BattleVoiceFile(Port_R135Voice(job->voiceChara,job->costume));
             BtlRes_Reload(BattleSide_GetModelSlot(job->side), model, file8, file9);
             res->bank = File_Request3(voice, res->bank, res->bankSize);
             if (!BtlCtrl_IsSwitching(job->side)) {
@@ -762,8 +763,8 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
 #endif
         res->sndCommon = File_Request3(BTL_FILE_SND_COMMON, NULL, 0);
         res->sndStage = File_Request3(BTL_STAGE_BANK(Battle_GetStartStage()), NULL, 0);
-        res->sndChara[0] = File_Request3(Port_BattleVoiceFile(BattleSide_GetStartChara(0)), NULL, 0);
-        res->sndChara[1] = File_Request3(Port_BattleVoiceFile(BattleSide_GetStartChara(1)), NULL, 0);
+        res->sndChara[0] = File_Request3(Port_BattleVoiceFile(Port_R135Voice(BattleSide_GetStartChara(0),BattleSide_GetStartCostume(0))), NULL, 0);
+        res->sndChara[1] = File_Request3(Port_BattleVoiceFile(Port_R135Voice(BattleSide_GetStartChara(1),BattleSide_GetStartCostume(1))), NULL, 0);
         job->state++;
         return 0;
     case 1:

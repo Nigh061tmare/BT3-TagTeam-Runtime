@@ -355,8 +355,9 @@ static void Port_PatchFighterSkillData(BtlMgrChr *chr){
         extern void Port_Beta8Ssj4Load(int,int,void*);
         Port_Beta8Ssj4Load(chr->objId,m->chara,*(void**)((u8*)obj+0x91c));
         Port_PatchSkillText(m->chara,m->costume,*(void**)((u8*)obj+0x91c),(u8*)obj+0xbc);
-        SB_Apply(m->chara,*(void**)((u8*)obj+0x91c),*(void**)((u8*)obj+0x920),*(void**)((u8*)obj+0x924),*(void**)((u8*)obj+0x92c));
-        {extern void Port_PatchFighterSuperData(s32,void*);Port_PatchFighterSuperData(m->chara,*(void**)((u8*)obj+0x92c));}
+        extern int Port_R135Moves(int,int);const int moves=Port_R135Moves(m->chara,m->costume); /* Round 135 */
+        SB_Apply(moves,*(void**)((u8*)obj+0x91c),*(void**)((u8*)obj+0x920),*(void**)((u8*)obj+0x924),*(void**)((u8*)obj+0x92c));
+        {extern void Port_PatchFighterSuperData(s32,void*);Port_PatchFighterSuperData(moves,*(void**)((u8*)obj+0x92c));}
         /* Recipes are patched after model setup; discard pre-patch normalized copies. */
         {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
     }

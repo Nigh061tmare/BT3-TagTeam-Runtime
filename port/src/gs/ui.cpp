@@ -2224,7 +2224,7 @@ static void mod_training_settings(){
  int chance=Port_Setting("npc_transform_chance_percent",100);
  if(ImGui::SliderInt(mod_l10n("CPU transformation chance"),&chance,0,100,"%d%%")){Port_SettingSave("npc_transform_chance_percent",chance);Port_SettingsWrite();}
  static int policyCid;const char *exceptionLabels[]={mod_l10n("Follow global rules"),mod_l10n("Allow this character"),mod_l10n("Block this character")};
- if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<1024;i++){const char *cn=Port_CharaName(i);if(!cn||!cn[0])continue;ImGui::PushID(i);if(ImGui::Selectable(cn,i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
+ if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<2048;i++){const char *cn=Port_CharaName(i);if(!cn||!cn[0])continue;ImGui::PushID(i);if(ImGui::Selectable(cn,i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
  char exceptionKey[48];snprintf(exceptionKey,sizeof(exceptionKey),"cpu_transform_%d",policyCid);int exception=Port_Setting(exceptionKey,0);
  if(ImGui::Combo(mod_l10n("Character policy"),&exception,exceptionLabels,3)){Port_SettingSave(exceptionKey,exception);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Character exceptions override global bans. Chance still applies. Only CPU ordinary transformations are restricted; player transformations and fusion are unchanged."));

@@ -16,7 +16,7 @@
 #define AI_L129_STATES  6   /* the rival: 0 reeling, 1 free, 2 attacking, 3 dashing, 4 charging, 5 guarding */
 #define AI_L129_DISTS   3   /* 0 close (< 14), 1 mid, 2 far (> 45) */
 #define AI_L129_OPTS    8   /* 0 probe, 1 short route, 2 long route, 3 smash, 4 grab, 5 ki, 6 Blast 2, 7 evade (close) / dash in (mid) */
-#define AI_L129_CHARAS  900
+#define AI_L129_CHARAS  2048
 #define AI_L129_CAP_A   256 /* window of a kind's cell and of a character's, in tries */
 #define AI_L129_CAP_C   64
 #define AI_L129_REW_MAX 320

@@ -57,7 +57,7 @@ static int sCpuStaminaCd[CT_N],sCpuStaminaChargeNext[CT_N];
 static int sCpuGrabFails[CT_N],sCpuGrabPending[CT_N],sCpuGrabPendHp[CT_N],sCpuGrabBackoff[CT_N];
 static int sCpuHitTsCd[CT_N],sCpuHitFollow[CT_N],sCpuHitLastEAct[CT_N];
 static int sCpuRegenChara[CT_N]; /* chara+1 of a fighter seen wanting cell regen: its skill slot 1 is the regen */
-static int ct_broly_kind(int cid){if(Port_IsBeta25())return cid==217?2:(cid>=214&&cid<=216)?1:0;if(cid==133||cid==518||cid==573||cid==574||cid==575||cid==382)return 2;return (cid==131||cid==132||cid==516||cid==517||cid==248||cid==379||cid==380||cid==381)?1:0;}
+static int ct_broly_kind(int cid){cid=r135_twin(cid);if(Port_IsBeta25())return cid==217?2:(cid>=214&&cid<=216)?1:0;if(cid==133||cid==518||cid==573||cid==574||cid==575||cid==382)return 2;return (cid==131||cid==132||cid==516||cid==517||cid==248||cid==379||cid==380||cid==381)?1:0;}
 static int ct_is_moro(int cid){return Port_IsBeta25()?(cid>=224&&cid<=226):(cid>=389&&cid<=391);}
 /* Skill slot usable for a generic purpose (blast, clash, assist, stall breaker): slot 1 stays reserved for the
    cell regen of a fighter who has it, so regen is never burnt as a clash. */
@@ -234,7 +234,7 @@ static int sR101On[CT_N],sR101Ab[CT_N],sR101Arch[CT_N],sR101TechHp[CT_N],sR101Wh
 static int sR101TrAt[CT_N],sR101TrK[CT_N],sR101TrDealt[CT_N],sR101TrTaken[CT_N],sR101Tries[CT_N][5],sR101Hits[CT_N][5];
 static void ct_r101_begin(int i,int k);
 /* Round 102: tactics 3 (back in 1 v 1) and 4 (rush Blast 2 prediction); a tally per fighter and tactic. */
-#define CT_R102_CH 1024
+#define CT_R102_CH 2048
 static int sR102Tal[CT_R102_CH][5][4],sR101TrChara[CT_N],sR102GuardAt[CT_N];
 static int ct_r102_chara(int i){BtlActJChr *c=(i>=0&&i<BtlChar_GetCount())?BtlChar_Get(i):0;BtlActJMember *m=c?BtlMember_GetActive(c):0;return (m&&m->chara>=0&&m->chara<CT_R102_CH)?m->chara:-1;}
 static int ct_r101_ok(int i,int k){int ch;extern int Port_AutoBattleRunning(void);
@@ -334,6 +334,7 @@ static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||ci
 static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(cid==607||cid==608);}
 static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==287||cid==289||(cid==260&&!Port_Setting("mech_one_attack",1)));} /* round 128: he adapts with the Eye on */
 static int ct_arch_of(int cid){
+ cid=r135_twin(cid); /* Round 135 */
  if(ct_broly_kind(cid))return CT_RUSHER;
  if(Port_IsBeta25())return CT_BALANCED;
  if(cid==599||cid==601||(cid>=602&&cid<=604)||(cid>=435&&cid<=439))return CT_ZONER;
@@ -456,23 +457,27 @@ static int sR110Dash[CT_N];
    for openings (x2 at 4, the step's top at 9), and a book per rival (its character, or a person's seat) in
    bt3_cpu_reads.txt: what it opened with, fight after fight (older x0.9). A fighter starts with part of it (step 2: 1
    opening at most .. step 5: 3), never the top: this fight has to confirm it. Setting cpu_learn_rivals (1). */
-#define CT_R117_BOOKS 1028
+#define CT_R117_BOOKS 2052 /* round 135: 2048 characters + 4 seats (1024 + 4 before) */
 static AiR117RivalBook sR117Book[CT_R117_BOOKS];static int sR117BookLoaded,sR117BookDirty;
 static int sR117Key[CT_N],sR117Seeded[CT_N],sR117ObsWin[CT_N];static uint16_t sR117Cnt[CT_N][16];
 static AiR117PunishLearn sR117Pl[CT_N];
 static void ct_r117_fighter_reset(int i){if(i<0||i>=CT_N)return;ct_r126_fighter_reset(i);sR117Key[i]=-1;sR117Seeded[i]=0;sR117ObsWin[i]=0;
  ai_r117_zero(sR117Cnt[i],(int)sizeof(sR117Cnt[i]));ai_r117_zero(sR117Sd[i],(int)sizeof(sR117Sd[i]));ai_r117_punish_learn_reset(&sR117Pl[i]);
  ai_r118_read_reset(&sR118R[i]);ai_r118_block_reset(&sR118Bs[i]);sR118On[i]=Port_Setting("cpu_read_r118",1)!=0;} /* Round 118 */
-static void ct_r117_book_load(void){FILE *f;int k,v[17],key;if(sR117BookLoaded)return;sR117BookLoaded=1;f=fopen("bt3_cpu_reads.txt","r");if(!f)return;
+static void ct_r117_book_load(void){FILE *f;int k,v[17],key,old=0;if(sR117BookLoaded)return;sR117BookLoaded=1;f=fopen("bt3_cpu_reads.txt","r");if(!f)return;
+ /* Round 135: the first line is a comment and the numbers were read from it, so no book ever came back: skip it.
+    v1 kept the people at 1024 + seat, v2 at 2048 + seat. */
+ k=fgetc(f);if(k=='#'){char l[24];int n=0;while((k=fgetc(f))!=EOF&&k!='\n')if(n<23)l[n++]=(char)k;l[n]=0;old=n>16&&l[15]=='v'&&l[16]=='1';}else if(k!=EOF)ungetc(k,f);
  while(fscanf(f,"%d",&key)==1){for(k=0;k<17;k++)if(fscanf(f,"%d",&v[k])!=1)break;if(k<17)break;
+  if(old&&key>=1024&&key<1028)key+=1024;
   if(key<0||key>=CT_R117_BOOKS)continue;ai_r117_book_from_ints(&sR117Book[key],v);}
  fclose(f);}
 static void ct_r117_book_save(void){FILE *f;int key;char line[200];if(!sR117BookDirty)return;sR117BookDirty=0;f=fopen("bt3_cpu_reads.txt","w");if(!f)return;
- fprintf(f,"# bt3 cpu reads v1 (round 117): key (character id, 1024+seat for a person) fights then 16 opening types in Q8\n");
+ fprintf(f,"# bt3 cpu reads v2 (round 135): key (character id, 2048+seat for a person) fights then 16 opening types in Q8\n");
  for(key=0;key<CT_R117_BOOKS;key++)if(sR117Book[key].fights&&ai_r117_book_to_line(&sR117Book[key],line,(int)sizeof(line)))fprintf(f,"%d %s\n",key,line);
  fclose(f);}
 static int ct_r117_key(int tgt){BtlActJChr *e;BtlActJMember *em;if(tgt<0||tgt>=BtlChar_GetCount())return -1;
- if(Port_TargetHuman(tgt))return 1024+(tgt&3);e=BtlChar_Get(tgt);em=e?BtlMember_GetActive(e):0;return (em&&em->chara>=0&&em->chara<1024)?em->chara:-1;}
+ if(Port_TargetHuman(tgt))return 2048+(tgt&3);e=BtlChar_Get(tgt);em=e?BtlMember_GetActive(e):0;return (em&&em->chara>=0&&em->chara<2048)?em->chara:-1;}
 static void ct_r117_seed(int i,int tgt){int k,key,tot=0;
  if(sR117Seeded[i]||!Port_Setting("cpu_learn_rivals",1))return;key=ct_r117_key(tgt);if(key<0)return;sR117Seeded[i]=1;sR117Key[i]=key;
  ct_r117_book_load();ai_r117_book_seed(&sR117Book[key],sR117Sd[i],sR110Lv[i]);
@@ -1189,18 +1194,18 @@ static void ct_mem_end_fight(void){int k;
    fatigue), kept in bt3_form_memory.txt next to the game ("f <chara> <times taken> <collapses>", halved past 400).
    Pros keep a lower form when the higher one hurts them; with this mod's power scaling the higher form usually
    matters, so the memory only decides between forms that already match the threat. */
-static unsigned short sFmInto[1024],sFmCol[1024];static int sFmLoaded,sFmDirty,sFmChara[CT_N],sFmExh[CT_N];static void *sFmMem[CT_N];
+static unsigned short sFmInto[2048],sFmCol[2048];static int sFmLoaded,sFmDirty,sFmChara[CT_N],sFmExh[CT_N];static void *sFmMem[CT_N];
 static void ct_fm_load(void){FILE *f;int ch,a,b,n=0,fr=0;if(sFmLoaded)return;sFmLoaded=1;f=fopen("bt3_form_memory.txt","r");if(!f)return;
- while(fscanf(f," f %d %d %d",&ch,&a,&b)==3)if(ch>=0&&ch<1024&&a>=0&&b>=0){sFmInto[ch]=(unsigned short)(a>60000?60000:a);sFmCol[ch]=(unsigned short)(b>60000?60000:b);n++;
+ while(fscanf(f," f %d %d %d",&ch,&a,&b)==3)if(ch>=0&&ch<2048&&a>=0&&b>=0){sFmInto[ch]=(unsigned short)(a>60000?60000:a);sFmCol[ch]=(unsigned short)(b>60000?60000:b);n++;
   if(a>=6&&b*100>=a*45)fr++;}
  fclose(f);fprintf(stderr,"bt3: cpu form memory: %d forms known, %d fragile\n",n,fr);}
 static void ct_fm_save(void){FILE *f;int k;if(!sFmDirty)return;sFmDirty=0;f=fopen("bt3_form_memory.txt","w");if(!f)return;
- for(k=0;k<1024;k++)if(sFmInto[k]||sFmCol[k])fprintf(f,"f %d %d %d\n",k,sFmInto[k],sFmCol[k]);fclose(f);}
-static void ct_fm_note(int ch,int col){if(ch<0||ch>=1024)return;ct_fm_load();
+ for(k=0;k<2048;k++)if(sFmInto[k]||sFmCol[k])fprintf(f,"f %d %d %d\n",k,sFmInto[k],sFmCol[k]);fclose(f);}
+static void ct_fm_note(int ch,int col){if(ch<0||ch>=2048)return;ct_fm_load();
  if(col){if(sFmCol[ch]<60000)sFmCol[ch]++;if(sFmInto[ch]<sFmCol[ch])sFmInto[ch]=sFmCol[ch];}else if(sFmInto[ch]<60000)sFmInto[ch]++;
  if(sFmInto[ch]>=400){sFmInto[ch]/=2;sFmCol[ch]/=2;}sFmDirty=1;}
 /* 0 sturdy or not known yet, 1 fragile (45% of at least 6 ended in a collapse), 2 very fragile (65%). */
-static int ct_form_fragile(int ch){int a,b;if(ch<0||ch>=1024||!Port_Setting("cpu_form_learning",1))return 0;ct_fm_load();a=sFmInto[ch];b=sFmCol[ch];
+static int ct_form_fragile(int ch){int a,b;if(ch<0||ch>=2048||!Port_Setting("cpu_form_learning",1))return 0;ct_fm_load();a=sFmInto[ch];b=sFmCol[ch];
  if(a<6)return 0;if(b*100>=a*65)return 2;if(b*100>=a*45)return 1;return 0;}
 /* Every fighter teaches it (humans too): a form taken by the same member counts once, a collapse out of it once. */
 static void ct_fm_track(void){extern int Port_ActorExhaustedFrom(int);int i,n=BtlChar_GetCount();
@@ -1217,7 +1222,7 @@ static void ct_fm_track(void){extern int Port_ActorExhaustedFrom(int);int i,n=Bt
    transformation) a fighter begins with its character's record scaled to a few tries, so the routes and techniques
    that landed before are chosen more and the ones that kept failing less (ct_super, ct_combo_pick already weigh
    this fight's counts). Setting cpu_learn_fighters (1). */
-#define CT_LRN_N 1024
+#define CT_LRN_N 2048
 static unsigned sLrnST[CT_LRN_N][3],sLrnSO[CT_LRN_N][3],sLrnCT[CT_LRN_N][8],sLrnCO[CT_LRN_N][8];
 static int sLrnLoaded,sLrnDirty;static unsigned char sLrnFought[CT_LRN_N]; /* Round 129 */
 static void ct_lrn_load(void){FILE *f;int ch,k;unsigned v[22];
@@ -1971,7 +1976,7 @@ static int ct_deficit(int ownMax,int preset){
 static int ct_has_stronger_branch(int current,int costume,long long power){
  int id,family,tier,f,t;ct_tier(current,&family,&tier);
  if(family<=0)return 0;
- for(id=0;id<1024;id++){   /* our roster extends past 330 */
+ for(id=0;id<2048;id++){   /* our roster extends past 330 */
   ct_tier(id,&f,&t);
   if(id!=current&&f==family&&t>0&&Port_CharaPowerValue(id,costume)>power)return 1;
  }
@@ -1994,7 +1999,7 @@ static int ct_can_reach_power(BtlActJChr *c,long long threat){
  int k;BtlActJMember *m=BtlMember_GetActive(c);
  if(!m||threat<=0)return 0;
  for(k=0;k<4;k++){int dest=Port_Beta8FormSlotTargetForCostume(m->chara,m->costume,k,BtlParam_GetSlotId(c,k));
-  if(dest<0||dest>=1024||dest==255||dest==m->chara)continue;
+  if(dest<0||dest>=2048||dest==255||dest==m->chara)continue;
   if(!Port_IsFormAllowed(m->chara,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,0,1))continue; /* stock cost aside */
   if(Port_CharaPowerValue(dest,m->costume)>=threat)return 1;
  }
@@ -2147,7 +2152,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     for(k=0;k<4;k++){
      int dest=BtlParam_GetSlotId(c,k),df,dt;long long pw;
      dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
-     if(dest<0||dest>=1024||dest==255||dest==current)continue;
+     if(dest<0||dest>=2048||dest==255||dest==current)continue;
      if(!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest))continue;
      if(!BtlAct_CanTransform(c,k,0,1))continue;
      ct_tier(dest,&df,&dt);
@@ -2189,7 +2194,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
    if(k==5)for(k=0;k<4;k++){int dest=BtlParam_GetSlotId(c,k),df,dt;
     dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
-    if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+    if(dest<0||dest>=2048||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(df!=family||dt!=tier-1||!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,0,1))continue;
     /* Round 9b: only drop to a form that still out-powers the threat by 50%; otherwise it climbs straight back up (loop). */
     if(Port_CharaPowerValue(dest,m->costume)<threatPow+threatPow/2)continue;
@@ -2264,7 +2269,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
     dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-    if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+    if(dest<0||dest>=2048||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_IsFormExhausted(dest))continue;
     if(df!=family||dt!=0)continue;                          /* solo la base de esta familia */
@@ -2279,7 +2284,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
   dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-  if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+  if(dest<0||dest>=2048||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_IsFormExhausted(dest))continue;
   if(!Port_Setting("form_exhaustion_enabled",1) && Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
@@ -2341,10 +2346,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   }
   if(best<0&&urgent&&(s->age%150)==0){ /* round 27: only fighters that have forms at all say so (Raichi, Gast... spammed it) */
    static int nuSaid[CT_N];extern int Port_LycheeGhost(int);BtlActJMember*lm=BtlMember_GetActive(c);int lf=0,lt=-1,lj,lf2,lt2,higher=0;
-   if(lm&&Port_CpuFormTier(lm->chara,&lf,&lt)&&lf>0)for(lj=0;lj<1024&&!higher;lj++)if(Port_CpuFormTier(lj,&lf2,&lt2)&&lf2==lf&&lt2>lt)higher=1;
+   if(lm&&Port_CpuFormTier(lm->chara,&lf,&lt)&&lf>0)for(lj=0;lj<2048&&!higher;lj++)if(Port_CpuFormTier(lj,&lf2,&lt2)&&lf2==lf&&lt2>lt)higher=1;
    int fk,anyForm=(!lm||lm->chara==277||lm->chara==754||Port_LycheeGhost(who)||(lf>0&&!higher))?1:0;
    if(anyForm)anyForm=-1; /* -1: stay quiet */
-   for(fk=0;fk<4&&!anyForm;fk++){int fd=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,fk,BtlParam_GetSlotId(c,fk));if(fd>=0&&fd<1024&&fd!=255&&fd!=current)anyForm=1;}
+   for(fk=0;fk<4&&!anyForm;fk++){int fd=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,fk,BtlParam_GetSlotId(c,fk));if(fd>=0&&fd<2048&&fd!=255&&fd!=current)anyForm=1;}
    if(anyForm>0&&nuSaid[who]!=current+1&&(nuSaid[who]=current+1))fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);}
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
@@ -3856,7 +3861,7 @@ static int Port_CpuFormAllowed(BtlActJChr*c,int slot){
 /* All native/custom pairs use their authored recipes and the ordinary fusion commit. Never
    steal a human partner; strength pressure uses native HP/ki and form tiers. */
 /* Round 87: how many times each fusion result was picked this session (variety), and the switch (cpu_fuse_variety). */
-static int sR87FusePicks[1024];
+static int sR87FusePicks[2048];
 static int Port_SettingFuseVariety(void){return Port_Setting("cpu_fuse_variety",1)!=0;}
 static int Port_CpuTryFusion(BtlActJChr*c){
  extern int Port_FusionPartnerActor(int,int),Port_FusionConsumedActor(int),Port_FormPresentationOwner(void);
@@ -3926,7 +3931,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
     by weight; a result already picked this session weighs less (Gogeta 3 times: 25 vs 100 for Vegetto). Powers
     are compared as long long; the weights never depend on their size. */
  if(Port_SettingFuseVariety()){int wsum=0,wj[3],r;
-  for(j=0;j<nc;j++){wj[j]=(fuThreat<=0||cPow[j]>=fuThreat)?ai_r87_fuse_weight(sR87FusePicks[cRes[j]&1023]):0;wsum+=wj[j];}
+  for(j=0;j<nc;j++){wj[j]=(fuThreat<=0||cPow[j]>=fuThreat)?ai_r87_fuse_weight(sR87FusePicks[cRes[j]&2047]):0;wsum+=wj[j];}
   if(wsum>0){r=ct_rand(who,0xF87u,wsum);for(j=0;j<nc;j++){if(r<wj[j]){best=j;break;}r-=wj[j];}}}
  if(best<0)for(j=0;j<nc;j++){ /* weakest result that matches the foe */
   if(fuThreat>0&&cPow[j]>=fuThreat&&(best<0||cPow[j]<cPow[best]))best=j;}
@@ -3934,7 +3939,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  if(best>=0&&nc>1&&!Port_SettingFuseVariety()){int alt=-1;
   for(j=0;j<nc;j++)if(j!=best&&cPow[j]>0&&cPow[best]>0&&cPow[j]*100>=cPow[best]*85&&cPow[j]*85<=cPow[best]*100&&(fuThreat<=0||(cPow[j]>=fuThreat)==(cPow[best]>=fuThreat)))alt=j;
   if(alt>=0&&ct_chance(who,0xF05u,50))best=alt;}
- if(best>=0&&BtlAct_QueueFusion(c,cSlot[best],cMem[best])){sCpuFusionEval[who]=sCpuTactics[who].age+240;if(sR87FusePicks[cRes[best]&1023]<1000)sR87FusePicks[cRes[best]&1023]++;sCpuLastFuseRes[who]=cRes[best]+1;sCpuLastFuseAge[who]=sCpuTactics[who].age;
+ if(best>=0&&BtlAct_QueueFusion(c,cSlot[best],cMem[best])){sCpuFusionEval[who]=sCpuTactics[who].age+240;if(sR87FusePicks[cRes[best]&2047]<1000)sR87FusePicks[cRes[best]&2047]++;sCpuLastFuseRes[who]=cRes[best]+1;sCpuLastFuseAge[who]=sCpuTactics[who].age;
   fprintf(stderr,"bt3: cpu fusion: actor%d partner%d slot%d -> %d (power %lld vs %lld, %d options) %s\n",who,cPart[best],cSlot[best],cRes[best],cPow[best],fuThreat,nc,isEmergency?"emergency fusion":"under pressure");return 1;}
  }return 0;
 }

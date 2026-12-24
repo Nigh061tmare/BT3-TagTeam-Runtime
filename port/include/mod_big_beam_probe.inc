@@ -8,7 +8,7 @@ void Port_BigBeamFixtureSetup(int defender,int attacker,int slot){
     extern int Port_BeamFixtureMode(void);
     const char *outfit=getenv("BT3_COSTUME");
     int costume=outfit?atoi(outfit):0;
-    if(defender<0||defender>1023||attacker<0||attacker>1023||slot<2||slot>4)return; /* mod roster ids extend to 1024 */
+    if(defender<0||defender>2047||attacker<0||attacker>2047||slot<2||slot>4)return; /* mod roster ids extend to 2048 */
     if(costume<0||costume>7)return;
     Battle_ClearWork();BattleSetup_SetRule(0,Port_BeamFixtureMode(),8,0,7,1,0);
     BattleSetup_SetSide(0,1,0,1,1,1,0,NULL);

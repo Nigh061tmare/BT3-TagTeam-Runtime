@@ -3,8 +3,10 @@
 extern int Port_Setting(const char *name, int defval);
 extern int Port_ModelFileOk(int id);
 #endif
+#include "mod_r135_roster.h"
 static void ct_tier(int chara,int *family,int *tier){
     *family=0;*tier=-1;
+    if(r135_card(chara)){*family=r135_card(chara)->family;*tier=r135_card(chara)->tier;return;} /* round 135 */
 #ifdef PORT
     {
         extern int Port_IsBeta25(void),Port_Beta25Tier(int,int*,int*);

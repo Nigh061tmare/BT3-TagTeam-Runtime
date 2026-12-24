@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 
-ARCHS, STATES, DISTS, OPTS, CHARAS = 4, 6, 3, 8, 900
+ARCHS, STATES, DISTS, OPTS, CHARAS = 4, 6, 3, 8, 2048
 CAP_A, CAP_C, REW_MAX = 256, 64, 320
 STYLE, OLD, MAX_OLD = 10, 20, 8
 STYLES = ['agresivo', 'defensivo', 'a distancia', 'agarrador', 'esquiva y contraataca', 'tecnicas']

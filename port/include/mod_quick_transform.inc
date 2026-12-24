@@ -17,12 +17,12 @@ extern int Port_Beta8SizeClass(int chara,int costume);
 extern int Port_NetActive(void),BattleReplay_IsActive(void);
 extern long long Port_CharaPowerValue(int chara,int costume);
 #define QT_N 16
-static unsigned char sQtSeen[QT_N][128];
+static unsigned char sQtSeen[QT_N][256];
 static int sQtPend[QT_N],sQtActive[QT_N],sQtSaid;
 static int sQtReq[QT_N],sQtReqChara[QT_N],sQtOrphanFrames[QT_N];
-static void qt_reset(void){int i,j;for(i=0;i<QT_N;i++){sQtPend[i]=sQtActive[i]=0;sQtReq[i]=sQtOrphanFrames[i]=0;for(j=0;j<128;j++)sQtSeen[i][j]=0;}sQtSaid=0;}
-static void qt_mark(int p,int ch){if(p>=0&&p<QT_N&&ch>=0&&ch<1024)sQtSeen[p][ch>>3]|=(unsigned char)(1u<<(ch&7));}
-static int qt_seen(int p,int ch){return p>=0&&p<QT_N&&ch>=0&&ch<1024&&(sQtSeen[p][ch>>3]&(1u<<(ch&7)))!=0;}
+static void qt_reset(void){int i,j;for(i=0;i<QT_N;i++){sQtPend[i]=sQtActive[i]=0;sQtReq[i]=sQtOrphanFrames[i]=0;for(j=0;j<256;j++)sQtSeen[i][j]=0;}sQtSaid=0;}
+static void qt_mark(int p,int ch){if(p>=0&&p<QT_N&&ch>=0&&ch<2048)sQtSeen[p][ch>>3]|=(unsigned char)(1u<<(ch&7));}
+static int qt_seen(int p,int ch){return p>=0&&p<QT_N&&ch>=0&&ch<2048&&(sQtSeen[p][ch>>3]&(1u<<(ch&7)))!=0;}
 static int qt_has(int ch,const char *key){
  const char *n=Port_CharaName(ch);int i,j;if(!n||!key||!*key)return 0;
  for(i=0;n[i];i++){for(j=0;key[j]&&n[i+j]==key[j];j++);if(!key[j])return 1;}
@@ -53,6 +53,7 @@ static int qt_muscle(int src,int dst){
  return qt_has_any(dst,mu)||qt_has_any(src,mu);}
 /* Veterans who switch between base, Super Saiyajin and Super Saiyajin 2 at will (and the mastered pairs). */
 static int qt_veteran(int ch){
+ ch=r135_twin(ch); /* round 135 */
  static const short v[]={3,4,5, 7,8, 17,18,19, 31,32,33,589, 34,35,36, 39,40,41,42,43, 44,45,46,47,48,49, 159,160,
   418,419,420, 445,446, 447,448,449,450,
   451,452,453, 457,458,459, 465,466,467,468, 470,471,472, 474,475,476, 478,479,480, 482,483,562, 484,485,563, 486,487,

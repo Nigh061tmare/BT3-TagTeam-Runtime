@@ -420,6 +420,10 @@ int Port_Beta8HudCostume(int chara, int costume) {
 
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
+    if (r135_card(chara) && (kind == 1 || kind == 2)) { /* round 135: the animations and effects of the fighter whose moves it has */
+        const R135Outfit *o = r135_some(chara, costume);
+        return o ? Port_Beta8ResolveFile(o->moves, o->movesCostume, damaged, kind, 0x590 + o->moves * 10 + 7 + kind) : -1;
+    }
     /* Round 27as: Trunks Super Saiyan (40) Traje 4 (4MM) wears Traje 3's model; only the model (kind 0), the rest is
        its own. Whatever Traje 3 loads (a routed file or the stock one), Traje 4 loads the same. */
     if (chara == 40 && costume == 3 && kind == 0) {
@@ -559,7 +563,7 @@ static B8VoiceRow *sVoices;
 static int sVoiceCount=-1;
 /* Voice manifests are data-driven in the recomp; keep warning bookkeeping separate from the
    stock 0..290 roster so a future character bank cannot index past this table. */
-static unsigned char sVoiceWarned[1024];
+static unsigned char sVoiceWarned[2048];
 static void load_voices(void){
  char path[600];FILE *fp;uint32_t h[4],i;
  if(sVoiceCount>=0)return;sVoiceCount=0;if(Port_IsBeta25())return;
@@ -766,9 +770,9 @@ if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
     language need not hold every cue the requesting language's tables ask for. The stock compatibility voice stays,
     as for characters with no verified bank. beta8_voice_language_fallback 1 restores the swap. */
  {extern int Port_Setting(const char*,int);
-  if(alternate>=0&&!Port_Setting("beta8_voice_language_fallback",1)){if(chara<1024&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d language %d absent; keeping the stock compatibility voice (no cross-language bank)\n",chara,language);if(chara<1024)sVoiceWarned[chara]=1;return -1;}}
- if(alternate>=0){if(chara<1024&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d language %d absent; using its ISO language %u bank\n",chara,language,sVoices[alternate].language);if(chara<1024)sVoiceWarned[chara]=1;return (int)(0x40000000u|sVoices[alternate].transport);}
- if(chara<1024&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d has no verified ISO voice bank; stock compatibility voice remains\n",chara);if(chara<1024)sVoiceWarned[chara]=1;return -1;
+  if(alternate>=0&&!Port_Setting("beta8_voice_language_fallback",1)){if(chara<2048&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d language %d absent; keeping the stock compatibility voice (no cross-language bank)\n",chara,language);if(chara<2048)sVoiceWarned[chara]=1;return -1;}}
+ if(alternate>=0){if(chara<2048&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d language %d absent; using its ISO language %u bank\n",chara,language,sVoices[alternate].language);if(chara<2048)sVoiceWarned[chara]=1;return (int)(0x40000000u|sVoices[alternate].transport);}
+ if(chara<2048&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d has no verified ISO voice bank; stock compatibility voice remains\n",chara);if(chara<2048)sVoiceWarned[chara]=1;return -1;
 }
 
 int Port_Beta8ResolveFile(int chara,int costume,int damaged,int kind,int stock_id){
@@ -834,7 +838,15 @@ static int b8_custom_portrait(int chara) {
  }return -1;
 }
 
+/* Round 135: the fighter whose techniques a new one has (its hit and super fixes go by it). */
+int Port_R135Voice(int chara,int costume){const R135Outfit *o=r135_outfit(chara,costume);return o&&o->voice>=0?o->voice:chara;}
+int Port_R135Moves(int chara,int costume){const R135Outfit *o=r135_some(chara,costume);return o?o->moves:chara;}
 int Port_Beta8PortraitFileId(int chara,int costume){
+ if(!Port_IsBeta25()&&r135_card(chara)){ /* round 135: its own, another outfit's, or its twin's */
+  int own=31000+(chara-R135_FIRST_ID)*8+(costume>=0&&costume<8?costume:0);const R135Outfit *o=r135_some(chara,costume);
+  if(b8_mod_resource(own,1))return (int)(0x43000000u|(unsigned)own);
+  if(o){chara=o->moves;costume=o->movesCostume;}
+ }
 if(Port_IsBeta25()){
   if(chara>=165&&chara<=252){
    extern long Port_Beta25EntrySize(int entry);
@@ -1379,6 +1391,11 @@ int Port_Beta8FormList(int id, int *out, int max) {
         }
     }
 #include "r26_formlist.inc"
+    else if (r135_card(id)) { /* round 135: the family of its card */
+        static int r135_f[8];
+        for (n = 0; n < 8 && r135_card(id + n) && r135_card(id + n)->owner == r135_card(id)->owner; n++) r135_f[n] = id + n;
+        src = r135_f;
+    }
     else if (id >= SX_FIRST_ID && id <= SX_LAST_ID) {
         static const int sx_gohan_fnf[] = { 529, 530, 531, 532 };
         static const int sx_copy_veg[]  = { 533, 534 };
@@ -1971,6 +1988,7 @@ void Port_Beta8ApplyMemberStats(void *rows,int count){ if(Port_IsBeta25())return
  memcpy((unsigned char*)rows+sRound2Stats[i].id*16,sRound2Stats[i].row,16);
 }
 int Port_Beta8EffectTier(int chara){
+ chara=r135_twin(chara); /* round 135 */
  if(Port_IsBeta25())return 0;
  if(chara==164||chara==60||chara==229||chara==239||chara==230||chara==241||chara==244)return 2;
  switch(chara){case 225:case 226:case 235:case 238:return 1;default:return 0;}
@@ -2214,6 +2232,7 @@ int Port_Beta8HasFormPolicy(int source,int costume){
    SSJ1/SSJ2 and downward changes are free. Absorptions and unknown forms
    retain their authored costs; donor IDs are not transformation tiers. */
 static int b8_reviewed_cost_tier(int c){
+ c=r135_twin(c); /* round 135 */
  switch(c){
  case 0:case 1:case 3:case 7:case 11:case 12:case 13:case 14:case 17:case 20:case 29:case 31:case 34:case 39:case 41:case 44:case 46:case 48:case 51:case 73:case 74:case 110:case 122:case 159:case 161:case 170:case 620:case 178:case 214:case 215:case 224:case 234:return 0;
  case 2:case 4:case 8:case 15:case 18:case 32:case 35:case 40:case 42:case 45:case 47:case 49:case 52:case 53:case 160:case 165:case 193:case 216:case 220:case 225:case 235:case 240:case 282:case 302:case 306:case 621:case 309:case 314:case 316:return 1;
@@ -2756,7 +2775,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
 int Port_R27BattleFormBlocked(int chara,int costume,int index,int slotId){
  extern int Port_Beta8FormSlotTargetForCostume(int,int,int,int);int dest;
  if(!(chara==806||(chara>=799&&chara<=802)))return 0;
- dest=Port_Beta8FormSlotTargetForCostume(chara,costume,index,slotId);if(dest<0||dest>=1024)return 0;
+ dest=Port_Beta8FormSlotTargetForCostume(chara,costume,index,slotId);if(dest<0||dest>=2048)return 0;
  if(!(dest==806||(dest>=799&&dest<=802)))return 1;
  if(costume==1&&(dest==801||dest==802))return 1;
  if(costume==2&&dest==802)return 1;
@@ -2764,6 +2783,7 @@ int Port_R27BattleFormBlocked(int chara,int costume,int index,int slotId){
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
+ if(r135_card(base))return r135_form_ok(base,costume,target); /* Round 135 */
  if(!r88_form_allowed(base,costume,target))return 0; /* Round 88 */
  /* Extra-costume carriers: the new costume keeps the base costume's reel plus one new form. */
  /* (Same gates as plat_fighters.c: 407 c1 -> 609, 306 c1 -> 614, 17/18/19/564 c4 -> 613 and c4 skips 21.) */
@@ -2960,15 +2980,15 @@ static const int rows[][2]={{245,213},{292,291},{293,291},{294,291},{180,11},{19
 
 /* Expand only gauge rows in native memory; no original common-file bytes change. */
 int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
- static int extended[1024*4];static const int donors[]={113,114,115,116,96,126,127,128,96,109,60,4,5,6,200,35,36,237,31,32,12,74,193,165,232,31,196,196,196,111,62,101,77,173,173,180,188,228,243};int i;
+ static int extended[2048*4];static const int donors[]={113,114,115,116,96,126,127,128,96,109,60,4,5,6,200,35,36,237,31,32,12,74,193,165,232,31,196,196,196,111,62,101,77,173,173,180,188,228,243};int i;
  if(!rows||count<291)return rows;
  memcpy(extended,rows,291*16);
  for(i=0;i<39;i++)memcpy(extended+(291+i)*4,rows+donors[i]*4,16);
- for(i=330;i<1024;i++){
-  if(count>=1024&&rows[i*4]>0)memcpy(extended+i*4,rows+i*4,16);
+ for(i=330;i<2048;i++){
+  if(count>=2048&&rows[i*4]>0)memcpy(extended+i*4,rows+i*4,16);
   else memcpy(extended+i*4,rows+3*4,16);
  }
- Port_Beta8ApplyMemberStats(extended,1024); /* alias rows above 619 (Vegeta Majin 620..623) too */
+ Port_Beta8ApplyMemberStats(extended,2048); /* alias rows above 619 (Vegeta Majin 620..623) too */
  {const int yaj[]={30000,100000,100000,3};memcpy(extended+301*4,yaj,16);}
  return extended;
 }

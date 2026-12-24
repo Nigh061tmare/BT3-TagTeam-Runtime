@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "mod_r26_roster.h"
+#include "mod_r135_roster.h"
 #define SX_FIRST_ID 523
 #define SX_LAST_ID  619
 #define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 97: tokens SX_R() span 129..225 */
@@ -135,7 +136,9 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
 };
 
 #include "mod_r26_chars.inc"
+#include "mod_r135_chars.inc"
 static inline const SuperExpCharInfo *sx_find(int chara) {
+    if (chara >= R135_FIRST_ID) return chara <= R135_LAST_ID ? &kR135Chars[chara - R135_FIRST_ID] : NULL; /* round 135 */
     if (chara >= R26_FIRST_ID) return r26_find(chara);
     if (chara < SX_FIRST_ID || chara > SX_LAST_ID) return NULL;
     return &kSuperExpChars[chara - SX_FIRST_ID];
@@ -145,6 +148,10 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     const SuperExpCharInfo *info = sx_find(chara);
     int c, k, base;
     if (info == NULL || chara == 598) return -1;
+    if (chara >= R135_FIRST_ID) { /* round 135: the body of its card (moves and portrait: plat_beta8.c) */
+        const R135Outfit *o = r135_some(chara, costume);
+        return kind == 0 && o ? 0x43000000 | (o->file + (damaged ? 6000 : 0)) : -1; /* its torn body: + 6000 */
+    }
     if (kind != 0 && (chara == 549 || chara == 556)) chara = (chara == 549) ? 556 : 549; /* round 40: Trunks (DBS) SSJ2 and SSJ2 (Full Power) swap their HUD, miniature and select pictures (models unchanged) */
     c = (costume >= 0 && costume < info->costumes) ? costume : 0;
     if ((chara == 549 || chara == 550 || chara == 556) && c >= 4 && c <= 6) {
@@ -193,6 +200,7 @@ static inline int sx_has_new_form(int source) {
 
 static inline int sx_resolve(int source, int target) {
     if (target < 0 || target == 255) return -1;
+    if (source >= R135_FIRST_ID) return r135_resolve(source, target); /* round 135 */
     { int r26 = r26_resolve(source, target); if (r26 >= 0) return r26; } /* round 26 roster (mod_r26_roster.h) */
     if (sx_find(source) == NULL) {
         if (!sx_has_new_form(source)) return -1;
@@ -322,6 +330,17 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     for (j = 0; j < 3; j++) {
         p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255;
         for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255;
+    }
+    if (source >= R135_FIRST_ID) { /* round 135: the forms this outfit has, up with their cost, down free */
+        static const unsigned char none[4] = {255, 255, 255, 255};
+        const R135Outfit *o = r135_outfit(source, costume);
+        unsigned char c[4] = {0, 0, 0, 0}, d[4] = {0, 0, 0, 0}, s[4] = {0, 0, 0, 0};
+        int up = 0;
+        for (j = 0; o && j < 4; j++) if (o->to[j] != 255) {
+            d[j] = o->down[j]; c[j] = !d[j]; s[j] = (unsigned char)(d[j] ? 1 : up++ ? 2 : 1);
+        }
+        sx_set_slots(p, o ? o->to : none, c, d, s, up ? 0 : 255);
+        return;
     }
     if (source >= R26_FIRST_ID) { r26_patch_slots(source, costume, p); return; }
     switch (source) {

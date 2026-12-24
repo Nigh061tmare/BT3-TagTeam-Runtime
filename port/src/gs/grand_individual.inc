@@ -1,5 +1,5 @@
 #include "../../include/grand_individual.h"
-#define GRAND_IDS 1024 /* all character ids (stock, natives, Beta 2.5, Multiverse, Super Expansion) */
+#define GRAND_IDS 2048 /* all character ids (stock, natives, Beta 2.5, Multiverse, Super Expansion) */
 // The game thread owns the draw. Only the immutable bracket snapshot reaches the renderer.
 enum GrandRound { GrandGroups=0, GrandSemifinal=3, GrandChampionship=4 };
 static struct GrandDraw {
@@ -31,7 +31,9 @@ extern "C" int Grand_Fighter(int slot,TTFighter *out){
     *out=grand.entrants[grand_id(slot)];return 1;
 }
 // Roster identities. A fusion owns its forms independently of its components.
+#include "mod_r135_roster.h"
 static int grand_family(int id){
+    id=r135_twin(id);
     switch(id){
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 20: case 57: case 161: case 231: case 232: case 302: case 303: case 304: case 305: return 0;
     case 13: case 14: case 15: case 16: case 17: case 18: case 19: case 21: case 72: case 159: case 160: case 163: case 182: case 281: case 284: return 13;

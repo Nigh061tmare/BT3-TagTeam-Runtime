@@ -171,6 +171,7 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     {   7, 3, -1, NULL,    150000 },
 };
 
+#include "mod_r135_roster.h"
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
     unsigned i;
     if ((chara == 445 || chara == 446) && costume >= 4 && costume <= 6) {
@@ -193,6 +194,7 @@ static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
 
 static inline const char *cv_power_override(int chara, int costume) {
     const CostumeVariantEntry *v = cv_find(chara, costume);
+    if (chara >= R135_FIRST_ID) { const R135Outfit *o = r135_some(chara, costume); return o ? o->power : NULL; } /* round 135 */
     if (v && v->powerOverride) return v->powerOverride;
     if (chara == 486 && costume == 2) return "9MM";
     if (chara == 487 && costume == 2) return "450MM";
@@ -215,6 +217,7 @@ static inline const char *cv_power_override(int chara, int costume) {
 
 static inline int cv_hp_override(int chara, int costume) {
     const CostumeVariantEntry *v = cv_find(chara, costume);
+    if (chara >= R135_FIRST_ID) { const R135Outfit *o = r135_some(chara, costume); return o ? o->hp : 0; } /* round 135 */
     if (v && v->hpOverride > 0) return v->hpOverride;
     if (chara == 486 && costume == 2) return 275000;
     if (chara == 487 && costume == 2) return 665000;

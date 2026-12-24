@@ -671,14 +671,15 @@ void Bracket_FillEntrants(LBracket *b) {
             if((b->entrant[n].unk2&0xFF00)==0x5400)used[b->entrant[n].unk2&255]=1;}
         if(Grand_Count()){
             extern int Port_ExtraCharaOk(int,char *,int);
-            int catalog[1024],usedChara[1024]={0},total=0; /* merge: our roster ids reach past 330 */
+            static int catalog[2048],usedChara[2048];int total=0; /* merge: our roster ids reach past 330 */
             char why[160];
-            if((unsigned)b->entrant[0].chara<1024u)usedChara[b->entrant[0].chara]=1;
-            for(int cell=0;cell<b->gridCount && total<1024;cell++){
+            memset(usedChara,0,sizeof(usedChara));
+            if((unsigned)b->entrant[0].chara<2048u)usedChara[b->entrant[0].chara]=1;
+            for(int cell=0;cell<b->gridCount && total<2048;cell++){
                 LChrCell *entry=&b->grid[cell];
                 for(int form=-1;form<entry->formCount && form<7;form++){
                     int id=form<0?entry->id:entry->form[form];
-                    if(id<0||id>=1024||usedChara[id]||(id>LCHR_ID_MAX&&!Port_Beta8HasEntry(id)))continue;
+                    if(id<0||id>=2048||usedChara[id]||(id>LCHR_ID_MAX&&!Port_Beta8HasEntry(id)))continue;
                     usedChara[id]=1;
                     if(Port_ExtraCharaOk(id,why,sizeof(why)))catalog[total++]=id;
                 }
