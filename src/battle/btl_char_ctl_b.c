@@ -68,9 +68,11 @@ s32 Port_ChangeOwner(void) {
    finished here, model and all: a request dropped half way leaves the loader's job waiting for ever. */
 extern s32 BtlAct_GetCurrent(void *);
 extern void *BtlChar_Get(s32);
-extern int Port_StoryChapter(void), Port_NetActive(void), BattleReplay_IsActive(void);
+extern int Port_StoryChapter(void), Port_StorySceneOwns(int), Port_NetActive(void);
 static s32 sStrandAsked[16]; /* each fighter's action when it last asked for a change */
 static s32 sStrandAct = -1;  /* >= 0: the change being served is finished from here, as this action would */
+extern s32 BtlChar_IsFrozen(void *), BtlChar_GetCount(void);
+static s32 sStrandCross; /* frames its owner has been held by another fighter's change */
 static s32 sStrandTicks, sStrandNow = -1;
 static BtlChangeReq *sStrandCur;
 
@@ -118,7 +120,7 @@ s32 Port_ChangePending(s32 player) {
 
 /* Whether a dodge may take this fighter out of its action (r26_mechanics.inc, the Ultra Instinct one). */
 int Port_MayVanish(void *chr, int player) {
-    if (Port_NetActive() || BattleReplay_IsActive()) {
+    if (Port_NetActive()) { /* the other player's copy may be an older one; there a change left behind is only finished */
         return 1;
     }
     return ai_change_may_vanish(BtlAct_GetCurrent(chr), Port_ChangePending(player));
@@ -131,13 +133,15 @@ static void Port_StrandTick(BtlChangeQueue *q) {
 
     if (cur != sStrandCur || c == NULL) {
         sStrandCur = cur;
-        sStrandTicks = 0;
+        sStrandTicks = sStrandCross = 0;
         sStrandAct = sStrandNow = -1;
         if (c == NULL) {
             return;
         }
     }
-    if (cur->player >= 16 || Port_NetActive() || BattleReplay_IsActive() || Port_StoryChapter() >= 0 ||
+    /* Also online and in replays: it only acts where the fight would stand still for good, and counts the fight's own
+       frames, the same on both sides. In Story a running scene owns its actors and their changes. */
+    if (cur->player >= 16 || (Port_StoryChapter() >= 0 && Port_StorySceneOwns(cur->player)) ||
         !(q->state == BTL_CHANGE_LOADED || q->state == BTL_CHANGE_READY)) {
         sStrandTicks = 0;
         return;
@@ -157,7 +161,22 @@ static void Port_StrandTick(BtlChangeQueue *q) {
         sStrandTicks = 0;
     }
     sStrandTicks++;
-    if (ai_change_stranded(q->state, sStrandAsked[cur->player], now, sStrandTicks)) {
+    if (Port_StoryChapter() < 0 && BtlChar_IsFrozen(c)) {
+        s32 i;
+
+        for (i = 0; i < BtlChar_GetCount(); i++) {
+            void *o = BtlChar_Get(i);
+
+            if (o != NULL && i != cur->player && ai_change_crossed(q->state, 1, BtlAct_GetCurrent(o), AI_STRAND_CROSS)) {
+                break;
+            }
+        }
+        sStrandCross = i < BtlChar_GetCount() ? sStrandCross + 1 : 0;
+    } else {
+        sStrandCross = 0;
+    }
+    if (sStrandCross >= AI_STRAND_CROSS ||
+        ai_change_stranded(q->state, sStrandAsked[cur->player], now, sStrandTicks, Port_StoryChapter() >= 0)) {
         fprintf(stderr, "bt3: change left behind: actor%d (action 0x%X, asked in 0x%X) kind %d id %d state %d: finished without it\n",
                 (int)cur->player, (unsigned)now, (unsigned)sStrandAsked[cur->player], (int)cur->kind, (int)cur->id, (int)q->state);
         if (q->state == BTL_CHANGE_READY) { /* already swapped: only "done" was missing */
@@ -269,6 +288,7 @@ void BtlChange_Update(void) {
       else q->state=BTL_CHANGE_DONE;}}
 #endif
 #ifdef PORT
+    { extern void Port_MotionScan(void); Port_MotionScan(); }
     Port_StrandTick(q);
 #endif
     if (q->state == BTL_CHANGE_DONE) {

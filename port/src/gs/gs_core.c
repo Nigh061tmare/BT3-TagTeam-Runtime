@@ -51,6 +51,7 @@ static Target sTargets[16];
 static int sTargetCount;
 static unsigned sMissingTex;
 static unsigned sPix[5]; /* per frame: outside scissor, failed alpha test, failed depth test, colour written, depth written */
+int gPortShotLeft;           /* BT3_SHOT_BORROW=<frames>: the reference draws and saves only these frames after a borrowed motion (bobj_a.c) */
 static int sDrawFrom;       /* BT3_GS_FROM=<frame>: draw only from this frame on (the reference is slow) */
 static int sProbeX = -1, sProbeY = -1;
 static int sDumpFrame = -1; /* BT3_GS_DUMP=<frame>: list that frame's primitives */
@@ -605,7 +606,7 @@ static void vertex(uint32_t x, uint32_t y, uint32_t z, int kick) {
         if (kick && gs.vcount >= (type == 6 || type == 1 || type == 2 ? 2 : type == 0 ? 1 : 3)) { count++; }
         if (stop > 0 && (int)sFrame == sDrawFrom && count > (unsigned)stop) { kick = 0; }
     }
-    if ((int)sFrame < sDrawFrom) {
+    if ((int)sFrame < sDrawFrom || (!sGpu && gPortShotLeft <= 0 && getenv("BT3_SHOT_BORROW") != NULL)) {
         kick = 0; /* BT3_GS_FROM: uploads and state are processed, nothing is drawn yet */
     }
     if (sDumpFrame == (int)sFrame && kick && gs.vcount >= (type == 6 || type == 1 || type == 2 ? 2 : type == 0 ? 1 : 3)) {
@@ -1041,7 +1042,8 @@ static void screenshot(void) {
             ScrXfade_Start(1, 0x3F800000u);
         }
     }
-    if (every > 0 && best != NULL && !sGpu && sFrame % (unsigned)every == 0 &&
+    if (gPortShotLeft > 0 && !gPortResim) gPortShotLeft--;
+    if (every > 0 && best != NULL && !sGpu && (gPortShotLeft > 0 || getenv("BT3_SHOT_BORROW") == NULL) && sFrame % (unsigned)every == 0 &&
         (getenv("BT3_SHOT_FROM") == NULL || (int)sFrame >= atoi(getenv("BT3_SHOT_FROM"))) &&
         (getenv("BT3_SHOT_TO") == NULL || (int)sFrame <= atoi(getenv("BT3_SHOT_TO")))) {
         uint64_t fr = (gs.frame[0] & 0x1FF) == best->fbp ? gs.frame[0] : (gs.frame[1] & 0x1FF) == best->fbp ? gs.frame[1] : shown;

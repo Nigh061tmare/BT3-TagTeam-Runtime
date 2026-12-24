@@ -11,8 +11,8 @@ def check(name,ok):
 c=src('src/battle/btl_char_ctl_b.c'); t=c[c.index('static void Port_StrandTick('):]; t=t[:t.index('\n}')]
 u=c[c.index('void BtlChange_Update(void) {'):]; u=u[:u.index('\n}')]
 m=src('src/battle/btl_char_mgr.c')
-check('133R finished through the loader, never online, in Story or paused',
-      'Port_NetActive() || BattleReplay_IsActive() || Port_StoryChapter() >= 0' in t and 'BATTLE_FLAG_PAUSE' in t and
+check('133R finished through the loader, not over a Story scene nor paused',
+      'Port_StoryChapter() >= 0 && Port_StorySceneOwns(cur->player)' in t and 'BATTLE_FLAG_PAUSE' in t and
       0<t.find('sStrandAct = sStrandAsked')<t.rfind('q->state = BTL_CHANGE_READY') and
       0<u.find('Port_StrandTick(q)')<u.find('q->state = BTL_CHANGE_IDLE') and 'sStrandAct=0xEC' in u and
       'switch (loadedAct) {' in m and 'Port_StrandLoaded(side)' in m)
@@ -23,5 +23,5 @@ b=src('src/battle/bobj_a.c')
 check('133U a missing motion gets a stand-in, a blank Story clip does not',
       'l->data == NULL && obj->type == 0' in b and 'if (Port_StoryGameplayBankForObject(from, anim)) return NULL;' in b and b.count('= Port_AnimStandIn(')==2)
 f=src('src/battle/btl_act_f.c'); p=f[f.index('static s32 Port_RushLoaded('):]; p=p[:p.index('\n}')]
-check('133V two alone: a rival out of the sequence is not waited for','BtlChar_GetCount() <= 2) {' in p and 'Port_NetActive() || BattleReplay_IsActive()' in p)
+check('133V two alone: a rival out of the sequence is not waited for','BtlChar_GetCount() <= 2) {' in p and 'chr->actionFrame < 45' in p)
 sys.exit(bad!=0)

@@ -1476,6 +1476,15 @@ int Port_SatanBuuRushCap(int costume){
 }
 #endif
 
+#ifdef PORT
+#include "place_r133.h"
+static void Port_PlaceBad(int slot, int stage, int n, int why) {
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    static int said;
+
+    if (said++ < 40) Port_Dbg3("a technique's scene has no place of its own here: slot / stage / step / 0 past its table, 1 not a place", slot, stage, n, why);
+}
+#endif
 /* Position and yaw of the technique's cutscene on the current stage, entry n of 5. */
 void BtlSuper_GetStagePlacement(BtlTechBChr *chr, s32 slot, s32 n, Vec4 *pos, Vec4 *rot) {
     s32 stage = Battle_GetStage();
@@ -1494,9 +1503,18 @@ void BtlSuper_GetStagePlacement(BtlTechBChr *chr, s32 slot, s32 n, Vec4 *pos, Ve
     if ((u32)(slot - 2) < 3 && chr->place[slot - 2] != NULL) {
         extern int Port_MemReadable(const void *, size_t);
         const BtlTechPlace *e;
+        const u32 *head = *(const u32 **)((u8 *)BtlChar_GetObj(chr) + 0xA4 + (slot - 2) * 4);
         if (stage < 0 || stage > 255) return;
+        /* round 133f: also its angle, and the end of the table: a bad angle left both fighters without a place at all */
+        if (head != NULL && (u8 *)head + head[3] == (u8 *)chr->place[slot - 2] && !place_rec_inside(head, stage * 5 + n)) {
+            Port_PlaceBad(slot, stage, n, 0);
+            return;
+        }
         e = &chr->place[slot - 2]->rec[0] + (stage * 5 + n);
-        if (!Port_MemReadable(e, sizeof(*e)) || !(e->x > -1e6f && e->x < 1e6f) || !(e->y > -1e6f && e->y < 1e6f) || !(e->z > -1e6f && e->z < 1e6f)) return;
+        if (!Port_MemReadable(e, sizeof(*e)) || !place_rec_ok(&e->x)) {
+            Port_PlaceBad(slot, stage, n, 1);
+            return;
+        }
     }
 #endif
     if ((u32)(slot - 2) < 3 && (tbl = chr->place[slot - 2]) != NULL) {

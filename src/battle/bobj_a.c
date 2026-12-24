@@ -577,6 +577,19 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
 #ifdef PORT
     if (obj->mdl.nodes == NULL) return; /* round 64: refused model (logs: two crashes reading 0xA here) */
 #endif
+#ifdef PORT
+    /* Round 133f: a fighter just bound to its files has no motion for a frame or two: it stands, not in the T pose. */
+    if (ap->layer[0].data == NULL && obj->type == 0 && obj->work != NULL && obj->mdl.anims[0] != NULL) {
+        s32 size = 0;
+        ap->layer[0].data = BtlObjAnim_Load(obj, obj->work->layer[0], 0, &size);
+        if (ap->layer[0].data != NULL) {
+            ap->layer[0].id = 0;
+            ap->layer[0].length = ap->layer[0].data->length;
+            ap->frame = ap->prevFrame = 0.0f;
+            memset(ap->layer[0].cursor, 0, sizeof(ap->layer[0].cursor));
+        }
+    }
+#endif
     if (ap->layer[0].data == NULL) {
 #ifdef PORT
         /* Round 79/80c: dedup T-POSE-FALLBACK in a static 32-entry table keyed by (type, motion, nodes_lo)
@@ -818,6 +831,74 @@ void BtlObjAnim_SetStep(BobjObj *obj, f32 step) {
 /* Round 133e: a fighter's file without this motion (or with one that does not decode) left it with no motion at all:
    the T pose, and an action waiting for the id of a motion that never started. Its own standing motion plays under
    the id that was asked for. A Story clip that is blank on purpose stays blank. */
+/* Round 133f: height of the body (node 2, the only node besides the root whose place the motions move) in a decoded motion */
+static int Port_AnimBodyY(BobjAnim *a, f32 *y) {
+    BobjTrack *t;
+
+    if (a == NULL || a->track[2] == 0) return 0;
+    t = TRACK_AT(a, a->track[2]);
+    if (BOBJ_TRACK_ROT_ONLY(t) || t->count == 0) return 0;
+    *y = t->u.key[0].y;
+    return *y < -0.5f && *y > -200.0f;
+}
+
+static u32 Port_ObjAnimFile(BobjObj *obj);
+/* Round 133f: the motion of another fighter with the same technique (plat_motion_donor.c), brought to this one's height. */
+static BobjAnim *Port_AnimBorrow(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from, u32 *file) {
+    extern const void *Port_MotionFromFile(u32, int);
+    extern int Port_MotionDonor(u32, int, int, int, u32 *, int *);
+    u8 *super = *(u8 **)((u8 *)from + 0x92C); /* BtlSuperData: the technique ids of slots 2..4 at +0x18 */
+    BobjBone *bone;
+    f32 mine, his, scale = 1.0f;
+    int k, i, id, there, tech = -1, known;
+
+    if (anim >= 0x105 && anim < 0x16B) {
+        if (super == NULL) return NULL;
+        tech = ((s16 *)(super + 0x18))[(anim - 0x105) / 0x22];
+    }
+    for (k = 0; k < 4 && Port_MotionDonor(Port_ObjAnimFile(from), tech, anim, k, file, &there); k++) {
+        const void *src;
+
+        scale = 1.0f;
+        known = Port_AnimBodyY(BtlObjAnim_Load(obj, buf, 0, size), &mine);
+        if (known) {
+            src = Port_MotionFromFile(*file, 0);
+            known = 0;
+            if (src != NULL) {
+                Bpe_Decode((void *)src, buf, size);
+                known = Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size) && Port_AnimBodyY((BobjAnim *)buf, &his);
+            }
+        }
+        src = Port_MotionFromFile(*file, there);
+        if (src == NULL) continue;
+        Bpe_Decode((void *)src, buf, size);
+        if (!Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size)) continue;
+        if (known) scale = mine / his;
+        if (scale < 0.25f) scale = 0.25f;
+        if (scale > 4.0f) scale = 4.0f;
+        for (bone = obj->mdl.nodes; bone != NULL;) {
+            id = bone->id;
+            if ((u32)id < BOBJ_NODE_MAX && ((BobjAnim *)buf)->track[id] != 0) {
+                BobjTrack *t = TRACK_AT(buf, ((BobjAnim *)buf)->track[id]);
+
+                if (!BOBJ_TRACK_ROT_ONLY(t)) for (i = 0; i < t->count; i++) {
+                    if (id == 0 || id == 2 || id == 52) {
+                        t->u.key[i].y *= scale;
+                    } else {
+                        t->u.key[i].x = bone->rest.x;
+                        t->u.key[i].y = bone->rest.y;
+                        t->u.key[i].z = bone->rest.z;
+                    }
+                }
+            }
+            if (bone->last || bone->next <= 0) break;
+            bone = (BobjBone *)((u8 *)bone + bone->next);
+        }
+        return (BobjAnim *)buf;
+    }
+    return NULL;
+}
+
 static BobjAnim *Port_AnimStandIn(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from) { /* from: whose motion was asked for */
     extern int Port_StoryGameplayBankForObject(void *, int);
     extern int Port_ObjOwner(void *, int *, int *);
@@ -825,9 +906,23 @@ static BobjAnim *Port_AnimStandIn(BobjObj *obj, void *buf, s32 anim, s32 *size, 
     static int n;
     static const short other[] = {0, 1, 7, 11}; /* standing, its other stance, moving */
     BobjAnim *d = NULL;
-    int i, ch = -1, co = -1, used = -1;
+    int i, ch = -1, co = -1, used = -1, borrowed = 0;
+    u32 file = 0;
 
     if (Port_StoryGameplayBankForObject(from, anim)) return NULL;
+    d = Port_AnimBorrow(obj, buf, anim, size, from, &file);
+    if (d != NULL) {
+        extern int gPortShotLeft, Port_ShotBorrow(void);
+        used = (int)(file & 0xFFFFFF); borrowed = 1; gPortShotLeft = Port_ShotBorrow();
+    }
+    if (d == NULL && from == obj && anim >= 0x105 && anim < 0x16B) { /* its own motion of the same part in another slot */
+        int n = (anim - 0x105) % 0x22, s;
+
+        for (s = 0; s < 3 && d == NULL && n < 0x17; s++) {
+            used = 0x105 + s * 0x22 + n;
+            if (used != anim) d = BtlObjAnim_Load(obj, buf, used, size);
+        }
+    }
     for (i = 0; i < 4 && d == NULL; i++) {
         if (other[i] == anim && from == obj) continue;
         d = BtlObjAnim_Load(obj, buf, other[i], size);
@@ -838,7 +933,7 @@ static BobjAnim *Port_AnimStandIn(BobjObj *obj, void *buf, s32 anim, s32 *size, 
     if (i == n && n < 128) {
         said[n].chara = ch; said[n].costume = co; said[n].anim = anim; n++;
         fprintf(stderr, "bt3: motion missing: chara=%d costume=%d motion=0x%X (%s, %u bytes): %s %d\n", ch, co, (unsigned)anim,
-                from->mdl.anims[anim] == NULL ? "not in its file" : "does not decode", from->mdl.anims[anim] == NULL ? 0u : (unsigned)*(u32 *)from->mdl.anims[anim], d != NULL ? "stand-in" : "no stand-in", d != NULL ? used : -1);
+                from->mdl.anims[anim] == NULL ? "not in its file" : "does not decode", from->mdl.anims[anim] == NULL ? 0u : (unsigned)*(u32 *)from->mdl.anims[anim], borrowed ? "borrowed from file" : d != NULL ? "stand-in" : "no stand-in", d != NULL ? used : -1);
     }
     return d;
 }
@@ -2585,6 +2680,15 @@ s32 BtlObj_GetEyeFrame(BObj *obj) {
     }
     return face->eyeForced;
 }
+
+#ifdef PORT
+/* The number of the animation file an object is bound to (0: none). */
+static u32 Port_ObjAnimFile(BobjObj *obj) {
+    BObjSlot *slot = ((BObj *)obj)->slot;
+
+    return slot != NULL && slot->file[1].buf != NULL ? (u32)slot->file[1].id : 0;
+}
+#endif
 
 /* Returns entry n of a file's offset table, NULL when the entry is empty. */
 void *BObjFile_GetEntry(BObjFile *file, s32 n) {

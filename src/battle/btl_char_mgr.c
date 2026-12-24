@@ -2301,6 +2301,31 @@ s32 Port_FighterObjId(s32 i) {
 }
 #endif
 
+#ifdef PORT
+#include "place_r133.h"
+/* Round 133f: a fighter whose place stops being a number goes back to its last good one (before, both ended in opposite
+   corners of the map and the fight went on without them ever meeting). */
+static BtlMgrPose sPortGoodPose[16];
+static u8 sPortGoodPoseSet[16];
+
+static int Port_KeepPlace(BtlMgrChr *c, s32 i) {
+    f32 *at = (f32 *)BtlChar_GetPos(c);
+    int k;
+
+    if ((u32)i >= 16) return 0;
+    if (place_pose_ok(at)) {
+        sPortGoodPose[i] = *(BtlMgrPose *)at;
+        sPortGoodPoseSet[i] = 1;
+        return 0;
+    }
+    if (!sPortGoodPoseSet[i]) return 0;
+    *(BtlMgrPose *)at = sPortGoodPose[i];
+    for (k = 12; k < 32; k++) at[k] = 0.0f; /* its movements and impulse */
+    at[38] = at[39] = 0.0f;                 /* its speeds */
+    return 1;
+}
+#endif
+
 void BtlChars_UpdateMain(void) {
     s32 i;
 
@@ -2323,6 +2348,10 @@ void BtlChars_UpdateMain(void) {
                 Port_Dbg3("a fighter's place is not on the map: fighter / action / its target / that one's action", i, BtlAct_GetCurrent(c),
                           gPortTarget[i], BtlAct_GetCurrent(BtlChar_Get(gPortTarget[i])));
                 Port_Dbg3("... frame / its animation / previous action / -", n, BtlAnim_GetId(c), BtlAct_GetPrev(c), 0);
+            }
+            if (Port_KeepPlace(c, i)) {
+                static int said;
+                if (said++ < 60) Port_Dbg3("a fighter without a place goes back to its last one: fighter / action / animation / -", i, BtlAct_GetCurrent(c), BtlAnim_GetId(c), 0);
             }
         }
         if (++n % 150 == 0) {

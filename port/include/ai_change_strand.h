@@ -7,13 +7,21 @@
 #define AI_CHANGE_STRAND_H
 #define AI_STRAND_LEFT 45   /* 1.5 s: its fighter is in an action that has nothing to do with a change */
 #define AI_STRAND_SCENE 360 /* 12 s: it still is in a scene, but the scene does not move on */
+#define AI_STRAND_STORY 300 /* 10 s in Story (30 s inside a scene): its own scenes are given their time first */
 /* The actions that ask for a change and acknowledge it: transformations and swaps, and the big techniques' scenes. */
 static inline int ai_change_scene_act(int a) { return (a >= 0xEC && a <= 0xF8) || (a >= 0x104 && a <= 0x13F); }
 /* state: 3 the files are in memory, 4 the swap is allowed. asked: the fighter's action when it asked. now: its action.
    ticks: frames (30 a second, none while paused) it has been so. 1 = finish it without its fighter. */
-static inline int ai_change_stranded(int state, int asked, int now, int ticks) {
+static inline int ai_change_stranded(int state, int asked, int now, int ticks, int story) {
     if (state != 3 && state != 4) return 0;
+    if (story) return ticks >= (ai_change_scene_act(now) || now == asked ? AI_STRAND_STORY * 3 : AI_STRAND_STORY);
     return ticks >= (ai_change_scene_act(now) || now == asked ? AI_STRAND_SCENE : AI_STRAND_LEFT);
+}
+/* Two fighters changing at once: the scene of one holds the other still, whose change it is waiting for. frozen: the
+   owner of the change is held. other: another fighter is in its own change of form (0xEC..0xF8). 1 = finish it now. */
+#define AI_STRAND_CROSS 60 /* 2 s */
+static inline int ai_change_crossed(int state, int frozen, int other, int ticks) {
+    return (state == 3 || state == 4) && frozen && other >= 0xEC && other <= 0xF8 && ticks >= AI_STRAND_CROSS;
 }
 /* 1 = this fighter may vanish out of its action: not in a scene, and no change of its own on its way. */
 static inline int ai_change_may_vanish(int act, int pending) { return !pending && act < 0xEC; }

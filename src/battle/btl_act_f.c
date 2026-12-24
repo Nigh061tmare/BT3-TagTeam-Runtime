@@ -2213,8 +2213,7 @@ static s32 Port_RushLoaded(ActGChr *chr, s32 side, s32 level) {
     other = (ActGChr *)BtlChar_Get(side);
     action = BtlAct_GetCurrent(other);
     if (BtlChar_GetCount() <= 2) { /* round 133e: two alone, only when the other one is out of the sequence for good */
-        extern int Port_NetActive(void), BattleReplay_IsActive(void);
-        if (Port_NetActive() || BattleReplay_IsActive() || (action >= 0x12D && action <= 0x12F) ||
+        if ((action >= 0x12D && action <= 0x12F) ||
             (action >= 0x139 && action <= 0x13B) || chr->actionFrame < 45) {
             return 0;
         }
