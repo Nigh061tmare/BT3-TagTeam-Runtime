@@ -200,6 +200,10 @@ void Port_TexTableBad(void *file, void *ent, unsigned count, unsigned entOfs, in
                 fixed ? "made again" : "not drawn");
     }
 }
+void Port_DemoCamLost(void *anim) { /* src/battle/btl_demo_cam.c */
+    static int said;
+    if (said++ < 20) fprintf(stderr, "bt3: scripted camera: its animation %p is gone (a form change in the shot?): the shot ends\n", anim);
+}
 void Port_ModelEntryBad(int id, int entry, unsigned off, int size) {
     fprintf(stderr, "bt3: model file %d: entry %d points past the file (0x%X of 0x%X bytes): left out\n", id, entry, off, size);
 }

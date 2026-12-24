@@ -1729,6 +1729,9 @@ void BtlTask_SetPos(BtlTask *task, EftAeVec pos) {
 /* Sets bits of a task's tag word; used to tag a task with its owner (0x800 object id 0, else 0x1000). */
 void BtlTask_SetOwnerTag(BtlTask *task, s32 bits) {
 #ifdef PORT
+    if (task == NULL) { /* Round 133: a part that could not be created (EftShock_Update tags it all the same) */
+        return;
+    }
     task->tag = (task->tag & ~EFT_OWNER_MASK) | bits;
 #else
     task->tag |= bits;

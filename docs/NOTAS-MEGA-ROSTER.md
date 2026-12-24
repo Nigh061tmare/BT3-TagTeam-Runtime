@@ -567,6 +567,7 @@ Reglas y primer codigo de Neon, revision de Gemini (`ai_learn_r129.h`, `ai_r129.
 - **Cierre al cargar a Raditz Gran Mono (353).** Su banco de voz viene cortado en el propio mod (280 KB de 473). Ahora se detecta y se usa la voz de reserva.
 - **Cierre al hablar algunos personajes de mods.** 829 archivos de modelo conservan el indice de los movimientos de boca, pero no todos sus datos. Las lineas danadas se descartan al cargar el modelo.
 - **Cierre al dibujar.** Visto una vez en unas 1000 peleas: la direccion de una lista de texturas aparece con un bit cambiado. Se comprueba y se rehace antes de usarla, y queda escrito en el registro. **La causa sigue sin conocerse.**
+- **Tres cierres mas, vistos en el examen sin pantalla (unas 1000 peleas).** Un luchador cuyo modelo se rechaza al cargar (se leia para elegir el color del aura), una pieza de un efecto de tierra que no se pudo crear, y una escena con camara cuyo personaje cambia de forma a mitad: su animacion ya no esta en memoria, asi que la escena termina ahi y queda en el registro.
 
 ### Ronda 132: entrenar sin pantalla, combos que siguen y una camara para mirar (23-12-2026)
 

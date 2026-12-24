@@ -2708,6 +2708,11 @@ void BtlObj_SetColorPreset(BObj *obj, s32 row, s32 set) {
     BObjMdl *mdl = &obj->mdl;
     s32 top;
 
+#ifdef PORT
+    if (set < 0 && mdl->model == NULL) { /* Round 133: a fighter whose model was refused (MODEL-FALLBACK) */
+        set = 0;
+    }
+#endif
     if (set < 0) {
         top = ((BObjModelBytes *)mdl->model)->flagsTop;
         set = top & 1;

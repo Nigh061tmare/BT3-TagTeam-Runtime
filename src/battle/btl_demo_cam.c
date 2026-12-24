@@ -50,6 +50,29 @@ void DemoCam_FixupAnim(DemoCamAnim *anim) {
     }
 }
 
+#ifdef PORT
+/* Round 133: the animation lies in a fighter's file; when he changes form in the middle of the shot its memory is used
+   again. What it points to lies right behind it in the same file, so anything else is no longer an animation. */
+static s32 DemoCam_AnimGood(DemoCamAnim *anim) {
+    u32 lim = 0x200000;
+    s32 i;
+
+    if (anim->needsFixup != 0 || (u32)anim->channelCount > 256 || (u32)anim->defaults - (u32)anim >= lim ||
+        (u32)anim->channels - (u32)anim >= lim) {
+        return 0;
+    }
+    for (i = 0; i < anim->channelCount; i++) {
+        DemoCamChannel *ch = &anim->channels[i];
+
+        if ((u32)ch->index >= 64 || (u32)ch->keyCount > 0x10000 ||
+            (ch->keyCount > 0 && (u32)ch->keys - (u32)anim >= lim)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+#endif
+
 /* Evaluates the current animation at `time`: defaults, then each channel's keys (linear or step). */
 void DemoCam_EvalAnim(DemoCamPose *out, f32 time) {
     DemoCamAnim *anim = gDemoCam->anim;
@@ -235,6 +258,16 @@ s32 DemoCam_Update(void) {
         if (gDemoCam->anim == NULL) {
             return 1;
         }
+#ifdef PORT
+        if (!DemoCam_AnimGood(gDemoCam->anim)) {
+            extern void Port_DemoCamLost(void *anim);
+
+            Port_DemoCamLost(gDemoCam->anim);
+            DemoCam_Stop();
+            gDemoCam->anim = NULL;
+            return 1;
+        }
+#endif
         if (gDemoCam->flags & DEMO_CAM_AUTO) {
             if (!(Battle_GetWork()->flags & BATTLE_FLAG_PAUSE)) {
                 t = DemoCam_GetTime() + 2.0f;
