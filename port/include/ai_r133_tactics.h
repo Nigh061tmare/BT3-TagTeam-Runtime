@@ -507,7 +507,7 @@ static inline AiR133TacOut ai_r133_tac_select(AiR133TacState *st,
         if (!ai_r133_rule_matches(r, cfg, in, &act)) continue;
 
         p = (int)r->prob[d_idx];
-        if (ctx_delta) p += ai_r133_clamp((int)ctx_delta[i], -10, 10);
+        if (ctx_delta) p += ai_r133_clamp((int)ctx_delta[i], -60, 10); /* round 141: a rule that does harm can go further down */
         if (block_mul_q8_5) {
             int bm = ai_r133_clamp((int)block_mul_q8_5[r->block], 64, 512);
             p = (p * bm + 128) >> 8;

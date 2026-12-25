@@ -690,6 +690,8 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 ### Ronda 141: un entrenador que aprovecha todo lo que ha visto
 - **Aspirantes:** salen de todas las decisiones guardadas, y todas pesan igual. Medida con la mitad del diario que no había visto, la tabla nueva da unos dos tercios más por decisión que la anterior.
 - **Lo aprendido:** de cerca, menos golpe cargado y menos agarre; más técnicas, sobre todo a media distancia. Las preferencias por personaje ya no entran: eran casi todo azar.
+- **En las reglas:** una técnica a media distancia tiene cuatro veces más peso (rinde unos 35 por mil más que lanzarse), de cerca hay algo más de ki y técnicas, y sin ki la CPU se cubre menos de la mitad de veces ante una ráfaga de golpes.
+- **Campeón de generación 1:** contra la CPU de la ronda 128, +24 por mil (±14) en 235 parejas. Es una prueba corta, no el examen completo.
 - **Examen:** busca mejoras de 12 por mil en vez de 30, con hasta 3.000 parejas y 400 de confirmación. Un estilo suelto solo descarta a un aspirante si el fallo no puede ser suerte.
 
 ### Ronda 140: peleas de 13 a 16 luchadores

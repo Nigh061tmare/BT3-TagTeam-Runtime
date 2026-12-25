@@ -14,8 +14,8 @@ static inline void ai_r129_close(const AiR129In *in, int *w) {
     static const unsigned char k[AI_L129_STATES][AI_L129_OPTS] = {
         /* probe short long smash grab ki super evade */
         {  0, 54, 34,  8,  0,  0,  5,  0 }, /* reeling: straight in */
-        { 16, 50, 18, 10,  4,  2,  0,  2 }, /* free */
-        {  8, 30,  4,  4,  2,  0,  2, 50 }, /* attacking: not a blind trade */
+        { 16, 50, 18, 10,  4,  4,  4,  2 }, /* free (round 141: ki and a technique too, +9 and +15 per mille over the rest) */
+        {  8, 30,  4,  4,  2,  0,  4, 50 }, /* attacking: not a blind trade */
         { 10, 36,  6, 14,  4,  0,  0, 30 }, /* dashing in */
         {  4, 46, 26, 14,  4,  0,  6,  0 }, /* charging ki */
         {  8, 14,  4, 36, 34,  2,  0,  2 }, /* guarding */
@@ -33,7 +33,7 @@ static inline void ai_r129_mid(const AiR129In *in, int *w) {
     for (i = 0; i < AI_L129_OPTS; i++) w[i] = 0;
     w[7] = in->state == 2 ? 60 : 80;
     if (in->ki_ok) w[5] = in->state == 2 ? 6 : 14;
-    if (in->super_ready) w[6] = in->state == 0 || in->state == 4 ? 22 : 3;
+    if (in->super_ready) w[6] = in->state == 0 || in->state == 4 ? 22 : 12; /* round 141 (3): 1,900 of them, +35 per mille over a dash in, in both halves of the diary and at any health */
     if (in->flanked) w[6] /= 3;
 }
 static inline int ai_r129_draw(const int *w, int roll) { /* roll: 0.. any */

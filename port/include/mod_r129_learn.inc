@@ -127,6 +127,8 @@ static int ct_l129_alone(int i){int m,q;return ct_l129_allowed()&&ct_l129_foes(i
 
 /* ---- the choice ---- */
 static int ct_l129_testing(void);
+/* Round 141: what the training showed, for the CPU that learns, the champion and the challenger; not for the CPU of round 128 nor the styles. */
+static int ct_r141_on(int who){return who>=0&&who<CT_N&&ct_l129_allowed()&&sL129Mode[who]&&(sL129Mode[who]<AI_R132_M_STYLE||sL129Mode[who]>=AI_R132_M_OLD);}
 static int ct_l129_on(int who){return who>=0&&who<CT_N&&sL129Mode[who]&&ct_l129_allowed()&&ct_band(who)>=2;}
 static void ct_l129_begin(int who,int st,int dist,int opt){int k,old=0;CtL129Try *t;BtlActJChr *c=BtlChar_Get(who);BtlActJMember *m=c?BtlMember_GetActive(c):0;BtlActJGauge *g=c?BtlMember_GetActiveGauge(c):0;
  if(!m||!ct_l129_allowed())return;
