@@ -307,9 +307,9 @@ s32 EftBodyFx_Stop(s32 objId) {
 
 #ifdef PORT
 /* The experiment of more than two fighters: the block also holds, behind what this file knows of it, the lists
-   of held discs by fighter (EftDiscMgr.head / tail, include/battle/eft_p.h): twelve entries each there instead
-   of two, 80 bytes more. */
-#define EFT_DISC_RES_SIZE (0x660 + 2 * 10 * 4)
+   of held discs by fighter (EftDiscMgr.head / tail, include/battle/eft_p.h): 32 entries each there instead
+   of two, 240 bytes more. */
+#define EFT_DISC_RES_SIZE (0x660 + 2 * 30 * 4)
 #else
 #define EFT_DISC_RES_SIZE 0x660
 #endif

@@ -654,7 +654,7 @@ void EftBubble_OnBlastRecord(void *rec) {
 #ifdef PORT
 /* The experiment of more than two fighters: an entry for every object id there can be (BTL_OBJ_MAX). The third
    fighter's bubbles were written past the two. */
-#define EFT_BUBBLE_CHRS 12
+#define EFT_BUBBLE_CHRS 32
 #else
 #define EFT_BUBBLE_CHRS 2
 #endif

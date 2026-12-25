@@ -687,6 +687,10 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 140: peleas de 13 a 16 luchadores
+- **Cierres con muchos luchadores:** las tablas de varios efectos (estela en el agua, burbujas, discos de energia, efectos del cuerpo y del personaje, polvo al deslizarse y correr) tenian sitio para 12 y una pelea llega a 16, por ejemplo con el Dr. Lychee y sus copias. Del 13.o en adelante se escribia encima de otro efecto. Ahora caben todos los objetos que puede haber, y una prueba avisa si alguna tabla se queda corta.
+- **Entrenador sin pantalla:** un clic dentro de su ventana ya no lo congela.
+
 ### Ronda 139: el Beerus de Super y Pan Bestia
 - **Beerus (Super):** siete trajes. Los dos que tenía no cambian; los nuevos llevan el modelo del Traje 1 con 60B, 200B, 400B, 1.000B y 5.000B. En el roster hay dos Beerus y la ronda 137 solo se los había puesto al clásico, que los conserva.
 - **Pan Bestia (What-If):** el pelo, a la altura de su cabeza; frente y orejas a la vista, cejas plateadas y ojos rojos con pupila. Traje dañado, retrato y miniatura también.
