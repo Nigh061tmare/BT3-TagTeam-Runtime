@@ -25,9 +25,13 @@ ARCHS, STATES, DISTS, OPTS, CHARAS = 4, 6, 3, 8, 2048
 CAP_A, CAP_C, REW_MAX = 256, 64, 320
 STYLE, OLD, MAX_OLD = 10, 20, 8
 STYLES = ['agresivo', 'defensivo', 'a distancia', 'agarrador', 'esquiva y contraataca', 'tecnicas']
-SCALES = [1.0, 0.5, 1.6, 0.25]     # how strongly a candidate follows the record; the next one after each that fails
+SCALES = [2.5, 4.0, 1.6]           # how strongly a candidate follows the record; the next one after each that fails
 FIRST_TRIES = 25000                # choices to learn from before the first exam
-CONFIRM_PAIRS = 80
+# Round 141, from 100,000 choices and 1,900 pairs: what is learnt can give some 10 per mille a fight, and a pair is worth
+# +-212. An exam that looked for 30 passed a true +10 one time in 12 and threw out three equal ones in ten over one style.
+DELTA, MIN_PAIRS, MAX_PAIRS, CONFIRM_PAIRS = 12, 200, 3000, 400
+METHOD = 141
+POOL = 135                         # tries' worth of what the other kinds of fighter say, in a cell of a candidate
 
 
 # ---- the game's formulas (port/include/ai_learn_r129.h, ai_r126.h); tests/r132 checks them against the C ----
@@ -73,6 +77,49 @@ class Table:
         for k, (m, n) in self.chara.items():
             t.chara[k] = (max(-10240, min(10240, round(m * f))), n)
         return t
+
+
+def consolidate(path):
+    """Round 141: a table from every choice in the diary, each one weighing the same (the table that learns forgets all but
+    the last few hundred of a cell). A choice is compared with the others of its situation at the same ki, and a kind of
+    fighter with few tries leans on the others. Nothing by character: between one half of the diary and the other the
+    real difference is +-3 and the error of a cell +-13. Built from
+    one half and measured on the other, at 2.5 it gives two thirds more than the table that learns. (table, choices)"""
+    rows = []
+    try:
+        with open(path, encoding='ascii', errors='replace') as f:
+            for line in f:
+                v = line.split()
+                if len(v) != 12 or v[0] != 't':
+                    continue
+                try:
+                    a, _, s, d, o, r, ki = (int(x) for x in v[1:8])
+                except ValueError:
+                    continue
+                if 0 <= a < ARCHS and 0 <= s < STATES and 0 <= d < DISTS and 0 <= o < OPTS and abs(r) <= REW_MAX:
+                    rows.append((a, s, d, o, r, min(max(ki, 0) // 30, 2)))
+    except OSError:
+        pass
+
+    def add(c, k, r):
+        q = c.setdefault(k, [0, 0])
+        q[0] += r
+        q[1] += 1
+    same, level, cell, pool = {}, {}, {}, {}
+    for a, s, d, o, r, k in rows:
+        add(same, (a, s, d, k), r)
+        add(level, (a, s, d), r)
+    for a, s, d, o, r, k in rows:
+        q = same[(a, s, d, k)]
+        add(cell, (a, s, d, o), r - q[0] / q[1])
+        add(pool, (s, d, o), r - q[0] / q[1])
+    t = Table()
+    for (a, s, d, o), (x, n) in cell.items():
+        p, m = pool[(s, d, o)]
+        lean = POOL * m / (m + POOL)
+        v = level[(a, s, d)][0] / level[(a, s, d)][1] + (x + lean * p / m) / (n + lean)
+        t.arch[(a, s, d, o)] = (max(-10240, min(10240, round(16 * v))), min(60000, round(n + lean)))
+    return t, len(rows)
 
 
 def check(rec):
@@ -222,11 +269,10 @@ class Sprt:
         return 1 if llr >= bound else -1 if llr <= -bound else 2 if self.n >= hi_n else 0
 
 
-def judge(champ, panel, need=40):
+def judge(champ, panel, need=60):
     """0 go on, 1 passes, -1 worse than the champion, 2 no difference, -2 worse against somebody (second value: whom).
-    Seven comparisons at once: one bad mean is chance, so it takes the mean plus its error under the margin, or a mean
-    too bad to be chance."""
-    v = champ.verdict()
+    Several comparisons, looked at after every pair: it takes the mean plus two errors and a half under the margin."""
+    v = champ.verdict(DELTA, MIN_PAIRS, MAX_PAIRS)
     if v in (-1, 2):
         return v, None
     ready = True
@@ -235,7 +281,7 @@ def judge(champ, panel, need=40):
             ready = False
             continue
         margin = 20 if STYLE <= m < OLD else 25
-        if s.mean() + s.se() < -margin or s.mean() < -100:
+        if s.mean() + 2.5 * s.se() < -margin:
             return -2, m
     return (1 if v == 1 and ready else 0), None
 
@@ -357,6 +403,9 @@ class Trainer:
             self.phase = s['phase']
             self.champ, self.confirm = Sprt(*s['champ']), Sprt(*s['confirm'])
             self.panel = {int(k): Sprt(*v) for k, v in s['panel'].items()}
+            if s.get('method') != METHOD:  # an exam of the old rules, which hardly anything could pass
+                self.end_exam(2, f'Examen antiguo cerrado ({self.champ.mean():+.0f} por mil en {self.champ.n} parejas): empieza el de la ronda 141.')
+                self.phase, self.x, self.scale, self.new_tries = 'entrenar', None, 0, FIRST_TRIES
 
     def say(self, text):
         line = time.strftime('%H:%M:%S  ') + text
@@ -388,7 +437,7 @@ class Trainer:
         if self.x is not None:
             write_table(self.root / 'aspirante.txt', self.x, 'the frozen challenger')
         put(self.root / 'estado.json', json.dumps(dict(
-            seq=self.seq, pending=self.pending, exam_id=self.exam_id, gen=self.gen, scale=self.scale, history=self.history, rec=self.rec,
+            seq=self.seq, method=METHOD, pending=self.pending, exam_id=self.exam_id, gen=self.gen, scale=self.scale, history=self.history, rec=self.rec,
             olds=len(self.olds), phase=self.phase, champ=[self.champ.n, self.champ.s, self.champ.q], total=self.total, new_tries=self.new_tries,
             confirm=[self.confirm.n, self.confirm.s, self.confirm.q],
             panel={k: [v.n, v.s, v.q] for k, v in self.panel.items()})))
@@ -409,9 +458,9 @@ class Trainer:
         if self.phase == 'confirmar':
             rows.append(f'panel {self.champ_mode()} 100')
         elif exam:
-            rows.append(f'panel {self.champ_mode()} {600 if self.champ.n < 600 else 1}')
+            rows.append(f'panel {self.champ_mode()} {1000 if self.champ.n < MAX_PAIRS else 1}')
             for m in self.rivals():  # the ones still short of pairs first
-                rows.append(f'panel {m} {max(5, round(400 / len(self.rivals()) * (2 if self.panel.get(m, Sprt()).n < 40 else 0.5)))}')
+                rows.append(f'panel {m} {40 if self.panel.get(m, Sprt()).n < 60 else 15}')
         for d in dirs or [self.dir(k) for k in range(self.copies)]:
             head = [f'ab 0 0 0 {self.gen} 0 0 0 0', 'r130 1']
             keep = [l for l in self.other if not l.startswith(('ab ', 'r130 '))]
@@ -539,10 +588,13 @@ class Trainer:
     # -- the exam --
     def new_challenger(self):
         self.exam_id += 1
-        self.x = self.a.scaled(SCALES[self.scale % len(SCALES)])
+        t, n = consolidate(self.root / 'diario.txt')
+        if n < FIRST_TRIES:  # not enough of it written down
+            t, n = self.a, self.total
+        self.x = t.scaled(SCALES[self.scale % len(SCALES)])
         self.phase, self.champ, self.panel, self.confirm = 'examen', Sprt(), {m: Sprt() for m in self.rivals()}, Sprt()
         self.new_tries = 0
-        self.say(f'Aspirante {self.exam_id} congelado (sigue lo aprendido al {SCALES[self.scale % len(SCALES)] * 100:.0f} %): empieza su examen.')
+        self.say(f'Aspirante {self.exam_id} congelado (sigue lo aprendido al {SCALES[self.scale % len(SCALES)] * 100:.0f} %, {n} decisiones): empieza su examen.')
         self.orders()
         self.save()
 
@@ -559,7 +611,7 @@ class Trainer:
         if self.phase == 'confirmar':
             if self.confirm.n < CONFIRM_PAIRS:
                 return
-            if self.confirm.mean() >= 10:
+            if self.confirm.mean() >= 0:
                 if self.gen > 0:
                     if len(self.olds) >= MAX_OLD:
                         self.olds.pop(1)  # the first one always stays
@@ -586,7 +638,7 @@ class Trainer:
             self.save()
             return
         self.end_exam(v, 'Descartado: ' + (
-            f'pierde contra el campeon ({self.champ.mean():+.0f} por mil en {self.champ.n} parejas).' if v == -1 else
+            f'{"pierde contra el campeon" if self.champ.mean() < -self.champ.se() else "no mejora al campeon"} ({self.champ.mean():+.0f} por mil en {self.champ.n} parejas).' if v == -1 else
             f'no se nota la diferencia ({self.champ.mean():+.0f} por mil en {self.champ.n} parejas).' if v == 2 else
             f'empeora contra {self.name(who)} ({self.panel[who].mean():+.0f} por mil en {self.panel[who].n} parejas).'))
         self.scale += 1

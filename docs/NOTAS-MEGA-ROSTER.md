@@ -687,6 +687,11 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 141: un entrenador que aprovecha todo lo que ha visto
+- **Aspirantes:** salen de todas las decisiones guardadas, y todas pesan igual. Medida con la mitad del diario que no había visto, la tabla nueva da unos dos tercios más por decisión que la anterior.
+- **Lo aprendido:** de cerca, menos golpe cargado y menos agarre; más técnicas, sobre todo a media distancia. Las preferencias por personaje ya no entran: eran casi todo azar.
+- **Examen:** busca mejoras de 12 por mil en vez de 30, con hasta 3.000 parejas y 400 de confirmación. Un estilo suelto solo descarta a un aspirante si el fallo no puede ser suerte.
+
 ### Ronda 140: peleas de 13 a 16 luchadores
 - **Cierres con muchos luchadores:** las tablas de varios efectos (estela en el agua, burbujas, discos de energia, efectos del cuerpo y del personaje, polvo al deslizarse y correr) tenian sitio para 12 y una pelea llega a 16, por ejemplo con el Dr. Lychee y sus copias. Del 13.o en adelante se escribia encima de otro efecto. Ahora caben todos los objetos que puede haber, y una prueba avisa si alguna tabla se queda corta.
 - **Cambio de cuerpo:** el luchador recibe el cuerpo entero (modelo, animaciones, efectos y voz). Antes solo llegaban el modelo y la lista de técnicas, que salían con los efectos del cuerpo anterior y podían cerrar el juego.
