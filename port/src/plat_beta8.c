@@ -1400,7 +1400,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
 #include "r26_formlist.inc"
     else if (r135_card(id)) { /* round 135: the family of its card */
         static int r135_f[16]; /* round 137: 8 cut the last forms of 14 families; the select holds MS_FORMS (16) */
-        for (n = 0; n < 16 && r135_card(id + n) && r135_card(id + n)->owner == r135_card(id)->owner; n++) r135_f[n] = id + n;
+        for (n = 0; n < 16 && (i = r135_at(id, n)) >= 0; n++) r135_f[n] = i; /* round 138: in the order of their places */
         src = r135_f;
     }
     else if (id >= SX_FIRST_ID && id <= SX_LAST_ID) {

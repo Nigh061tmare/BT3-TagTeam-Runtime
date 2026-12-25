@@ -603,13 +603,16 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
     int i, nom = 0;
     if (!Port_Setting("r26_mechanics", 1)) return 0;
     if (!Port_IsBeta25() && r135_card(chara)) { /* round 135: the step its own form is named after */
-        static int s135[256]; static const int s10[] = {10, 20};
+        static int s135[256]; static const int s10[] = {10, 20}, s2050[] = {20, 30, 40, 50};
         const R135Outfit *o135 = r135_outfit(chara, costume);
         int k135 = o135 ? o135->kform : 0;
         if (!k135) return 0;
         s135[k135] = k135; *steps = &s135[k135]; *n = 1;
         if (k135 == 10) { *steps = s10; *n = 2; }
+        else if (k135 == 20 && r135_card(chara)->owner == R135_ID_GOKU_DEATH_BATTLE) { *steps = s2050; *n = 4; } /* round 138: Blue Kaioken x20..x50 */
         else if (k135 == 20) { *steps = s2030; *n = 2; }
+        else if (k135 == 30) { *steps = s3050; *n = 3; }
+        else if (k135 == 60) { *steps = s60100; *n = 5; }
         else if (k135 == 50) { *steps = s50100; *n = 6; }
         return k135;
     }
@@ -646,6 +649,7 @@ static int kk_form_gate(int chara, int mult) {
     if (mult == 30) return 35;
     if (chara >= 581 && chara <= 584 && mult == 20) return 35;
     if (mult == 20 && r135_card(chara) && r135_card(chara)->owner == R135_ID_GOKU_BLACK_WHAT_IF) return 101; /* round 137: his forms climb to x20 at any health */
+    if (mult == 20 && r135_card(chara) && r135_card(chara)->owner == R135_ID_VEGETA_BLACK_WHAT_IF) return 101; /* round 138: and Vegeta Black's */
     if (mult == 20 && r135_card(chara)) { int t135; for (t135 = 0; t135 < 8; t135++) { const R135Outfit *o135 = r135_outfit(chara, t135); if (o135 && o135->kform == 10) return 35; } } /* round 135 */
     return 101;
 }
@@ -678,7 +682,7 @@ static void kk_form_tick(int actor, int cid, BtlActJGauge *g, BtlActJMember *m, 
           want = sKfStep[actor] > lim ? lim : sKfStep[actor];
           if (combo > 0) { want = sKfStep[actor] < lim ? sKfStep[actor] + 1 : 0; sKfNext[actor] = now; }
       } else {
-      while (want < lim && base * st[want] < riv + riv / 10) want++;
+      while (want < lim && base * st[want] - riv < riv / 10) want++;
       if (low && riv * 2 > base * st[want] && want < lim) want++; /* desperation */
       /* Round 49: the CPU keeps x200 for when it is really needed: losing badly or about to fall. */
       if (st[want] >= 200 && hpPct >= 15 && riv < base * 150) want--; } }
@@ -975,8 +979,8 @@ long long Port_ActorEffectivePower(int actor) {
     if (moro_is_chara(m->chara) && (sMoroAbsorbed[actor] > 0 || sMoroAbsorbedPower[actor] > p)) {
         int s = sMoroAbsorbed[actor];
         long long boosted = (s <= 200)
-            ? (p + (p * s) / 150)
-            : (p + (p * 200) / 150 + (p * (s - 200)) / 400);
+            ? r6_sat_add_pct(p, s, 150)
+            : r6_sat_add_pct(p, 1600 + 3 * (s - 200), 1200);
         if (sMoroAbsorbedPower[actor] > boosted) {
             boosted = sMoroAbsorbedPower[actor];
         }
@@ -984,17 +988,18 @@ long long Port_ActorEffectivePower(int actor) {
     }
     if (broly_tier(m->chara) > 0 && sBrolyFury[actor] > 0) {
         int f = sBrolyFury[actor];
-        p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
+        p = r6_sat_add_pct(p, f, broly_tier(m->chara) == 2 ? 100 : 200);
     }
     if (sKkStage[actor] > 0) { /* round 30f: whoever has the Estado Kaioken lit */
         /* Round 30d: integer math only. The port links no __floatdidf (long long -> double): the stub quits the game. */
         long long m1000 = (long long)(int)(u9_kaioken_mult(actor) * 1000.0);
-        if (m1000 > 1000) p = (p > R6_POWER_MAX / m1000) ? R6_POWER_MAX : p * m1000 / 1000;
+        if (m1000 > 1000) p = r6_sat_add_pct(p, m1000 - 1000, 1000); /* round 138: from 4,500B up any step jumped to the 9T limit */
     }
     { int pct = Port_KaiokenFormPct(actor); /* round 32: the step inside a Kaioken form (integer math, see above) */
-      if (pct > 0 && pct != 100) p = (p > R6_POWER_MAX / pct) ? R6_POWER_MAX : p * pct / 100; }
+      if (pct > 100) p = r6_sat_add_pct(p, pct - 100, 100); /* round 138: the same */
+      else if (pct > 0 && pct < 100) p = p / 100 * pct + p % 100 * pct / 100; }
     if (ue_is_chara(m->chara) && sUeEgo[actor] > 0) {
-        p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */
+        p = r6_sat_add_pct(p, sUeEgo[actor] * 3, 400); /* hasta +150% con tope 200 */
     }
     if (m->chara == 606 && sGanosGrowth10[actor] > 0) {
         p = r6_sat_add_pct(p, sGanosGrowth10[actor], 1000); /* +1.5%/s, saturating */
@@ -1010,9 +1015,9 @@ long long Port_ActorEffectivePower(int actor) {
     if ((r135_mech(m->chara) == 426 || r135_mech(m->chara) == 355 || r135_mech(m->chara) == 357) && sBlackZenkai[actor] > 0) {
         int z = sBlackZenkai[actor];
         if (r135_mech_costume(m->chara, m->costume) == 5) {
-            p += (r135_mech(m->chara) == 357) ? ((p * z) / 100) : ((p * z * 3) / 400); /* T6 Potenciado sin tope */
+            p = r135_mech(m->chara) == 357 ? r6_sat_add_pct(p, z, 100) : r6_sat_add_pct(p, z * 3LL, 400); /* T6 Potenciado sin tope */
         } else {
-            p += (r135_mech(m->chara) == 357) ? ((p * z * 11) / 1800) : ((p * z) / 200);
+            p = r135_mech(m->chara) == 357 ? r6_sat_add_pct(p, z * 11LL, 1800) : r6_sat_add_pct(p, z, 200);
         }
     }
     if (m->chara == 544 && sDyTier[actor] > 0) p += (p / 100) * ai_r113_dy_power_pct(sDyTier[actor]); /* round 94 */

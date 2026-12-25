@@ -646,7 +646,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
   - Goku (DEATH BATTLE!) + Vegeta Kaioken T8: Vegetto T5 o Gogeta T4.
   - Vegeta Kaioken T1 + Goku (Medio): Vegetto T1. Vegeta Kaioken T3 + Goku (Fin): Vegetto T2 o Gogeta T1.
   - Gohan (What-If) T2 o T3 + Goku (Fin): Gokhan T1 o T2.
-  - Goten (What-If) + Trunks (What-If), cada uno con el mismo traje (T1 a T6): Gotenks (What-If) con ese traje.
+  - Goten (What-If) + Trunks (What-If), cada uno con el mismo traje (T1 a T7): Gotenks (What-If) con ese traje.
   - Gohan del Futuro T4 + Trunks del Futuro T3: Gohanks. Gohan del Futuro T6 + Trunks del Futuro T5: Truhan.
   - Goku Black (What-If) + Baby (What-If) T3 o T4: Baby Vegetto Black T1 o T2.
 - **Apartado Fusiones en la selección:** START sobre un personaje abre la lista de sus fusiones: con quién, con qué traje de cada uno, si es danza o Potara y quién sale. Arriba y abajo recorren la lista, L1 y R1 buscan otro personaje con fusiones y START la cierra. Incluye también las del plantel.
@@ -677,3 +677,12 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Goten (New Hope):** cuerpo de adulto fuerte en los Trajes 2 a 7 menos el 4, sanos y rotos.
 - **Miniaturas nuevas:** Vegeta Kaioken y Bardock (What-If).
 - **Pelo con sombra casi negra:** corregido en Raditz SSJ3 y Ultra Ego, Goku Black Dios, Goku Sagas Dios, Vegeta Black Rosé, Gogeta Evolution, Gohanks Bestia, Goku y Shin, y Bojack con Moro.
+
+### Ronda 138: Goten y Trunks hasta el Dios, Kaioken por escalones y Baby
+- **Goten, Trunks y Gotenks (What-If), Traje 6 nuevo:** la ropa del anterior, con SSJ, SSJ2, SSJ3, Definitivo y Dios como tope. Base y Dios: Goten 150M y 80B, Trunks 160M y 82B, Gotenks 1.500M y 1.200B. El Traje 6 de antes, con Blue, es ahora el 7. Cada pareja se fusiona en el Gotenks de su mismo traje.
+- **Goku DEATH BATTLE:** Estado Kaioken x20 en todas sus formas; Blue Kaioken nuevo (x20 a x50); Dominado Kaioken (x30 a x50) y Dominado Kaioken al límite (x60 a x100). Los escalones por encima del primero gastan vida.
+- **Vegeta Black:** Estado Kaioken x20 en todas sus formas; sus transformaciones Kaioken suben de x10 a x20 con cualquier vida.
+- **Baby (What-If):** el Dios y el Ultra Ego llevan otra vez el pelo de Super Baby 2; el Ultra Ego, más alto y con los colores del de Vegeta.
+- **Kaioken con poderes de miles de B:** desde 4.500B, cualquier escalón contaba como el máximo (9T); ahora multiplica lo que dice. La misma cuenta se corrige en Ultra Ego, Zenkai, Moro y Broly.
+- **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
+- **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
