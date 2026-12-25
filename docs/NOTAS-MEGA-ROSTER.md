@@ -686,3 +686,9 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Kaioken con poderes de miles de B:** desde 4.500B, cualquier escalón contaba como el máximo (9T); ahora multiplica lo que dice. La misma cuenta se corrige en Ultra Ego, Zenkai, Moro y Broly.
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
+
+### Ronda 139: el Beerus de Super y Pan Bestia
+- **Beerus (Super):** siete trajes. Los dos que tenía no cambian; los nuevos llevan el modelo del Traje 1 con 60B, 200B, 400B, 1.000B y 5.000B. En el roster hay dos Beerus y la ronda 137 solo se los había puesto al clásico, que los conserva.
+- **Pan Bestia (What-If):** el pelo, a la altura de su cabeza; frente y orejas a la vista, cejas plateadas y ojos rojos con pupila. Traje dañado, retrato y miniatura también.
+- **Definitivos lentos:** el vigilante de técnicas ya no da por fallida una que todavía se está lanzando (Gotenks Blue recuperaba el ki de un definitivo que sí acertaba).
+- **Técnica cortada al empezar la pelea:** el tiempo que un luchador pasa parado por la transformación de otro ya no cuenta como técnica atascada.

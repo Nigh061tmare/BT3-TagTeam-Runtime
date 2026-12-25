@@ -18,6 +18,11 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 60, 4, -1, "400B", 820000 }, /* round 137 */
     { 60, 5, -1, "1.000B", 880000 },
     { 60, 6, -1, "5.000B", 950000 },
+    { 429, 2, -1, "60B", 650000 }, /* round 139: Beerus (Super), the same ladder */
+    { 429, 3, -1, "200B", 750000 },
+    { 429, 4, -1, "400B", 820000 },
+    { 429, 5, -1, "1.000B", 880000 },
+    { 429, 6, -1, "5.000B", 950000 },
     { 156, 1, -1, "550B", 1000000 },
     { 232, 4, -1, "90M", 0 }, /* round 49: Kaioken x50 form at its x30 (Goku Medio 3M x30). round 39b: Goku Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form) = the Traje 1 model */
     { 724, 1, -1, "200B", 900000 }, /* Mr. Satan Super Saiyan Traje 2: Goku SSJ God level */

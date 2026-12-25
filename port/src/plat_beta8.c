@@ -375,6 +375,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     costume = r88_stat_costume(chara, costume); /* Round 88: Gohan (Joven) Traje 5 = Traje 4, Trunks (29M) Traje 6 = Traje 1 */
     if (chara == 23 && costume >= 3 && costume <= 5) costume -= 3; /* round 30f: Piccolo (Fin) Trajes 4..6 = 1..3 with the Estado Kaioken */
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
+    if (chara == 429 && costume >= 2 && costume <= 6) costume = 0; /* round 139 */
     if (chara == 60 && costume >= 2 && costume <= 6) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B); round 137: Trajes 5..7 (400B, 1.000B, 5.000B) */
     if ((chara == 97 || (chara >= 296 && chara <= 298)) && costume == 3) costume = 0; /* Round 72: King Cold Traje 4 reuses Traje 1 model/portrait/stats */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
@@ -549,6 +550,7 @@ if (chara == 44 || chara == 45) { if (costume && (*costume < 0 || *costume >= 4)
 if (chara >= 48 && chara <= 50) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 77) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 80) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
+if (chara == 429) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } /* round 139: the Beerus of Super: Trajes 3..7 = Traje 1 at 60B, 200B, 400B, 1.000B, 5.000B */
 if (chara == 60) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } /* round 137: it said 3, so Traje 4 (200B) could not be reached; Trajes 5..7 are new */
 if (chara == 232 && !Port_IsBeta25()) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* round 39b: Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form; Traje 1 model) */
 if (chara == 121) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
@@ -2798,7 +2800,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if(logical==77&&k>=4)k=0;
  if(((logical>=34&&logical<=36)||logical==237)&&k==4)k=0; /* round 49: Vegeta After */
  if(logical==80&&k>=4)k=0;
- if(logical==60&&k>=2)k=0;
+ if((logical==60||logical==429)&&k>=2)k=0;
  if((logical==66||logical==67)&&k>=3)k=0;
  if((logical==17||logical==18||logical==19)&&k==4)k=0;
  if(logical==71&&k>=4)k=0;
@@ -3113,7 +3115,7 @@ if((c==44||c==45)&&slot>=0&&slot<4)return 1;
 if((c>=48&&c<=50)&&slot>=0&&slot<3)return 1;
 if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
-if(c==60&&slot>=0&&slot<7)return 1;
+if((c==60||c==429)&&slot>=0&&slot<7)return 1;
 if(c==277&&slot>=0&&slot<6)return 1;
 if((c==97||(c>=296&&c<=299))&&slot>=0&&slot<4)return 1; /* Round 72: King Cold Traje 4 selectable */
 if(c==121&&slot>=0&&slot<5)return 1;

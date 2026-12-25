@@ -2816,6 +2816,10 @@ void Port_FormExhaustionTick(void) {
         int a, cnt = BtlChar_GetCount();
         for (a = 0; a < cnt && a < 8; a++) {
             BtlActJChr *bc;
+            if (sStallAt[a] && sStallInit[a] && !sStallFired[a]) { /* round 139 (log: Goku Black 872, a beam begun on frame 0 under two rivals' transformations): the time held by a scene is not the technique's */
+                bc = BtlChar_Get(a);
+                if (bc != NULL && (BtlChar_IsFrozen(bc) || ChrCam_IsCutActive(bc))) { sStallAt[a]++; continue; }
+            }
             if (!sStallAt[a] || !sStallInit[a] || sBattleLogFrame - sStallAt[a] < 120) continue;
             bc = BtlChar_Get(a);
             if (sStallFired[a]) { /* round 130 (log: fights frozen right after an ultimate): fired, and still in it 15 s later */
@@ -2850,6 +2854,8 @@ void Port_FormExhaustionTick(void) {
             BtlActJChr *bc; BtlActJGauge *bg; BtlActJMember *bm; int interrupted, k, nk;
             if (!sDudAt[a] || sBattleLogFrame - sDudAt[a] < 90) continue;
             bc = BtlChar_Get(a); bg = bc ? BtlMember_GetActiveGauge(bc) : NULL; bm = bc ? BtlMember_GetActive(bc) : NULL;
+            /* round 139 (log: Gotenks Blue 1031's ultimate landed on the very frame it was called a dud): not while he is still casting it, up to 8 s */
+            if (!sDudSeen[a] && sBattleLogFrame - sDudAt[a] < 240 && bc && BtlAct_IsTechniqueId(BtlAct_GetCurrent(bc))) continue;
             sDudAt[a] = 0;
             if (!bc || !bg || !bm || sDudSeen[a]) continue;
             if (sDudRiv[a] >= 0) { BtlActJChr *rc = BtlChar_Get(sDudRiv[a]); BtlActJGauge *rg = rc ? BtlMember_GetActiveGauge(rc) : NULL; if (rg && rg->health < sDudRivHp0[a]) continue; }
