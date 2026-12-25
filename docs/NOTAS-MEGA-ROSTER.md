@@ -689,6 +689,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 
 ### Ronda 140: peleas de 13 a 16 luchadores
 - **Cierres con muchos luchadores:** las tablas de varios efectos (estela en el agua, burbujas, discos de energia, efectos del cuerpo y del personaje, polvo al deslizarse y correr) tenian sitio para 12 y una pelea llega a 16, por ejemplo con el Dr. Lychee y sus copias. Del 13.o en adelante se escribia encima de otro efecto. Ahora caben todos los objetos que puede haber, y una prueba avisa si alguna tabla se queda corta.
+- **Cambio de cuerpo:** el luchador recibe el cuerpo entero (modelo, animaciones, efectos y voz). Antes solo llegaban el modelo y la lista de técnicas, que salían con los efectos del cuerpo anterior y podían cerrar el juego.
 - **Entrenador sin pantalla:** un clic dentro de su ventana ya no lo congela.
 
 ### Ronda 139: el Beerus de Super y Pan Bestia

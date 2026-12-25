@@ -28,6 +28,11 @@ static void form(void*p,const BtlMember*m){
  int *f=(int*)((u8*)p+0x12cc);int i;for(i=0;i<12;i++)f[i]=-1;
  f[1]=m->chara;f[2]=m->costume;f[3]=f[4]=0;f[5]=m->gauge.variant;f[10]=0;
 }
+/* Round 140: the whole body is asked for: model, animations, effects and voice, as for any change of form. The game asks
+   for the model alone, for Ginyu's stolen body fights with the common moves; here it brings its techniques, and they
+   came out over the effect groups and packs of the body before it (crash 25-12 11:58, EftObjTech_Draw). */
+static void whole(void*p,const BtlMember*m){int *f=(int*)((u8*)p+0x12cc);form(p,m);f[6]=f[7]=f[8]=m->chara;}
+static void ask(int side,void*p,const BtlMember*m){whole(p,m);BtlChange_RequestChara(side,m->chara,m->costume,m->gauge.variant,m->chara,m->chara,m->chara);}
 /* Round 27: Ginyu bodies. The swap still needs the native Body Change technique (0x280) in the moveset. */
 static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(m->chara>=799&&m->chara<=802)||(m->chara==524&&m->costume>=2));} /* Tagoma Trajes 3..7 */
 /* Round 27: the other Ginyu bodies (Cold = Ginyu, Tagoma Traje 3) have no Ginyu animations, so no native Body Change
@@ -114,7 +119,7 @@ static void bc_custom_tick(int busyOwner){
  if(!BtlChar_IsFree(p))return; /* wait for the ultimate to end */
  bc.active=1;bc.custom=1;bc.source=sArmSrc;bc.target=sArmTgt;bc.sourceSlot=rd(p,0x994);bc.targetSlot=rd(v,0x994);
  bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;bc.hashS=Port_FighterTablesHash(sArmSrc);bc.hashT=Port_FighterTablesHash(sArmTgt);sBcSwaps[sArmSrc]++;sBcNextOk[sArmSrc]=sBcFrame+1800;sBcGave[sArmSrc]=sArmTgt+1;sBcGaveAt[sArmSrc]=sBcFrame;sArmSrc=-1;
- form(p,b);BtlChange_RequestChara(bc.source,b->chara,b->costume,b->gauge.variant,-1,-1,-1);
+ ask(bc.source,p,b);
  fprintf(stderr,"bt3: body change (grab) pair %d/%d bodies %d:%d <-> %d:%d\n",bc.source,bc.target,a->chara,a->costume,b->chara,b->costume);
 }
 void Port_BodyChangeReset(void){sSoulReady=0;memset(sSoul,0,sizeof(sSoul));sArmSrc=-1;sBcFrame=0;memset(sBcSwaps,0,sizeof(sBcSwaps));memset(sBcNextOk,0,sizeof(sBcNextOk));memset(sBcGave,0,sizeof(sBcGave));memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
@@ -136,7 +141,7 @@ int Port_BodyChangeForm(void *actor){
  if(a->gauge.fused||b->gauge.fused)return 1;
  bc.active=1;bc.custom=0;bc.source=s;bc.target=t;bc.sourceSlot=rd(actor,0x994);bc.targetSlot=rd(victim,0x994);bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;
  bc.hashS=Port_FighterTablesHash(s);bc.hashT=Port_FighterTablesHash(t);
- deniedValid[s]=0;form(actor,b);
+ deniedValid[s]=0;whole(actor,b);
  fprintf(stderr,"bt3: body change captured actual pair %d/%d bodies %d:%d <-> %d:%d\n",s,t,a->chara,a->costume,b->chara,b->costume);
  return 1;
 }
@@ -154,8 +159,7 @@ void Port_BodyChangeQueue(int owner,int state){
  if(bc.custom&&!(bc.loaded&1)&&owner==bc.source&&state==3)BtlChange_SetReady(bc.source);
  if(!bc.queued&&(bc.loaded&1)&&owner==bc.source&&state==5){
   victim=BtlChar_Get(bc.target);if(!victim||rd(victim,0x994)!=bc.targetSlot)return;
-  form(victim,&bc.body[0]);bc.queued=1;
-  BtlChange_RequestChara(bc.target,bc.body[0].chara,bc.body[0].costume,bc.body[0].gauge.variant,-1,-1,-1);
+  bc.queued=1;ask(bc.target,victim,&bc.body[0]);
  }
  if(bc.queued&&owner==bc.target&&state==3)BtlChange_SetReady(bc.target);
 }
@@ -180,8 +184,7 @@ void Port_BodyChangeLoaded(void *actor){
  if(!bc.active)return;
   if(side==bc.source&&!(bc.loaded&1)){publish(side,bc.sourceSlot,&bc.body[1],0);bc.loaded|=1;
    if(bc.custom&&!bc.queued){void*victim=BtlChar_Get(bc.target);
-    if(victim&&rd(victim,0x994)==bc.targetSlot){form(victim,&bc.body[0]);bc.queued=1;
-     BtlChange_RequestChara(bc.target,bc.body[0].chara,bc.body[0].costume,bc.body[0].gauge.variant,-1,-1,-1);}
+    if(victim&&rd(victim,0x994)==bc.targetSlot){bc.queued=1;ask(bc.target,victim,&bc.body[0]);}
     BtlChange_SetDone(side);return;}}
  if(side==bc.target&&bc.queued){
   publish(bc.source,bc.sourceSlot,&bc.body[1],0);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;

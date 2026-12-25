@@ -1,3 +1,6 @@
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "common.h"
 
 #include "battle/eft_owner.h"
@@ -1568,8 +1571,23 @@ void EftObjTech_Init(EftKTask *task, EftKSrc *src) {
             step = -20.0f;
             grow = 0.3f;
         }
+#ifdef PORT
+        /* Round 140: a form or a body taken during the fight can change the technique while its group keeps what it
+           loaded for the old one, which may have no rings: the copies had no mesh and the draw read address 4 (crash
+           25-12 11:58, EftMesh_DrawPlain). The technique comes out without its rings. */
+        if (mgr->ringModel == NULL) {
+            static int said;
+            if (said++ < 20) fprintf(stderr, "bt3: technique without its rings: object %d id 0x%X\n", (int)src->objId, (int)def->id);
+            w->rings.count = 0;
+        } else
+#endif
         EftObjTech_InitRings(task, roll, step, grow);
     }
+#ifdef PORT
+    else {
+        w->rings.count = 0; /* (the definition can get its rings later, under a shot that is already out) */
+    }
+#endif
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(src->objId));
 }
 

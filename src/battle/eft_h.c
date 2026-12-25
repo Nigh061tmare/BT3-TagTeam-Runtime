@@ -348,6 +348,11 @@ void EftShot_Start(EftHStartArg *arg) {
     if (s == NULL) {
         return;
     }
+#ifdef PORT
+    if (gEftShot->chars[arg->chr].task == NULL) {
+        return; /* Round 140: his effect groups are freed while the other body loads */
+    }
+#endif
     if (s->pack == NULL) {
 #ifdef PORT
         { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(6, arg->chr, arg->slot, -1, 0); }
@@ -380,6 +385,12 @@ void EftShot_Start(EftHStartArg *arg) {
     if (group == NULL || group->children == NULL) {
         static int said;
         if (said++ < 20) fprintf(stderr, "bt3: technique without its effect group: object %d slot %d type %d\n", arg->chr, arg->slot, s->param->type);
+        return;
+    }
+    /* Round 140: nor under the group of another type, whose work block is not the one this shot reads. */
+    if (group->unk28[0] != (void *)gEftShotClass[TYPE_ROW(s->param->type)].group) {
+        static int other;
+        if (other++ < 20) fprintf(stderr, "bt3: technique under another type's group: object %d slot %d type %d id 0x%X\n", arg->chr, arg->slot, s->param->type, s->param->id);
         return;
     }
 #endif
