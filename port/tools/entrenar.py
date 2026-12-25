@@ -285,6 +285,25 @@ def kill_with_us():
     return lambda p: k.AssignProcessToJobObject(job, int(p._handle))
 
 
+def no_click_freeze():
+    """Windows: a click inside the console starts a selection, and the program then stops at its next line of text until
+    the selection ends. Turns that off for this window; gives back what puts it as it was."""
+    if os.name != 'nt':
+        return lambda: None
+    import ctypes
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.GetStdHandle.restype = w.HANDLE
+    k.GetConsoleMode.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
+    k.SetConsoleMode.argtypes = [w.HANDLE, w.DWORD]
+    h, mode = k.GetStdHandle(w.DWORD(-10)), w.DWORD()  # STD_INPUT_HANDLE
+    if not k.GetConsoleMode(h, ctypes.byref(mode)):  # not a console: nothing to click on
+        return lambda: None
+    was = mode.value | 0x80  # ENABLE_EXTENDED_FLAGS, without which the next one is not read
+    k.SetConsoleMode(h, was & ~0x40)  # ENABLE_QUICK_EDIT_MODE
+    return lambda: k.SetConsoleMode(h, was)
+
+
 class Trainer:
     def __init__(self, game, copies, exe=None, root=None, quiet=False, keep_out=False):
         self.keep_out = keep_out  # (tests: nothing is written into the game's folder)
@@ -694,7 +713,11 @@ def main():
     t = Trainer(a.juego, max(1, min(16, a.copias)), a.exe, a.carpeta, keep_out=a.sin_publicar)
     if (t.root / 'parar.txt').exists():
         (t.root / 'parar.txt').unlink()
-    t.run(a.horas)
+    back = no_click_freeze()
+    try:
+        t.run(a.horas)
+    finally:
+        back()
 
 
 if __name__ == '__main__':
