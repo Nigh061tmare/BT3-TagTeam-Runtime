@@ -117,7 +117,7 @@ int Port_ScenarioFormAllowed(int actor,int target){
    if(!piccoro&&sScForms[actor]==114)return 0;
   }
  }
- if(sScWeak&(1u<<actor)){if(sScRoute==11&&id==122)return target==122||target==240||target==236;return 0;}
+ if(sScWeak&(1u<<actor)){if(sScRoute==11&&id==122)return target==122||target==240||target==236||target==733;return 0;}
  /* Cell challenges stop at Perfect Cell.  The scenario may still absorb 17/18
     and reach 107, but Super Perfect (108) is deliberately out of scope. */
  if(scRoutes[sScRoute].family==0&&sScTeams[actor]==1&&

@@ -202,7 +202,7 @@ case 33:*family=17;*tier=2;break;
 case 34:*family=5;*tier=0;break;
 case 35:*family=5;*tier=1;break;
 case 36:*family=5;*tier=2;break;
-case 38:*family=19;*tier=3;break;
+case 38:*family=19;*tier=4;break; /* round 142: 3 is his SSJ3 (733) */
 case 39:*family=20;*tier=0;break;
 case 40:*family=20;*tier=1;break;
 case 41:*family=21;*tier=0;break;

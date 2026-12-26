@@ -439,6 +439,8 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara == 558 && costume == 6 && kind == 0) return 0x43000000 | (damaged ? 12318 : 12314); /* round 49e: Traje 7 = What If Traje 3 */
     if (chara == 727) { chara = 96; costume = 0; }
     else if (chara == 736) { chara = 459; costume = 0; } /* round 49g: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (U.18) SSJ2 (459): model, animations and attacks, closest to Vegeta (Fin) */
+    else if (chara == 749) { if (kind == 0) return 0x43000000 | (30952 + (damaged ? 6000 : 0)); chara = 38; costume = 1; } /* round 142: his SSJ4 Full Power: the moves of the SSJ4 */
+    else if (chara == 733) { if (kind == 0) return 0x43000000 | (30950 + (damaged ? 6000 : 0)); chara = 236; costume = 1; } /* round 142: Vegeta (GT) SSJ3: his own body, the moves of his SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
     else if (chara == 793) { chara = 93; costume = 0; }
     if (chara == 277) costume = 0; /* round 27: Raichi's six versions share the model */ /* round 27: Mecha Freezer (100%) = the stock model */
@@ -878,7 +880,9 @@ if(Port_IsBeta25()){
  if(chara==727){chara=96;costume=0;}
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  if(chara==736){chara=459;costume=0;} /* round 49g: Vegeta SSJ2 Principe de la Destruccion = Vegeta (U.18) SSJ2 */
- if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
+ if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume)||r142_is_vgt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
+ if(chara==749)return (int)(0x43000000u|30953u);
+ if(chara==733)return (int)(0x43000000u|30951u); /* round 142: Vegeta (GT) SSJ3 */
  /* Round 122: the guests 825..827 have no portrait of their own in their mods; a missing packed portrait made the
     versus / stage loading ask for it every frame (a freeze after picking Saitama). Use theirs if it is there, the
     base form's for Modo Serio, otherwise the stock fighter whose moves they use (73 / 61). */
@@ -1753,6 +1757,10 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
     if (source == 369 || source == 370 || source == 400 || source == 553) return candidate == 367 || candidate == 368 || candidate == 552;
     if (source == 359) return candidate == 426 || candidate == 355 || candidate == 357;
     if (source == 426 || source == 355 || source == 357) return candidate == 359;
+    if (source == 9) return candidate == 733; /* round 142: Goku (GT) SSJ3 + Vegeta (GT) SSJ3 */
+    if (source == 733) return candidate == 9;
+    if (source == 10 || source == 233) return candidate == 749; /* the SSJ4 pair with his Full Power */
+    if (source == 749) return candidate == 10 || candidate == 233;
     if (source == 578) return candidate == 579;
     if (source == 579) return candidate == 578;
     return 0;
@@ -1865,6 +1873,10 @@ int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if
  /* round 49d: Vegeta (Fin) cell: the Principe de la Destruccion (736, Traje 5 only) between SSJ2 (36) and SSJ3 (237) */
  if(chara==34&&n<capacity){int k,at=n,have=0;for(k=0;k<n;k++){if(forms[k]==736)have=1;if(forms[k]==36)at=k+1;}
   if(!have){for(k=n;k>at;k--)forms[k]=forms[k-1];forms[at]=736;n++;}}
+ /* round 142: Vegeta (GT) cell: his SSJ3 (733, Trajes 4 to 6) between SSJ2 (236) and SSJ4 (38) */
+ if(chara==122&&n<capacity){int k,at=n,have=0;for(k=0;k<n;k++){if(forms[k]==733)have=1;if(forms[k]==236)at=k+1;}
+  if(!have){for(k=n;k>at;k--)forms[k]=forms[k-1];forms[at]=733;n++;}
+  for(k=0;k<n;k++)if(forms[k]==749)break;if(k==n&&n<capacity)forms[n++]=749;} /* the SSJ4 Full Power, last */
  /* Beta 2.5 fighters live in their own separate blocks in the modern roster, never mixed into Beta 8 cells. */
  return n;
 }
@@ -2306,8 +2318,8 @@ static int b8_reviewed_cost_tier(int c){
  case 0:case 1:case 3:case 7:case 11:case 12:case 13:case 14:case 17:case 20:case 29:case 31:case 34:case 39:case 41:case 44:case 46:case 48:case 51:case 73:case 74:case 110:case 122:case 159:case 161:case 170:case 620:case 178:case 214:case 215:case 224:case 234:return 0;
  case 2:case 4:case 8:case 15:case 18:case 32:case 35:case 40:case 42:case 45:case 47:case 49:case 52:case 53:case 160:case 165:case 193:case 216:case 220:case 225:case 235:case 240:case 282:case 302:case 306:case 621:case 309:case 314:case 316:return 1;
  case 5:case 9:case 16:case 19:case 33:case 36:case 43:case 166:case 218:case 221:case 226:case 238:case 281:case 303:case 307:case 622:case 312:return 2;
- case 6:case 21:case 50:case 149:case 172:case 219:case 222:case 229:case 237:case 239:case 283:case 304:case 308:case 623:case 310:case 313:case 315:return 3;
- case 10:case 54:case 59:case 169:case 199:case 200:case 202:case 223:case 230:case 233:case 241:case 244:case 250:case 305:case 318:return 4;
+ case 6:case 21:case 50:case 149:case 172:case 219:case 222:case 229:case 237:case 239:case 283:case 304:case 308:case 623:case 733:case 310:case 313:case 315:return 3;
+ case 10:case 54:case 59:case 169:case 199:case 200:case 202:case 223:case 230:case 233:case 241:case 244:case 250:case 305:case 318:case 749:return 4;
  default:return -1;
  }
 }
@@ -2763,6 +2775,15 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  }
  mt_patch_forms(source,costume,p);
  sx_patch_param(source,costume,p);
+ if(r142_is_vgt_copy(source,costume)){ /* round 142: base > SSJ > SSJ2 > SSJ3 > SSJ4, every step back, no golden Great Ape */
+  static const struct {int s;short t[4];unsigned char c[4],d[4],k[4],first;} g[6]={
+   {122,{240,236,733,38},{0,0,1,1},{0,0,0,0},{2,2,2,2},0},{240,{236,733,38,122},{0,1,1,0},{0,0,0,1},{2,2,2,1},0},
+   {236,{733,38,240,122},{1,1,0,0},{0,0,1,1},{2,2,1,1},0},{733,{38,236,240,122},{1,0,0,0},{0,1,1,1},{2,1,1,1},0},
+   {38,{749,733,240,122},{1,0,0,0},{0,1,1,1},{2,1,1,1},0},{749,{38,733,240,122},{0,0,0,0},{1,1,1,1},{1,1,1,1},255}};
+  int i,k;for(i=0;i<6;i++)if(g[i].s==source){for(j=0;j<4;j++){
+    p[0x98+j]=(unsigned char)(g[i].t[j]>255?r26_token(source,g[i].t[j]):g[i].t[j]);p[0x9c+j]=g[i].c[j];p[0xa0+j]=g[i].d[j];p[0xa4+j]=g[i].k[j];p[0xa8+j]=255;}p[0xac]=g[i].first;}
+  for(j=0;j<3;j++){p[0xB4+j]=255;p[0xAE + j]=0;p[0xB1+j]=0;p[0xB7+j]=255;for(k=0;k<4;k++)p[0xBA+4*j+k]=255;} /* its fusions: plat_fighters.c */
+ }
  if((source==122||source==240||source==236||source==38)&&costume==2){
   for(j=0;j<4;j++)if(p[0x98+j]==38){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
   for(j=0;j<3;j++){int k;p[0xB4+j]=255;p[0xAE + j]=0;p[0xB1+j]=0;p[0xB7+j]=255;for(k=0;k<4;k++)p[0xBA+4*j+k]=255;}
@@ -2869,6 +2890,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(target==614)return (base==170||base==306)&&costume==1;
  if(base==170&&costume==1)return Port_Beta8FormAllowed(170,0,target);
  if(base>=34&&base<=36&&costume==4&&target==202)return 0; /* round 49: Vegeta After: SSJ3 only through the Principe (736), no SSJ4 */
+ if(target==733||target==749||((base==733||base==749)&&r142_is_vegeta_gt(target)))return r142_is_vgt_copy(base,costume); /* round 142 */
  if(target==736)return base>=34&&base<=36&&costume==4;
  if(target==623&&base>=620&&base<=622)return costume==1; /* Vegeta Majin: SSJ3 only on costume 2 (index 1) */
  if(target==615||base==615)return 0; /* Goku GT SSJ2 removed (round 9) */
@@ -3071,6 +3093,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 int Port_Beta8CostumeSelectable(int c,int slot){
 if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
 if(c==557)return slot==5; /* round 49: Trajes 7/8 removed */
+if(c==733||c==749)return slot>=3&&slot<=5; /* round 142: Vegeta (GT) SSJ3, Trajes 4 to 6 */
 if(c==736)return slot==4; /* round 49d: the Principe, Vegeta (Fin) Traje 5 only */
 if(c==558)return slot>=4&&slot<8;
 if(c==559)return slot==5;
@@ -3134,6 +3157,11 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==1&&costume==4)return es?"Kaioken hasta x50 (Estado x20)":"Kaioken up to x50 (State x20)";
  if(chara==408){static const char*e[4]={"Kaioken hasta x20 (Estado x10)","Kaioken hasta x20 - SSJ Falso","Kaioken hasta x50 (Estado x20)","Kaioken hasta x100 (Estado x50)"},*n[4]={"Kaioken up to x20 (State x10)","Kaioken up to x20 - False SSJ","Kaioken up to x50 (State x20)","Kaioken up to x100 (State x50)"};if(costume>=0&&costume<4)return es?e[costume]:n[costume];}
  if(r134_is_gt_copy(chara,costume)&&chara==7)return es?"GT experimentado - Estado Kaioken hasta x20, tambien en SSJ4 Full Power":"Seasoned GT - Kaioken State up to x20, SSJ4 Full Power too";
+ if(chara==122&&costume==3)return es?"SSJ3 y SSJ4 Full Power - Sin fusion":"SSJ3 and SSJ4 Full Power - No fusion"; /* round 142 */
+ if(chara==122&&costume==4)return es?"SSJ3 y SSJ4 Full Power - Fusion con Goku GT":"SSJ3 and SSJ4 Full Power - Fuses with Goku GT";
+ if(chara==122&&costume==5)return es?"GT experimentado, SSJ3 y SSJ4 Full Power - Fusion con Goku GT T4":"Seasoned GT, SSJ3 and SSJ4 Full Power - Fuses with Goku GT Costume 4";
+ if(chara==R135_ID_GOKU_BLACK_WHAT_IF&&costume>=0&&costume<5){static const char*const e[5]={"Zenkai normal - Estado Kaioken hasta x20","Zenkai Potenciado - Estado Kaioken hasta x20","Sin poder divino - Zenkai normal","Sin poder divino - Zenkai Potenciado","Black del manga - Sin SSJ4 ni Kaioken"},
+  *const n[5]={"Normal Zenkai - Kaioken State up to x20","Enhanced Zenkai - Kaioken State up to x20","No divine power - Normal Zenkai","No divine power - Enhanced Zenkai","Manga Black - No SSJ4, no Kaioken"};return es?e[costume]:n[costume];}
  {extern int Port_KaiokenCap(int,int);int kk=Port_KaiokenCap(chara,costume);if(kk>0){static char b[80];
    if(gogeta)snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d - Fusion: Gogeta":"Kaioken State up to x%d - Fusion: Gogeta",kk);
    else snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d":"Kaioken State up to x%d",kk);return b;}

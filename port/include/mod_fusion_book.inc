@@ -75,6 +75,7 @@ int Port_FusionBook(const int *roster, int count, int root, MsFusion *out, int m
                             if (res == 254 || (!raw && !(many && fb_costumes_ok(s, sk, c, ck)))) continue;
                             r = Port_Beta8FusionResult(s, sk, c, ck, res); o = -1;
                         }
+                        if (o < 0 && !r142_fusion_ok(s, sk, c, ck, res)) continue; /* round 142 */
                         if (r < 0 || r >= MS_CHARACTERS || !fb_ok(c, ck) || !fb_ok(r, o < 0 ? 0 : o)) continue;
                         rr = r135_card(r) ? r135_card(r)->owner : sFbRoot[r] >= 0 ? sFbRoot[r] : r;
                         for (i = 0; i < nn; i++) if (now[i].seq == seq && now[i].partner == pr && now[i].root == rr && now[i].outfit == o) break;

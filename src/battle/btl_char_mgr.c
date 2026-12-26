@@ -2110,7 +2110,7 @@ void BtlChar_AllocAll(s32 count) {
     { extern int *Port_Beta8MultiverseGaugeRows(int*,int);
       extern int Port_IsBeta25(void);
       if (!Port_IsBeta25()) {
-          gBtlChars->tbl[4] = Port_Beta8MultiverseGaugeRows((int*)gBtlChars->tbl[4], 1024);
+          gBtlChars->tbl[4] = Port_Beta8MultiverseGaugeRows((int*)gBtlChars->tbl[4], 2048); /* the whole table: with 1024 everybody from 330 on fought with the bars of Goku (Fin) */
       }
     }
 #endif

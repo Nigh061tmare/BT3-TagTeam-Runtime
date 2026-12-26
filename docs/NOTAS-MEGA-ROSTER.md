@@ -687,6 +687,15 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 142: Vegeta GT con Super Saiyajin 3 y Goku Black sin poder divino
+- **Vegeta (GT), Trajes 4, 5 y 6 nuevos:** la ropa y las técnicas del Traje 2, con un SSJ3 propio (modelo sano y roto, retrato y miniatura) entre el SSJ2 y el SSJ4, un SSJ4 Full Power por encima (10B; pelaje más encendido y pelo caoba) y sin Ozaru Dorado. El 4 no se fusiona. El 5 se fusiona con los Trajes 1 a 3 de Goku (GT). El 6 tiene el poder del Traje 4 de Goku (GT), de 6.250M en base a 25B en SSJ4 y 50B en Full Power, y solo se fusiona con él. Los Trajes 1 a 3 no cambian.
+- **Fusión en SSJ3:** Goku (GT) y Vegeta (GT) se fusionan también en SSJ3: Gogeta SSJ3 con la danza y Vegetto GT SSJ3 con los Potara.
+- **Goku (GT), Traje 4:** los Potara en base y SSJ ya funcionan; el combate los rechazaba aunque la página de fusiones los mostraba.
+- **Goku Black (What-If), Trajes 3, 4 y 5 nuevos:** de base a SSJ4 y SSJ4 Kaioken sin el poder divino. El 3 lleva el Zenkai normal y el 4 el Potenciado, los dos desde 500M. El 5 es el del manga, desde 400M, sin SSJ4 ni Kaioken. La fusión con Baby queda en los Trajes 1 y 2.
+- **Etiquetas:** cada Traje de Goku Black (What-If) y los tres nuevos de Vegeta (GT) dicen en la selección en qué se diferencian.
+- **Poderes corregidos:** Jet 4M, Syd 3M, Syd (Forma Masculina) 3.5M, Chrono 1.000 y Mary Sue 80MM, con la vida de su nivel.
+- **Vida, ki y barras del plantel:** desde la ronda 135, los personajes del 330 en adelante (salvo los What-If y New Hope) peleaban con las barras de Goku (Fin). Cada uno vuelve a tener las suyas.
+
 ### Ronda 141: un entrenador que aprovecha todo lo que ha visto
 - **Aspirantes:** salen de todas las decisiones guardadas, y todas pesan igual. Medida con la mitad del diario que no había visto, la tabla nueva da unos dos tercios más por decisión que la anterior.
 - **Lo aprendido:** de cerca, menos golpe cargado y menos agarre; más técnicas, sobre todo a media distancia. Las preferencias por personaje ya no entran: eran casi todo azar.

@@ -3224,7 +3224,7 @@ void Port_FormExhaustionTick(void) {
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 237 ||
                        (!Port_IsBeta25() && (cid == 222 || cid == 229 || cid == 239)) || /* Beta 8 natives (239 Gogetto Potara SSJ3); not 2.5 Hearts/Gas (387/394) */
-                       cid == 304 || cid == 308 || cid == 623 ||
+                       cid == 304 || cid == 308 || cid == 623 || cid == 733 ||
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 342 || cid == 433); /* 342/433 Vegetto/Gogeta SSJ Dios */
@@ -3340,7 +3340,7 @@ void Port_FormExhaustionTick(void) {
              Rage and Ultra SSJ (Trunks) on the Blue / muscle looks. */
             int ws = 0;
             if (!Port_IsBeta25()) {
-                if (cid == 10 || cid == 38 || cid == 54 || cid == 233 || cid == 402 || cid == 613 || cid == 614 || cid == 795 ||
+                if (cid == 10 || cid == 38 || cid == 749 || cid == 54 || cid == 233 || cid == 402 || cid == 613 || cid == 614 || cid == 795 ||
                     cid == 305 || cid == 59 || cid == 199 || cid == 200 || cid == 202 || cid == 217 || cid == 223 || cid == 230 || cid == 241 || cid == 244 || cid == 250) ws = 14; /* second line: round 126 */
                 else if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 382 || cid == 370 || cid == 380 || cid == 381) ws = 15;
                 else if (cid == 357) ws = 16;
@@ -3354,7 +3354,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 813) ws = 11;
                 /* Round 126: forms still on amber. 21 absorbed Buu, 22 full control, 23 unlocked potential, 24 Gas,
                    25 Babidi's power, 26 fifth form (Freezer / Cooler). */
-                else if (cid == 172 || cid == 732 || cid == 219 || cid == 248) ws = 3;
+                else if (cid == 172 || cid == 732 || cid == 733 || cid == 219 || cid == 248) ws = 3;
                 else if (cid == 556) ws = 2;
                 else if (cid == 143) ws = 9; /* Baby's golden Great Ape */
                 else if (cid == 115 || cid == 116 || cid == 294) ws = 21;
@@ -3582,9 +3582,9 @@ void Port_FormExhaustionTick(void) {
                     if (hpPct >= 50) targetDest = 5; /* SSJ2 (100%) */
                     else if (hpPct >= 20) targetDest = (rand() % 100 < 75) ? 5 : 4; /* 75% SSJ2, 25% SSJ1 */
                     else targetDest = (rand() % 100 < 40) ? 4 : 3; /* 40% SSJ1, 60% Base */
-                } else if (cid == 623 || cid == 308) {
+                } else if (cid == 623 || cid == 308 || cid == 733) {
                     /* Round 48: Vegeta Majin / Vegeta (Beta 8 chain) SSJ3 fall as Goku (Fin) SSJ3 does */
-                    int s2 = cid == 623 ? 622 : 307, s1 = cid == 623 ? 621 : 306, b0 = cid == 623 ? 620 : 170;
+                    int s2 = cid == 733 ? 236 : cid == 623 ? 622 : 307, s1 = cid == 733 ? 240 : cid == 623 ? 621 : 306, b0 = cid == 733 ? 122 : cid == 623 ? 620 : 170;
                     if (hpPct >= 50) targetDest = s2;
                     else if (hpPct >= 20) targetDest = (rand() % 100 < 75) ? s2 : s1;
                     else targetDest = (rand() % 100 < 40) ? s1 : b0;

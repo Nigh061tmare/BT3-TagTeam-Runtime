@@ -265,6 +265,7 @@ static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index);
    - Multiverse / Super Expansion sources whose recipes are found by the costume-checked matcher
      (Port_Beta8FusionPartnerMatches): their MT_R/SX_R tokens collide with stock ids (MT_R(484) = 34 Vegeta,
      SX_R(566) = 166 Vegetto SSJ2, ...), so the raw ids are never taken as partners. */
+#include "mod_costume_r88.h"
 static s32 Port_FusionPartnerToken(s32 source, s32 token) {
     if (Port_IsBeta25()) return token;
     /* Round 135 (seen in the page of fusions): recipes that came along with a borrowed parameter block and name somebody
@@ -707,16 +708,8 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
             s32 gcost=source==3?BtlMember_GetActive(chr)->costume:pchara==3?pcost:-1;
             if(gcost!=2)return 0;
         }
-        if (res == 215 || res == 220 || res == 223) {
-            /* Only the requested GT costume family gains these recipes. */
-            s32 source = BtlMember_GetActive(chr)->chara;
-            s32 gcost = (source == 7 || source == 8 || source == 10 || source == 233) ? BtlMember_GetActive(chr)->costume : pcost;
-            s32 vcost = (source == 122 || source == 240 || source == 38) ? BtlMember_GetActive(chr)->costume : pcost;
-
-            if ((gcost != 2 && source != 10 && pchara != 10 && source != 233 && pchara != 233) || vcost > 1) {
-                return 0;
-            }
-        }
+        /* Round 142: which outfits of Goku (GT) and Vegeta (GT) fuse with each other. */
+        if (!r142_fusion_ok(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, pchara, pcost, res)) return 0;
         if (!Port_ModelUsable(res, rcost, rvar)) {
             if (res >= 0 && res < 256 && !sNoModelLogged[res]) {
                 sNoModelLogged[res] = 1;
