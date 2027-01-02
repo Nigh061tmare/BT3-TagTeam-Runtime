@@ -1818,7 +1818,7 @@ if (chara == 29 && costume == 4) {
     }
     /* The GT base pair is not in the stock tables: Goku (GT) costume 3 + Vegeta (GT) fuses into
        Vegetto GT (215). Add the recipe to the live parameter block so the page and CanFuse both see it. */
-    if ((chara == 7 || chara == 122) && !(chara == 122 && (costume == 2 || costume == 3))) {
+    if ((chara == 7 || chara == 122) && !(chara == 122 && (costume == 2 || costume == 3 || costume == 6))) {
         int wantPartner = chara == 7 ? 122 : 7;
         int have = -1, freeSlot = -1;
 
@@ -1850,7 +1850,7 @@ if (chara == 29 && costume == 4) {
         for(k=0;k<5;k++){
             int g=pairs[k][0],v=pairs[k][1],other=-1;
             if(chara==g)other=v; /* round 142: every outfit of his (r142_fusion_ok says which pairs) */
-            if((chara==v||(chara==749&&v==38))&&costume!=2&&costume!=3)other=g;
+            if((chara==v||(chara==749&&v==38))&&costume!=2&&costume!=3&&costume!=6)other=g;
             if(other<0)continue;
             for(j=0;j<2;j++){
                 p[0xB4+j]=(unsigned char)pairs[k][j+2];p[0xAE + j]=1;p[0xB1+j]=(unsigned char)(j+1);

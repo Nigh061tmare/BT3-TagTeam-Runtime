@@ -54,11 +54,11 @@ static const float sMdDefence[]={1e-06f,0.005929270613f,0.008838834765f,0.002096
 static int MD_MultiverseDonor(int id){
  switch(id){
   /* Multiverse (451..522) */
-  case 452:case 453:case 455:case 458:case 459:case 462:case 475:case 476:case 487:case 759:
+  case 452:case 453:case 455:case 458:case 459:case 462:case 475:case 476:case 760:case 487:case 759:
   case 490:case 500:case 501:case 505:case 507:case 508:case 511:case 513:case 514:case 515:
   case 517:case 519:case 520:return 294;
   case 454:case 460:case 478:case 502:case 509:case 518:return 218;
-  case 464:case 807:case 477:case 488:case 496:case 512:return 57;
+  case 464:case 807:case 477:case 761:case 488:case 496:case 512:return 57;
   case 456:case 461:case 805:case 521:case 522:return 219;
   case 479:return 221;
   case 480:return 249;

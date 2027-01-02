@@ -1963,9 +1963,9 @@ static int gohan_rage_spec(int cid, int *atkPct, int *superPct, int *kiPerTick, 
         case 13: a = 30; k = 60; t = 600; break;
         case 14: case 15: a = 25; k = 45; t = 720; break;
         case 16: a = 30; s = 10; k = 45; t = 720; break;
-        case 17: case 18: case 19: case 564: case 72: a = 20; k = 35; t = 720; break;
+        case 17: case 18: case 19: case 564: case 72: case 760: a = 20; k = 35; t = 720; break;
         case 20: a = 15; k = 30; t = 720; break;
-        case 21: case 477: case 532: case 443: a = 25; k = 40; t = 840; break;
+        case 21: case 761: case 477: case 532: case 443: a = 25; k = 40; t = 840; break;
         case 474: case 475: case 476: case 529: case 530: case 531: case 440: case 441: case 442:
             a = 22; k = 35; t = 840; break;
         case 159: case 160: case 163: case 281: case 561: a = 25; k = 45; t = 840; break;
@@ -3343,6 +3343,18 @@ void Port_FormExhaustionTick(void) {
                 if (i == ult_who()) last = cur;
             }
         }
+        {   /* Round 221 (the tests, BT3_DMG_TABLE=1): what each technique is worth, whole and by hit, against one like him */
+            static int on = -1; extern char *getenv(const char *); extern s32 BtlSuper_GetBaseDamage(BtlActJChr *, s32, s32), BtlSuper_GetHitCount(BtlActJChr *, s32), Port_MeleeRaw(BtlActJChr *, int); extern f32 BtlParam_GetDamageTakenScale(BtlActJChr *);
+            if (on < 0) on = getenv("BT3_DMG_TABLE") != NULL;
+            static int seen[16]; int key221 = m->chara * 16 + m->costume + 1; extern long long Port_CharaPowerValue(int, int);
+            if (on && sBattleLogFrame > 3 && i >= 0 && i < 16 && seen[i] != key221 && ct_read(g, 4) > 0) {
+                f32 t = BtlParam_GetDamageTakenScale(chr); int k;
+                seen[i] = key221;
+                fprintf(stderr, "dmgtable %d %d pw %dM hp %d def1000 %d melee %d %d %d", m->chara, m->costume, (int)(Port_CharaPowerValue(m->chara, m->costume) / 1000000), ct_read(g, 4), (int)(t * 1000.0f), Port_MeleeRaw(chr, 0), Port_MeleeRaw(chr, 5), Port_MeleeRaw(chr, 9999));
+                for (k = 2; k < 5; k++) fprintf(stderr, " | %d x%d act %X ki %d", BtlSuper_GetBaseDamage(chr, k, 1), BtlSuper_GetHitCount(chr, k), (int)BtlAct_GetTechniqueAction(chr, k), BtlSuper_GetKiCost(chr, k));
+                fprintf(stderr, " | %s\n", Port_CharaName(m->chara));
+            }
+        }
         {   /* Round 193 (the tests, BT3_RUSH_BY=<fighter>,<frames>): he uses his rush technique that often */
             static int by = -2, gap = 300; extern char *getenv(const char *); extern int atoi(const char *); extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32);
             if (by == -2) { const char *e = getenv("BT3_RUSH_BY"); by = -1; if (e) { by = atoi(e); while (*e && *e != ',') e++; if (*e) gap = atoi(e + 1); if (gap < 30) gap = 30; } }
@@ -3461,7 +3473,7 @@ void Port_FormExhaustionTick(void) {
                                norm == 246 || cid == 329 || cid == 344 || cid == 349 || cid == 358 ||
                                cid == 365 || cid == 366 || cid == 384 || cid == 407 ||
                                cid == 411 || cid == 430 || cid == 534));
-        int is_unique_control = (cid == 805 /* round 209 */ || cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
+        int is_unique_control = (cid == 805 /* round 209 */ || cid == 761 /* round 221 */ || cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
                                  cid == 558 || cid == 561 || cid == 573 || cid == 574 || cid == 575 || cid == 597 ||
@@ -3478,7 +3490,7 @@ void Port_FormExhaustionTick(void) {
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 417 ||
                        cid == 331 || cid == 431 || /* Vegetto / Gogeta SSJ2 (Mega) */
-                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 494 || cid == 501 || cid == 508 ||
+                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 760 || cid == 480 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
                        cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 759 || cid == 303 || cid == 307 || cid == 622 || cid == 615 ||
                        (!Port_IsBeta25() && (cid == 226 || cid == 238 || cid == 236))); /* Beta 8 Gogetto / Gogetto Potara SSJ2, Vegeta GT SSJ2 */
@@ -3504,7 +3516,7 @@ void Port_FormExhaustionTick(void) {
         /* Round 13: stock Goku (5), Vegeta (36) and adult Gohan (19) SSJ2 count as mastered on every costume. */
         int is_experienced_ssj2 = (norm == 5 || norm == 19 || norm == 36 ||
                                    cid == 531 || cid == 501 || cid == 508 || cid == 549 || /* Gohan FnF, U.13 Vegeta / Kakarotto, Trunks DBS */
-                                   cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
+                                   cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 || cid == 760 || /* round 221: Gohan (GT) has had it since he was a boy */
                                    ((cid == 562 || cid == 563) && m->costume >= 5) || (cid == 759 && m->costume == 2) || /* round 157 */
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_experienced_ssj1 = (cid == 511 /* round 30g */ || (!Port_IsBeta25() && cid == 246) /* round 126: Gohan GT */ || cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
@@ -3518,7 +3530,7 @@ void Port_FormExhaustionTick(void) {
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
                                       cid == 557 || cid == 559);
         int is_full_control = (norm == 21 || cid == 813 /* round 30g: Trunks (U.12) masters his Ultra SSJ */ || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 || cid == 805 ||
-                               cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
+                               cid == 477 || cid == 761 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
         int is_biological_form = (wear_r133_own_body(cid, Port_IsBeta25()) || /* Round 133 */ (cid >= 92 && cid <= 94) || cid == 596 || cid == 597 || /* round 50: Freezer (Z) 4a Forma / 50% de Poder are his final form */ (cid >= 436 && cid <= 438) ||
@@ -3574,7 +3586,7 @@ void Port_FormExhaustionTick(void) {
                     cid == 305 || cid == 59 || cid == 199 || cid == 200 || cid == 202 || cid == 217 || cid == 223 || cid == 230 || cid == 241 || cid == 244 || cid == 250) ws = 14; /* second line: round 126 */
                 else if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 382 || cid == 370 || cid == 380 || cid == 381) ws = 15;
                 else if (cid == 357) ws = 16;
-                else if (cid == 21 || cid == 443 || cid == 477 || cid == 561 || cid == 406) ws = 17;
+                else if (cid == 21 || cid == 443 || cid == 477 || cid == 761 || cid == 561 || cid == 406) ws = 17;
                 else if (cid == 407 || cid == 609) ws = 18;
                 else if (cid == 411) ws = 19;
                 else if (cid == 378) ws = 20;
@@ -3973,6 +3985,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 805) targetDest = (hpPct >= 40) ? 172 : 110; /* round 209: Gogeta (U.18) Control Total -> SSJ3 o Base */
                 else if (cid == 461) targetDest = (hpPct >= 40) ? 460 : 457; /* Vegeta U.18 Control Total -> SSJ3 o Base */
                 else if (cid == 443) targetDest = (hpPct >= 40) ? 442 : 440; /* Gohan Super Definitivo -> SSJ2 o Base */
+                else if (cid == 761) targetDest = 72;                  /* round 221: Gohan (GT) Definitivo -> Base */
                 else if (cid == 477) targetDest = (hpPct >= 40) ? 476 : 474; /* Gohan U.20 Definitivo -> SSJ2 o Base */
                 else if (cid == 406) targetDest = 444;                  /* Piccolo (Super) Definitivo -> Base (405 is Gas) */
                 else if (cid == 354) targetDest = 446;                  /* Trunks (2.5) SSJ2 -> Trunks DBS SSJ (351 is Cabba) */
@@ -4003,6 +4016,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 459) { toSsj1 = 458; toBase = 457; }
                 else if (cid == 472) { toSsj1 = 471; toBase = 470; }
                 else if (cid == 476) { toSsj1 = 475; toBase = 474; }
+                else if (cid == 760) { toSsj1 = 246; toBase = 72; } /* round 221 */
                 else if (cid == 562) { toSsj1 = 483; toBase = 482; }
                 else if (cid == 563) { toSsj1 = 485; toBase = 484; }
                 else if (cid == 565) { toSsj1 = 47;  toBase = 46;  }

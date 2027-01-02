@@ -465,6 +465,7 @@ static s32 rush_damage_total(BtlSuperChr *chr,s32 damage){
     return damage;
 }
 
+extern int Port_BattleScaleUnit(void);
 static s32 rush_damage_share(s32 damage,s32 hits,s32 cap){
     s32 share=BtlUtil_Min(damage/(hits+5),cap);
     s32 rem=share%10;
@@ -509,7 +510,7 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
         }
         chr->dmgUnk0 = damage;
         chr->dmgTotal = damage;
-        chr->dmgPerHit=rush_damage_share(damage,chr->dmgHits,Port_CombatScaleDamage(chr,15000));
+        chr->dmgPerHit=rush_damage_share(damage,chr->dmgHits,Port_CombatScaleDamage(chr,15000)*Port_BattleScaleUnit());
         chr->dmgFlags = 0x180;
         switch (cls) {
         case 2:

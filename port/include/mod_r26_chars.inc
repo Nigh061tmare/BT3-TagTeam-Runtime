@@ -110,7 +110,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 730, 32, 2, "Kid Vegeta (Daima) SSJ", "7.5MM", 270000, 90000, 100000, 6, 729 },
     { 731, 36, 2, "Kid Vegeta (Daima) SSJ2", "15MM", 290000, 95000, 100000, 6, 729 },
     { 732, 36, 2, "Kid Vegeta (Daima) SSJ3", "40MM", 350000, 100000, 100000, 7, 729 },
-    { 733, 236, 6, "Vegeta (GT) Super Saiyajin 3", "500MM", 410000, 100000, 100000, 7, 122 }, /* round 142: Trajes 4-6 */
+    { 733, 236, 7, "Vegeta (GT) Super Saiyajin 3", "500MM", 410000, 100000, 100000, 7, 122 }, /* round 142: Trajes 4-6; round 221: 4-7 */
     { 734, 96, 2, "Mecha Freezer Full Power", "200M", 168000, 95000, 100000, 7, -1 },
     { 735, 126, 2, "Cooler (U.8) 1a Forma", "40M", 135000, 75000, 100000, 5, -1 },
     { 736, 36, 5, "Vegeta SSJ2 Principe de la Destruccion", "10.500M", 250000, 100000, 100000, 7, 34 },
@@ -126,7 +126,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 746, 121, 4, "Turles Crusher Corps", "8.000", 75000, 65000, 100000, 4, -1 },
     { 747, 123, 4, "Clan de Slug", "100.000", 90000, 65000, 100000, 5, -1 },
     { 748, 129, 2, "Androides 14 y 15", "300M", 178000, 80000, 100000, 6, -1 },
-    { 749, 38, 6, "Vegeta (GT) SSJ4 Full Power", "10B", 500000, 100000, 100000, 7, 122 }, /* round 142: Trajes 4-6 */
+    { 749, 38, 7, "Vegeta (GT) SSJ4 Full Power", "10B", 500000, 100000, 100000, 7, 122 }, /* round 142: Trajes 4-6; round 221: 4-7 */
     { 0 }, /* 750: free */
     { 751, 100, 4, "Eleim (U.19)", "12MM", 285000, 90000, 100000, 7, -1 },
     { 752, 100, 3, "Phipsil (U.19)", "8MM", 270000, 90000, 100000, 7, -1 },
@@ -137,8 +137,8 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 757, 153, 2, "Hatchiyack Guerrero Fantasma (U.3)", "30MM", 330000, 95000, 100000, 7, -1 },
     { 758, 73, 4, "Tora (U.3)", "10M", 118000, 65000, 100000, 5, -1 },
     { 759, 49, 3, "Gotenks (U.16/18) Super Saiyajin 2", "24MM", 330000, 100000, 100000, 7, 486 }, /* round 157 (by hand) */
-    { 0 }, /* 760: free */
-    { 0 }, /* 761: free */
+    { 760, 19, 5, "Gohan (GT) Super Saiyajin 2", "16MM", 285000, 95000, 100000, 7, 72 }, /* round 221 (by hand): Traje 4 of Gohan (GT): x2 of his SSJ, as every other Gohan */
+    { 761, 21, 5, "Gohan (GT) Definitivo", "160MM", 470000, 100000, 100000, 7, 72 }, /* round 221: x1000 of his base, as Gohan (Adulto) and the one of Universe 20 */
     { 0 }, /* 762: free */
     { 763, 56, 3, "Mary Sue (U.2)", "80MM", 420000, 100000, 100000, 7, -1 },
     { 764, 95, 3, "Freezer (U.8) Majin 5a Forma", "2MM", 222000, 85000, 100000, 6, 728 },

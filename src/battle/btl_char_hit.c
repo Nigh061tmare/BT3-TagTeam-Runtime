@@ -1482,7 +1482,7 @@ static void port_blood_arm(HitChr *atk, s32 react, s32 kind) {
     if (dmg <= 0) {
         return;
     }
-    scale = 0.55f + (float)dmg / 900.0f;
+    {extern int Port_BattleScaleUnit(void); scale = 0.55f + (float)dmg / (900.0f * (float)Port_BattleScaleUnit());}
     if (scale > 1.4f) {
         scale = 1.4f;
     }

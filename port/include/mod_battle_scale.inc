@@ -5,11 +5,20 @@
 static StCombatData sBtCombat[16];
 static int sBtCostume[16],sBtMode[16],sBtRoundPreset=3;
 static void*sBtObjects[16];
+/* Round 221: on the roster's scale a 1M fighter has a hundredth of the strength and a 1k one a thousandth, and the tables are whole
+   numbers: a whole super of his was "7" and his lightest jab "1" (never 0), and the victim multiplied both by a thousand.
+   The blows of a combo beat three supers and the hits of a beam were all alike. The tables now count in thousandths and
+   the one who is hit divides by as much: no power changes, only the rounding goes. The guard column is 16 bits, so its
+   fine values live beside the table. */
+#define BT_UNIT 1000
+static int sBtGuard[16][ST_COMBAT_ATKS];
+static float sBtHpScale[16];
 void Port_BattleScaleObjectChanged(void*obj){int i;if(!obj)return;for(i=0;i<16;i++)if(sBtObjects[i]==obj)sBtCombat[i].valid=0;}
 extern int Port_Setting(const char*,int),Port_ScenarioActive(void);
 extern long long Port_CharaPowerValue(int,int);
 extern int Port_DragonStrength(int);
 int Port_BattleScaleMode(void){int m;if(Port_DragonStrength(0))return -1;if(Port_StoryActive()||Port_ScenarioActive()||Port_NetActive()||BattleReplay_IsActive())return 3;m=sBtRoundPreset;return m>=0&&m<=3?m:3;}
+int Port_BattleScaleUnit(void){return Port_BattleScaleMode()==2?BT_UNIT:1;}
 static int sBtPercentArmor;
 static int sBtZero = PA_ZERO_DEFAULT, sBtPhysical = PA_PHYSICAL_DEFAULT;
 
@@ -59,16 +68,19 @@ static int bt_safe_damage_top(float base,float strength){
  return result>=2147483648.f?2147483647:result>0?(int)result:0;
 }
 
-static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativeYajirobe){
+static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativeYajirobe,int unit,int*fine){
  int i,old=0,top;
- float atk=strength; /* round 50: the own health no longer multiplies the damage dealt (it made a 60M Freezer with 210000
+ float atk=strength*(float)unit; /* round 50: the own health no longer multiplies the damage dealt (it made a 60M Freezer with 210000
     health as strong as a 150M Tenshinhan): it scales the damage taken, so fights last the same and the power decides */
  for(i=0;i<(nativeYajirobe?64:ST_COMBAT_ATKS);i++){int v=st_combat_raw(s->atk+i);if(v>old)old=v;}
+ /* Round 221: a blow written by mistake (53693 where the rest go from 226 to 670: Gohan (GT) Trajes 1 and 2, and a few more)
+    was taken for the strongest one, and every other blow of that fighter came out at nothing. It counts as the next one. */
+ if(unit>1){int next=0;for(i=0;i<ST_COMBAT_ATKS;i++){int v=st_combat_raw(s->atk+i);if(v<old&&v>next)next=v;}if(next>0&&old/20>next)old=next;}
  top=bt_safe_damage_top(nativeYajirobe?21.f:2000.f,atk);
  for(i=0;i<ST_COMBAT_ATKS;i++){
-  int normal=bt_scale_positive(st_combat_raw(s->atk+i),top,old),guard;
+  int raw=st_combat_raw(s->atk+i),normal=bt_scale_positive(unit>1&&raw>old?old:raw,top,old),guard;
   unsigned short originalGuard;memcpy(&originalGuard,s->atk[i].rest,2);
-  guard=bt_scale_positive(originalGuard,top,old);if(guard>normal)guard=normal;if(guard>65535)guard=65535;
+  guard=bt_scale_positive(originalGuard,top,old);if(guard>normal)guard=normal;fine[i]=guard;if(guard>65535)guard=65535;
   memcpy(s->atk[i].rest,&(unsigned short){(unsigned short)guard},2);st_combat_write(s->atk+i,normal);
  }
  old=0;for(i=0;i<BTL_KIBLAST_COUNT;i++)if(s->ki[i].damage>old)old=s->ki[i].damage;
@@ -76,7 +88,7 @@ static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativ
  for(i=0;i<3;i++){int raw=s->super.damage[i];top=bt_safe_damage_top(nativeYajirobe?(i==0?235.f:i==1?215.f:485.f):(i==0?6500.f:i==1?8500.f:12000.f),atk);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
  old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=bt_safe_damage_top(nativeYajirobe?1000.f:5000.f,atk);
  for(i=0;i<2;i++){s->skill.damage[i]=bt_scale_positive(s->skill.damage[i],top,old);s->skill.guardDamage[i]=bt_scale_positive(s->skill.guardDamage[i],top,old);}
- s->param.damageTaken=(nativeYajirobe?15.f:1.f)*hpScale/strength;s->param.hitReactScale=1.f;
+ s->param.damageTaken=(nativeYajirobe?15.f:1.f)*hpScale/(strength*(float)unit);s->param.hitReactScale=1.f;
  {unsigned short cls=0;unsigned flags;memcpy(s->param.unk0,&cls,2);memcpy(&flags,s->param.unk0+0x10,4);flags&=~12u;memcpy(s->param.unk0+0x10,&flags,4);}
 }
 #include "world_final_combat.inc"
@@ -98,20 +110,32 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
    int hpMax=*(const int*)((const unsigned char*)m+0x44);
    if(hpMax>60000)hpScale=powf((float)hpMax/60000.f,0.85f);
   }
-  bt_scale_table(s,strength,hpScale,mode==3&&bt_reference_power(m->chara)>0);
+  sBtHpScale[a]=hpScale;
+  bt_scale_table(s,strength,hpScale,mode==3&&bt_reference_power(m->chara)>0,mode==2?BT_UNIT:1,sBtGuard[a]);
   if((m->chara==277||m->chara==652)&&(mode==1||mode==2)){ /* round 36: Shantsa too */ /* round 27: Raichi hits as 86 but takes the hits as his version (10MM..500B):
      with 86 he took ~1000x the damage and fell in every fight */
    extern long long Port_LycheeDefensePower(int),Port_ShantsaDefensePower(int);
    float def=PS_Strength(Port_WorldFinalPower(rank,m->chara==652?Port_ShantsaDefensePower(m->costume):Port_LycheeDefensePower(m->costume)),mode);
-   if(def>0.f)s->param.damageTaken=hpScale/def;
+   if(def>0.f)s->param.damageTaken=hpScale/(def*(mode==2?(float)BT_UNIT:1.f));
   }
  }
  }
- if(rank)world_final_strength(s,world_final_factor(rank,Port_R214Pow(m),mode));
+ if(rank){long long factor=world_final_factor(rank,Port_R214Pow(m),mode);int i;world_final_strength(s,factor);
+  if(mode==2)for(i=0;i<ST_COMBAT_ATKS;i++)sBtGuard[a][i]=world_final_damage(sBtGuard[a][i],factor);}
  s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=cacheKey;
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}
 }
+/* Round 221: the guarded damage of a melee record (the 16-bit field cannot hold it in thousandths). */
+int Port_BattleScaleGuard(const void*rec,int value){int a;const unsigned char*p=(const unsigned char*)rec;
+ if(Port_BattleScaleMode()!=2)return value;
+ for(a=0;a<16;a++){const unsigned char*t=(const unsigned char*)sBtCombat[a].atk;
+  if(sBtCombat[a].valid&&p>=t&&p<t+sizeof(sBtCombat[a].atk))return sBtGuard[a][(int)((p-t)/(int)sizeof(StCombatAtk))];}
+ return value;}
+/* Round 221: a wall, the ground or a fall (500 and so on, by nobody) is a fixed amount of health, not a blow of somebody's
+   strength: multiplied as one it took a quarter of a weak fighter's health at every wall and nothing at all of a god's. */
+int Port_BattleScaleFlat(int who,int amount){if(Port_BattleScaleMode()!=2||who<0||who>=16||!sBtCombat[who].valid)return -1;
+ return MD_FloatScale(amount,sBtHpScale[who]>1.f?sBtHpScale[who]:1.f);}
 /* Round 27: Body Change. The model job reloads the model and the effects but not the fighter's combat tables, so the
    swapped fighters kept their own supers (types), form slots, stats and skills. A fingerprint of each object's tables is
    taken when the swap starts; when it commits, tables that did not follow their body are exchanged. */

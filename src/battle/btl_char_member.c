@@ -425,7 +425,12 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
     }
     if (!(flags & BTL_DMG_NO_DEFENSE)) {
         s32 second = 1;
-        s32 v = MD_FloatScale(amount,BtlParam_GetDamageTakenScale(chr));
+        s32 v = -1;
+
+#ifdef PORT
+        {extern int Port_BattleScaleFlat(int,int);if(owner<0&&!flags&&amount>0)v=Port_BattleScaleFlat(chr->side,amount);} /* round 221 */
+#endif
+        if (v < 0) v = MD_FloatScale(amount,BtlParam_GetDamageTakenScale(chr));
 
         if (v <= 0 && amount > 0) {
             amount = 1;

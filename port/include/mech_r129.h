@@ -46,10 +46,10 @@ static inline int mech_r129_tier(int c) {
     case 16: return 3;
     case 159: case 160: case 163: case 281: return 4;
     case 17: case 18: case 19: case 564: case 72: case 246: return 5;
-    case 474: case 475: case 476: case 529: case 530: case 531: case 440: case 441: case 442: return 6;
+    case 474: case 475: case 476: case 529: case 530: case 531: case 760: case 440: case 441: case 442: return 6;
     case 20: case 723: return 7;
     case 250: case 613: return 8;
-    case 21: case 477: case 532: case 443: case 561: return 9;
+    case 21: case 761: case 477: case 532: case 443: case 561: return 9;
     case 411: return 10;
     default: return 0;
     }

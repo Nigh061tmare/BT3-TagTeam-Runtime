@@ -5,6 +5,8 @@ case 749:*family=19;*tier=5;return;
 case 807:*family=242;*tier=2;return; /* round 145: Uub (U.18) Kaioken Trascendido */
 case 805:*family=1;*tier=4;return; /* round 209: Gogeta (U.18) Full Control */
 case 759:*family=250;*tier=2;return; /* round 157: Gotenks (U.16/18) SSJ2 */
+case 760:*family=32;*tier=2;return; /* round 221: Gohan (GT) SSJ2, Definitivo */
+case 761:*family=32;*tier=3;return;
 case 733:*family=19;*tier=3;return; /* round 142 */
 case 736:*family=5;*tier=3;return;
 case 821:*family=272;*tier=0;return;

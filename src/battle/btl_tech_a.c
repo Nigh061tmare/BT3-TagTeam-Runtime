@@ -1024,6 +1024,15 @@ s32 BtlAtk_GetPriority(BtlTechChr *chr) {
 #ifdef PORT
 static u32 Port_NormalizeMelee(BtlTechChr *chr,u32 value){BtlAtkRecord*tbl=STC_atk(chr);u32 old=0;int i;if(!value||!tbl)return value;for(i=0;i<163;i++){u32 d=(u32)tbl[i].damage|((u32)tbl[i].damageHi<<16);if(d>old)old=d;}if(old>3000u){u64 n=((u64)value*2000ULL)/(u64)old;return n<1ULL?1u:(u32)n;}return value;}
 #endif
+#ifdef PORT
+/* (the tests, BT3_DMG_TABLE) a blow as it goes out: record `id`, or the hardest of them all */
+s32 Port_MeleeRaw(BtlTechChr *chr, int id) {
+    BtlAtkRecord *tbl = STC_atk(chr); BtlTechMember *m = BtlMember_GetActive(chr); u32 v = 0; int i;
+    if (!tbl || !m) return 0;
+    for (i = 0; i < 163; i++) { u32 d = (u32)tbl[i].damage | ((u32)tbl[i].damageHi << 16); if (i == id || (id > 163 && d > v)) v = d; }
+    return v ? (s32)MD_Profile(m->chara, m->costume, 0, Port_NormalizeMelee(chr, v)) : 0;
+}
+#endif
 s32 BtlAtk_GetDamage(BtlTechChr *chr) {
     s32 id;
     BtlTechObj *obj = BtlChar_GetObj(chr);
@@ -1060,8 +1069,13 @@ s32 BtlAtk_GetDamage(BtlTechChr *chr) {
 s32 BtlAtk_GetGuardDamage(BtlTechChr *chr) {
     s32 id;
     BtlTechObj *obj = BtlChar_GetObj(chr);
-    s32 val = BtlAtk_GetRecord(chr, &id)->guardDamage;
+    BtlAtkRecord *rec = BtlAtk_GetRecord(chr, &id);
+    s32 val = rec->guardDamage;
     s32 hits;
+
+#ifdef PORT
+    {extern int Port_BattleScaleGuard(const void*,int);val=Port_BattleScaleGuard(rec,val);} /* round 221 */
+#endif
 
     {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){val=(s32)Port_NormalizeMelee(chr,(u32)(val>0?val:0));val=MD_Offense(m->chara,m->costume,val);}}
     val = MD_FloatScale(val,BtlStat_GetMeleeDamageScale(chr));

@@ -1464,7 +1464,7 @@ static s32 super_damage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total,int direct
         }
     }
     if (directBase<0 && !Port_StoryActive() && BtlMember_HasAbility(chr, 0x77)) {
-        damage = Port_CombatScaleDamage(chr,999999) / BtlSuper_GetHitCount(chr, slot);
+        damage = Port_CombatScaleDamage(chr,999999) * Port_BattleScaleUnit() / BtlSuper_GetHitCount(chr, slot);
     }
 #ifdef PORT
     {extern int Port_AssistDamage(int,int,int);if(!total)damage=Port_AssistDamage(*(int*)chr,slot,damage);}
@@ -1488,11 +1488,11 @@ int Port_SatanBuuRushTotal(void *fighter,int costume){
     if(!Port_CombatLocal()||Port_StoryActive()||!member||member->chara!=55)return -1;
     base=BtlChar_GetObj(chr)->super->damage[2];
     if(mode==3)base=MD_Offense(112,costume,base);
-    else if(base>0)base=MD_FloatScale(12000,PS_Strength(Port_CharaPowerValue(112,costume),mode));
+    else if(base>0)base=MD_FloatScale(12000*Port_BattleScaleUnit(),PS_Strength(Port_CharaPowerValue(112,costume),mode));
     return super_damage(chr,4,0,1,base);
 }
 int Port_SatanBuuRushCap(int costume){
-    return Port_BattleScaleMode()==3?MD_Offense(112,costume,15000):15000;
+    return Port_BattleScaleMode()==3?MD_Offense(112,costume,15000):15000*Port_BattleScaleUnit();
 }
 #endif
 

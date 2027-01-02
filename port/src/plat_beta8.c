@@ -445,6 +445,15 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara == 562 && costume == 6 && kind == 0) return 0x43000000 | (R153_FILE_GOTEN7_SSJ2 + (damaged ? 6000 : 0));
     /* Round 119: Gohan (AF) Traje 6 / 7 SSJ4 = the other Gohan SSJ4 model (two outfits, mods/pak3us3 11376.. / 11380..) */
     if (chara == 613 && (costume == 5 || costume == 6) && kind == 0) return 0x43000000 | (11000 + (costume == 5 ? 94 : 95) * 4 + (damaged ? 1 : 0));
+    /* Round 221: only Traje 7 of Vegeta (Super) wears the Potara earring; the others have the same bodies without it (30912 + form * 4 +
+       model; the models that never had one keep their own file) */
+    if (kind == 0 && costume >= 0 && costume < 8 && costume != 6 && b25_is_vegeta_dbs(chara)) {
+        const int form = chara == 423 ? 0 : chara == 346 ? 1 : chara == 424 ? 2 : chara == 348 ? 3 : chara == 349 ? 4 : 5;
+        const int look = costume == 4 ? 1 : costume == 2 ? 2 : costume == 3 ? 3 : 0;
+        if (look == 0 || (form == 5 && look == 1)) return 0x43000000 | (30912 + form * 4 + look + (damaged ? 6000 : 0));
+    }
+    /* Round 221: Roshi Traje 2 (the one of Super): what was his ultimate is his second Blast 2 and the Mafuba is his ultimate */
+    if (chara == 66 && costume == 1 && kind <= 2 && kind >= 0) return 0x43000000 | (kind == 0 ? 30984 + (damaged ? 6000 : 0) : 30984 + kind);
     costume = b8_model_costume_premap(chara, costume);
     /* round 49d: Yamcha (U.9) Traje 6 (What If Traje 2): his Potencia Maxima wears the What If Kaioken al Limite Traje 2 */
     if (chara == 558 && costume == 5 && kind == 0) return 0x43000000 | (damaged ? 12317 : 12313);
@@ -455,6 +464,10 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     else if (chara == 807) { if (kind == 0) return 0x43000000 | (30954 + (costume & 3) + (damaged ? 6000 : 0)); chara = 464; } /* round 145: Uub (U.18) Kaioken Trascendido: his own four bodies, the moves of his Maximo Kaioken */
     else if (chara == 805) { if (kind == 0) return 0x43000000 | (30970 + (damaged ? 6000 : 0)); chara = kind <= 3 ? 450 : 172; costume = 0; } /* round 209: Gogeta (U.18) Full Control: his base body with the eyes of the power; round 210: the techniques of Super Gogeta (450), whose data is in his body file too */
     else if (chara == 759) { if (kind == 0) return 0x43000000 | (R157_FILE_GOTENKS_SSJ2 + (damaged ? 6000 : 0)); chara = 49; costume = 0; } /* round 157: Gotenks (U.16/18) SSJ2 */
+    else if (chara == 760 || chara == 761) { const int f = (costume == 4 ? 30991 : 30980) + (chara == 761); /* round 221: Gohan (GT) SSJ2 / Definitivo: body, motions and effects of their own */
+        if (kind == 0) return 0x43000000 | (f + (damaged ? 6000 : 0));
+        if (kind == 1 || kind == 2) return 0x43000000 | (30987 + (chara == 761 ? 2 : 0) + (kind == 2));
+        chara = chara == 760 ? 19 : 21; costume = 0; }
     else if (chara == 733) { if (kind == 0) return 0x43000000 | (30950 + (damaged ? 6000 : 0)); chara = 236; costume = 1; } /* round 142: Vegeta (GT) SSJ3: his own body, the moves of his SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
     else if (chara == 793) { chara = 93; costume = 0; }
@@ -905,9 +918,10 @@ if(Port_IsBeta25()){
  if(chara==727){chara=96;costume=0;}
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  if(chara==736){chara=459;costume=0;} /* round 49g: Vegeta SSJ2 Principe de la Destruccion = Vegeta (U.18) SSJ2 */
- if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume)||r142_is_vgt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
+ if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume)||r142_is_vgt_copy(chara,costume)||r221_is_gohan_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
  if(chara==807)return (int)(0x43000000u|(30958u+(unsigned)(costume&3))); /* round 145: Uub (U.18) Kaioken Trascendido */
  if(chara==749)return (int)(0x43000000u|30953u);
+ if(chara==760||chara==761)return (int)(0x43000000u|(unsigned)((costume==4?30993:30982)+(chara==761))); /* round 221 */
  if(chara==805)return (int)(0x43000000u|30971u); /* round 209: Gogeta (U.18) Full Control */
  if(chara==759)return (int)(0x43000000u|30962u); /* round 157: Gotenks (U.16/18) SSJ2 */
  if(chara==733)return (int)(0x43000000u|30951u); /* round 142: Vegeta (GT) SSJ3 */
@@ -2357,7 +2371,7 @@ static int b8_reviewed_cost_tier(int c){
  case 0:case 1:case 3:case 7:case 11:case 12:case 13:case 14:case 17:case 20:case 29:case 31:case 34:case 39:case 41:case 44:case 46:case 48:case 51:case 73:case 74:case 110:case 122:case 159:case 161:case 170:case 620:case 178:case 214:case 215:case 224:case 234:return 0;
  case 2:case 4:case 8:case 15:case 18:case 32:case 35:case 40:case 42:case 45:case 47:case 49:case 52:case 53:case 160:case 165:case 193:case 216:case 220:case 225:case 235:case 240:case 282:case 302:case 306:case 621:case 309:case 314:case 316:return 1;
  case 5:case 9:case 16:case 19:case 33:case 36:case 43:case 166:case 218:case 221:case 226:case 238:case 281:case 303:case 307:case 622:case 312:return 2;
- case 6:case 21:case 50:case 149:case 172:case 219:case 222:case 229:case 237:case 239:case 283:case 304:case 308:case 623:case 733:case 310:case 313:case 315:return 3;
+ case 6:case 21:case 50:case 149:case 172:case 219:case 222:case 229:case 237:case 239:case 283:case 304:case 308:case 623:case 733:case 761:case 310:case 313:case 315:return 3;
  case 10:case 54:case 59:case 169:case 199:case 200:case 202:case 223:case 230:case 233:case 241:case 244:case 250:case 305:case 318:case 749:return 4;
  default:return -1;
  }
@@ -2377,6 +2391,7 @@ static void b8_fill_step_downs(int source,unsigned char*p){
   {50,49,-1},                                     /* Vegeta (Explorador) 50 -> 49 */
   {163,160,-1},{281,163,160},                     /* Gohan (Futuro) SSJ2 / SSJ3 */
   {166,52,-1},                                    /* Vegetto SSJ2 */
+  {191,66,-1},                                    /* round 221: Roshi, Max Power, Traje 1: his disc gives him no way back */
   {312,40,-1},{313,74,40}};                       /* Trunks (Espada) SSJ2 / SSJ3 (74 is the code the chain maps to 312) */
  extern int Port_Setting(const char*,int);int i,n,j,h;
  if(!Port_Setting("form_step_downs",1))return;
@@ -2823,6 +2838,10 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  }
  mt_patch_forms(source,costume,p);
  sx_patch_param(source,costume,p);
+ if(r221_is_gohan_copy(source,costume)){ /* round 221: Gohan (GT) Traje 4: base > SSJ > SSJ2 > Definitivo */
+  static const struct {int s;short t[4];unsigned char c[4],d[4],k[4];} g[2]={{72,{246,760,761,255},{0,1,2,0},{0,0,0,0},{2,2,2,0}},{246,{760,761,72,255},{1,2,0,0},{0,0,1,0},{2,2,1,0}}};
+  int i=source==246;for(j=0;j<4;j++){p[0x98+j]=(unsigned char)(g[i].t[j]>255?r26_token(source,g[i].t[j]):g[i].t[j]);p[0x9c+j]=g[i].c[j];p[0xa0+j]=g[i].d[j];p[0xa4+j]=g[i].k[j];p[0xa8+j]=255;}p[0xac]=0;
+ }
  if(r142_is_vgt_copy(source,costume)){ /* round 142: base > SSJ > SSJ2 > SSJ3 > SSJ4, every step back, no golden Great Ape */
   static const struct {int s;short t[4];unsigned char c[4],d[4],k[4],first;} g[6]={
    {122,{240,236,733,38},{0,0,1,1},{0,0,0,0},{2,2,2,2},0},{240,{236,733,38,122},{0,1,1,0},{0,0,0,1},{2,2,2,1},0},
@@ -2938,6 +2957,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(target==614)return (base==170||base==306)&&costume==1;
  if(base==170&&costume==1)return Port_Beta8FormAllowed(170,0,target);
  if(base>=34&&base<=36&&costume==4&&target==202)return 0; /* round 49: Vegeta After: SSJ3 only through the Principe (736), no SSJ4 */
+ if(r221_is_gohan_gt(base)&&(r221_is_gohan_gt(target)))return base==72||base==246?(target==72||target==246||r221_has_top(costume)):r221_has_top(costume); /* round 221 */
  if(target==733||target==749||((base==733||base==749)&&r142_is_vegeta_gt(target)))return r142_is_vgt_copy(base,costume); /* round 142 */
  if(target==736)return base>=34&&base<=36&&costume==4;
  if(target==623&&base>=620&&base<=622)return costume==1; /* Vegeta Majin: SSJ3 only on costume 2 (index 1) */
@@ -3154,7 +3174,8 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 int Port_Beta8CostumeSelectable(int c,int slot){
 if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
 if(c==557)return slot==5; /* round 49: Trajes 7/8 removed */
-if(c==733||c==749)return slot>=3&&slot<=5; /* round 142: Vegeta (GT) SSJ3, Trajes 4 to 6 */
+if(c==760||c==761)return slot==3||slot==4;if((c==72||c==246)&&slot>=0&&slot<5)return 1; /* round 221 */
+if(c==733||c==749)return slot>=3&&slot<=6; /* round 142: Vegeta (GT) SSJ3, Trajes 4 to 6 */
 if(c==736)return slot==4; /* round 49d: the Principe, Vegeta (Fin) Traje 5 only */
 if(c==558)return slot>=4&&slot<8;
 if(c==559)return slot==5;
@@ -3221,6 +3242,9 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==122&&costume==3)return es?"SSJ3 y SSJ4 Full Power - Sin fusion":"SSJ3 and SSJ4 Full Power - No fusion"; /* round 142 */
  if(chara==122&&costume==4)return es?"SSJ3 y SSJ4 Full Power - Fusion con Goku GT":"SSJ3 and SSJ4 Full Power - Fuses with Goku GT";
  if(chara==122&&costume==5)return es?"GT experimentado, SSJ3 y SSJ4 Full Power - Fusion con Goku GT T4":"Seasoned GT, SSJ3 and SSJ4 Full Power - Fuses with Goku GT Costume 4";
+ if(r221_is_gohan_copy(chara,costume))return es?"Hasta Super Saiyajin 2 y Definitivo":"Up to Super Saiyan 2 and Ultimate"; /* round 221 */
+ if(chara==66&&costume==1)return es?"Dragon Ball Super - Definitivo: Mafuba":"Dragon Ball Super - Ultimate: Evil Containment Wave";
+ if(chara==122&&costume==6)return es?"GT experimentado, SSJ3 y SSJ4 Full Power - Sin fusion":"Seasoned GT, SSJ3 and SSJ4 Full Power - No fusion"; /* round 221 */
  if(chara==R135_ID_GOKU_BLACK_WHAT_IF&&costume>=0&&costume<8){static const char*const e[8]={"Zenkai normal - Estado Kaioken hasta x20","Zenkai Potenciado - Estado Kaioken hasta x20","Sin poder divino - Zenkai normal","Sin poder divino - Zenkai Potenciado","Black del manga - Sin SSJ4 ni Kaioken","Enmascarado - Sin poder divino - Zenkai normal","Ropa de Zamasu - Sin poder divino - Zenkai normal","Dogi roto - Sin SSJ4 ni Kaioken"},
   *const n[8]={"Normal Zenkai - Kaioken State up to x20","Enhanced Zenkai - Kaioken State up to x20","No divine power - Normal Zenkai","No divine power - Enhanced Zenkai","Manga Black - No SSJ4, no Kaioken","Masked - No divine power - Normal Zenkai","Zamasu's clothes - No divine power - Normal Zenkai","Torn gi - No SSJ4, no Kaioken"};return es?e[costume]:n[costume];}
  {const char*kl=kak_label(chara,costume,es);if(kl)return kl;} /* round 145 */

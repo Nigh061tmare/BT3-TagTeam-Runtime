@@ -721,6 +721,12 @@ Guía para quien lo integre: `docs/port/rounds_178_184.md`.
   abruman (12, 15 o 18 segundos según los rivales; se repite tras 30), con una onda que aparta sin dañar y un hueco final en que pierde el interés; y
   **«Destructor»**, a la tercera o por debajo del 30 % de vida, hasta el final. Recupera un 5 % y un 12 % de vida, nunca más del 20 % por pelea ni
   más de lo perdido en esa paliza. Ojo, collar y aura propios. Ajuste `beerus_serious`.
+- **221, daño en niveles bajos, Gohan (GT) y pendientes:** con la escala del roster los golpes de un luchador débil se redondeaban y el rival los
+  multiplicaba por mil: pegaban más que sus técnicas, y chocar contra una pared quitaba un cuarto de vida. Ya no. Tampoco cuenta un golpe mal
+  apuntado en los datos (Gohan (GT) Trajes 1 y 2 y alguno más), que dejaba a los demás en nada. Gohan (GT) gana los Trajes 4 y 5 (como el 3 y el
+  1) con Super Saiyajin 2 y Definitivo, dos formas nuevas con ataques propios. Vegeta (GT) gana el Traje 7: el 6, pero no se fusiona. Roshi Traje
+  2: Mankoku Kyoutenshou pasa a segunda técnica y el definitivo es el Mafuba. Roshi Máximo Poder Traje 1 puede volver a su base. El pendiente
+  Potara queda solo en Vegeta (Super) Traje 7.
 - **220, corrección 4 de Pyrosea98:** la lista de ataques de General Blue muestra «¡Chispa de motor cohete!» y las flechas arriba y abajo salen con los iconos del mando. Sus definitivos ya estaban desde la 208.
 - **219, Bills desgastado:** contra tres o más, «Se acabó el juego» salta también al bajar del 60 % de vida aunque lo desgasten poco a poco (una vez por pelea). El
   informe de la CPU ya no cuenta como golpes los cambios de su barra de vida, y el aviso de «personaje retenido» espera a que acabe una fusión.

@@ -28,10 +28,10 @@ static inline int r134_is_gt_copy(int chara, int costume) { return r134_is_goku_
    own (733) between the SSJ2 and the SSJ4, a Super Saiyan 4 Full Power (749) above it, and without the golden Great Ape. Traje 4 never fuses; Traje 5 fuses with Trajes 1 to 3
    of Goku (GT); Traje 6 has the power of Goku (GT) Traje 4 and fuses with that one only. */
 static inline int r142_is_vegeta_gt(int chara) { return chara == 122 || chara == 240 || chara == 236 || chara == 38 || chara == 733 || chara == 749; }
-static inline int r142_is_vgt_copy(int chara, int costume) { return r142_is_vegeta_gt(chara) && costume >= 3 && costume <= 5; }
+static inline int r142_is_vgt_copy(int chara, int costume) { return r142_is_vegeta_gt(chara) && costume >= 3 && costume <= 6; } /* round 221: + Traje 7 (index 6), Traje 6 that fuses with nobody */
 /* 1: this Vegeta (GT) may fuse with this Goku (GT) at all */
 static inline int r142_gt_pair(int vcost, int gcost) {
-    if (vcost == 2 || vcost == 3) return 0;
+    if (vcost == 2 || vcost == 3 || vcost == 6) return 0;
     if (vcost == 4) return gcost >= 0 && gcost <= 2;
     if (vcost == 5) return gcost == 3;
     return 1;
@@ -51,7 +51,9 @@ static inline int r142_fusion_ok(int source, int scost, int partner, int pcost, 
 }
 /* Five times Traje 3 in every form: his base is what grew, the forms multiply it as they always did. NULL: not him. */
 static inline const char *r134_gt_power(int chara, int costume) {
-    if (r142_is_vegeta_gt(chara) && costume == 5) switch (chara) { /* round 142: the same steps as his Goku */
+    if (costume == 4 && chara == 760) return "8MM"; /* round 221: Traje 5 of Gohan (GT) has half the power of Traje 4, as Traje 1 of Traje 3 */
+    if (costume == 4 && chara == 761) return "80MM";
+    if (r142_is_vegeta_gt(chara) && (costume == 5 || costume == 6)) switch (chara) { /* round 142: the same steps as his Goku */
     case 122: return "6.250M";
     case 240: return "312.500M";
     case 236: return "625.000M";
@@ -69,7 +71,13 @@ static inline const char *r134_gt_power(int chara, int costume) {
     }
     return 0;
 }
+/* Round 221: Gohan (GT) Traje 4 (index 3) = Traje 3 and Traje 5 (index 4) = Traje 1 (look, techniques, power, health) that go on to a Super Saiyan 2 (760)
+   and to his unlocked potential (761), two forms of his own. */
+static inline int r221_is_gohan_gt(int chara) { return chara == 72 || chara == 246 || chara == 760 || chara == 761; }
+static inline int r221_is_gohan_copy(int chara, int costume) { return (chara == 72 || chara == 246) && (costume == 3 || costume == 4); }
+static inline int r221_has_top(int costume) { return costume == 3 || costume == 4; }
 static inline int r88_stat_costume(int chara, int costume) {
+    if (r221_is_gohan_copy(chara, costume)) return costume == 3 ? 2 : 0;
     if (r134_is_gt_copy(chara, costume)) return 2;
     if (r142_is_vgt_copy(chara, costume)) return 1;
     if (r119_is_gohan_af_copy(chara, costume)) return 4;
@@ -88,7 +96,8 @@ static inline int r88_costume_count(int chara) {
     if (chara == 428) return 4; /* Round 113: the old Trajes 3 and 4 are gone */
     if (chara == 544) return 3;
     if (r134_is_goku_gt(chara)) return 4;
-    if (r142_is_vegeta_gt(chara)) return 6;
+    if (r142_is_vegeta_gt(chara)) return 7;
+    if (r221_is_gohan_gt(chara)) return 5;
     return -1;
 }
 /* 0: this form is cut from the new costume */
@@ -99,6 +108,7 @@ static inline int r88_form_allowed(int base, int costume, int target) {
     if (base == 106 && costume == 4) return 0;
     if ((base == 105 || base == 106) && costume == 5 && target != 105 && target != 106) return 0; /* Traje 6: 1a <-> 2a */
     if (r134_is_gt_copy(base, costume) && target == 169) return 0;   /* Round 134: no Golden Great Ape, SSJ3 -> SSJ4 */
+    if (r221_is_gohan_gt(base) && (target == 760 || target == 761)) return r221_has_top(costume); /* Round 221 */
     if (r142_is_vegeta_gt(base) && (target == 733 || target == 749)) return r142_is_vgt_copy(base, costume); /* Round 142 */
     if (r142_is_vgt_copy(base, costume) && target == 169) return 0;
     if (base == 428 && target != 428) return 0; /* Round 93: Hit's Traje 3 carried Goku's forms (59, 58, 54, 110) */
